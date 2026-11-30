@@ -19,6 +19,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
@@ -89,11 +90,59 @@ absl::Status RsaSsaPkcs1Verify(RSA* rsa, const EVP_MD* sig_hash,
   return absl::OkStatus();
 }
 
+// Packs the stripped modulus and public exponent into a single buffer, omitting
+// the standard public exponent so common keys allocate only the modulus bytes.
+class CompactPublicKey {
+ public:
+  static absl::StatusOr<CompactPublicKey> Create(absl::string_view n_bytes,
+                                                 absl::string_view e_bytes) {
+    const absl::string_view n = WithoutLeadingZeros(n_bytes);
+    ABSL_RETURN_IF_ERROR(ValidateRsaModulusSize(ModulusBitLength(n)));
+    absl::string_view e = WithoutLeadingZeros(e_bytes);
+    if (e.empty()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Public exponent must not be zero.");
+    }
+    if (e == GetRsaDefaultPublicExponent().GetValue()) {
+      e = absl::string_view();
+    }
+    if (n.size() > std::numeric_limits<uint32_t>::max() ||
+        e.size() > std::numeric_limits<uint32_t>::max() ||
+        e.size() > std::numeric_limits<size_t>::max() - n.size()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "RSA public key parameter too large.");
+    }
+    auto data = std::make_unique<char[]>(n.size() + e.size());
+    std::memcpy(data.get(), n.data(), n.size());
+    if (!e.empty()) {
+      std::memcpy(data.get() + n.size(), e.data(), e.size());
+    }
+    return CompactPublicKey(std::move(data), static_cast<uint32_t>(n.size()),
+                            static_cast<uint32_t>(e.size()));
+  }
+
+  RsaPublicKey ToRsaPublicKey() const {
+    const absl::string_view e =
+        e_size_ == 0 ? GetRsaDefaultPublicExponent().GetValue()
+                     : absl::string_view(data_.get() + n_size_, e_size_);
+    return RsaPublicKey{std::string(data_.get(), n_size_), std::string(e)};
+  }
+
+ private:
+  CompactPublicKey(std::unique_ptr<char[]> data, uint32_t n_size,
+                   uint32_t e_size)
+      : data_(std::move(data)), n_size_(n_size), e_size_(e_size) {}
+
+  std::unique_ptr<char[]> data_;
+  uint32_t n_size_ = 0;
+  uint32_t e_size_ = 0;
+};
+
 // Holds RSA verification state and defers BoringSSL RSA key allocation until
 // the first signature verification.
 class RsaSsaPkcs1VerifyCore {
  public:
-  RsaSsaPkcs1VerifyCore(RsaPublicKey key, const EVP_MD* sig_hash)
+  RsaSsaPkcs1VerifyCore(CompactPublicKey key, const EVP_MD* sig_hash)
       : sig_hash_(sig_hash), key_(std::move(key)) {}
 
   RsaSsaPkcs1VerifyCore(const RsaSsaPkcs1VerifyCore&) = delete;
@@ -113,7 +162,8 @@ class RsaSsaPkcs1VerifyCore {
 
  private:
   absl::StatusOr<RSA*> GetOrCreateRsa() const {
-    ABSL_ASSIGN_OR_RETURN(SslUniquePtr<RSA> created, RsaPublicKeyToRsa(key_));
+    ABSL_ASSIGN_OR_RETURN(SslUniquePtr<RSA> created,
+                          RsaPublicKeyToRsa(key_.ToRsaPublicKey()));
     RSA* expected = nullptr;
     if (rsa_.compare_exchange_strong(expected, created.get(),
                                      std::memory_order_release,
@@ -126,7 +176,7 @@ class RsaSsaPkcs1VerifyCore {
   // Owned by this instance; initialized at most once and freed on destruction.
   mutable std::atomic<RSA*> rsa_{nullptr};
   const EVP_MD* const sig_hash_;  // Owned by BoringSSL.
-  const RsaPublicKey key_;
+  const CompactPublicKey key_;
 };
 
 class RsaSsaPkcs1VerifyBoringSslImpl final : public PublicKeyVerify {
@@ -134,7 +184,7 @@ class RsaSsaPkcs1VerifyBoringSslImpl final : public PublicKeyVerify {
   static constexpr FipsCompatibility kFipsStatus =
       FipsCompatibility::kRequiresBoringCrypto;
 
-  RsaSsaPkcs1VerifyBoringSslImpl(RsaPublicKey key, const EVP_MD* sig_hash)
+  RsaSsaPkcs1VerifyBoringSslImpl(CompactPublicKey key, const EVP_MD* sig_hash)
       : core_(std::move(key), sig_hash) {}
 
   absl::Status Verify(absl::string_view signature,
@@ -151,7 +201,7 @@ class RsaSsaPkcs1VerifyBoringSslImpl final : public PublicKeyVerify {
 // unprefixed verifiers do not carry unused prefix/suffix state.
 class RsaSsaPkcs1VerifyWithPrefix final : public PublicKeyVerify {
  public:
-  RsaSsaPkcs1VerifyWithPrefix(RsaPublicKey key, const EVP_MD* sig_hash,
+  RsaSsaPkcs1VerifyWithPrefix(CompactPublicKey key, const EVP_MD* sig_hash,
                               absl::string_view output_prefix,
                               bool append_null_byte)
       : core_(std::move(key), sig_hash),
@@ -186,9 +236,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewVerifier(
     subtle::HashType hash_type, absl::string_view output_prefix,
     bool append_null_byte) {
   ABSL_ASSIGN_OR_RETURN(const EVP_MD* sig_hash, GetSigHash(hash_type));
-  const absl::string_view n = WithoutLeadingZeros(n_bytes);
-  ABSL_RETURN_IF_ERROR(ValidateRsaModulusSize(ModulusBitLength(n)));
-  RsaPublicKey key{std::string(n), std::string(WithoutLeadingZeros(e_bytes))};
+  ABSL_ASSIGN_OR_RETURN(CompactPublicKey key,
+                        CompactPublicKey::Create(n_bytes, e_bytes));
   if (output_prefix.empty() && !append_null_byte) {
     return std::make_unique<RsaSsaPkcs1VerifyBoringSslImpl>(std::move(key),
                                                             sig_hash);

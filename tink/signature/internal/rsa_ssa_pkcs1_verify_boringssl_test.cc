@@ -352,6 +352,15 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, NewErrors) {
                                     valid_params),
       StatusIs(absl::StatusCode::kInvalidArgument,
                HasSubstr("Modulus size is 0")));
+
+  // Empty or all-zero public exponent is not treated as the default exponent.
+  EXPECT_THAT(
+      NewRsaSsaPkcs1VerifyBoringSsl({valid_pub_key.n, ""}, valid_params),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      NewRsaSsaPkcs1VerifyBoringSsl({valid_pub_key.n, std::string(3, '\0')},
+                                    valid_params),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 using RsaSsaPkcs1VerifyBoringSslTestVectorTest =
@@ -563,6 +572,39 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, ConcurrentVerify) {
   std::thread t2(verify_all);
   t1.join();
   t2.join();
+}
+
+TEST(RsaSsaPkcs1VerifyBoringSslTest, NonDefaultPublicExponent) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const NistTestVector& nist_test_vector = GetNistTestVector();
+  ASSERT_NE(nist_test_vector.e, GetRsaDefaultPublicExponent().GetValue());
+
+  // Leading-zero-padded non-default public exponent.
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> padded_verifier =
+      NewRsaSsaPkcs1VerifyBoringSsl(
+          RsaPublicKey{
+              absl::StrCat(absl::string_view("\0", 1), nist_test_vector.n),
+              absl::StrCat(absl::string_view("\0", 1), nist_test_vector.e)},
+          {nist_test_vector.sig_hash});
+  ASSERT_THAT(padded_verifier, IsOk());
+  EXPECT_THAT((*padded_verifier)
+                  ->Verify(nist_test_vector.signature,
+                           nist_test_vector.message),
+              IsOk());
+
+  // Default public exponent does not verify a non-default exponent signature.
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> default_e_verifier =
+      NewRsaSsaPkcs1VerifyBoringSsl(
+          RsaPublicKey{nist_test_vector.n,
+                       std::string(GetRsaDefaultPublicExponent().GetValue())},
+          {nist_test_vector.sig_hash});
+  ASSERT_THAT(default_e_verifier, IsOk());
+  EXPECT_THAT((*default_e_verifier)
+                  ->Verify(nist_test_vector.signature,
+                           nist_test_vector.message),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

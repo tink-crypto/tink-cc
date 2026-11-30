@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -194,23 +195,6 @@ absl::StatusOr<SecretProto<Keyset::Key>> CreateKeysetKeyFromParameters(
                                                          status, config);
 }
 
-absl::StatusOr<ProtoKeySerialization> SerializeKey(const Key& key) {
-  absl::StatusOr<std::unique_ptr<Serialization>> serialization =
-      MutableSerializationRegistry::GlobalInstance()
-          .SerializeKey<ProtoKeySerialization>(key,
-                                               InsecureSecretKeyAccess::Get());
-  if (!serialization.ok()) return serialization.status();
-
-  const ProtoKeySerialization* serialized_proto_key =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
-  if (serialized_proto_key == nullptr) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        "Failed to serialize proto key.");
-  }
-
-  return *serialized_proto_key;
-}
-
 absl::StatusOr<ProtoKeySerialization> SerializeLegacyKey(const Key* key) {
   const LegacyProtoKey* proto_key = dynamic_cast<const LegacyProtoKey*>(key);
   if (proto_key == nullptr) {
@@ -224,16 +208,43 @@ absl::StatusOr<ProtoKeySerialization> SerializeLegacyKey(const Key* key) {
   return *serialized_key;
 }
 
-absl::StatusOr<ProtoKeySerialization> GetProtoKeySerialization(const Key& key) {
-  absl::StatusOr<ProtoKeySerialization> serialization = SerializeKey(key);
+absl::StatusOr<ProtoKeySerialization> GetProtoKeySerialization(
+    const Key& key, const KeyGenConfiguration& config) {
+  if (!internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+    ABSL_ASSIGN_OR_RETURN(
+        const SerializationRegistry* registry,
+        internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
+
+    absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialization =
+        registry->SerializeKey<ProtoKeySerialization>(
+            key, InsecureSecretKeyAccess::Get());
+    if (serialization.ok()) {
+      return std::move(**serialization);
+    }
+    // TODO(b/582254954): Remove the fallback to
+    // `MutableSerializationRegistry::GlobalInstance()` once all non-global
+    // `KeyGenConfiguration`s register their own serializers.
+    // TODO(b/359489205): Make sure that this excludes kNotFound error
+    // potentially returned by registered classes.
+    if (serialization.status().code() != absl::StatusCode::kNotFound) {
+      return serialization.status();
+    }
+  }
+  absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialization =
+      MutableSerializationRegistry::GlobalInstance()
+          .SerializeKey<ProtoKeySerialization>(key,
+                                               InsecureSecretKeyAccess::Get());
+  if (serialization.ok()) {
+    return std::move(**serialization);
+  }
   // TODO(b/359489205): Make sure that this excludes kNotFound error
   // potentially returned by registered classes.
   if (serialization.status().code() == absl::StatusCode::kNotFound) {
     // Fallback to legacy proto key.
-    serialization = SerializeLegacyKey(&key);
+    return SerializeLegacyKey(&key);
   }
 
-  return serialization;
+  return serialization.status();
 }
 
 absl::StatusOr<SecretProto<Keyset::Key>>
@@ -248,14 +259,12 @@ CreateKeysetKeyFromProtoKeySerialization(const ProtoKeySerialization& key,
 }
 
 absl::StatusOr<SecretProto<Keyset::Key>> CreateKeysetKeyFromKey(
-    const Key& key, int id, KeyStatusType status) {
-  absl::StatusOr<ProtoKeySerialization> serialization =
-      GetProtoKeySerialization(key);
-  if (!serialization.ok()) {
-    return serialization.status();
-  }
+    const Key& key, int id, KeyStatusType status,
+    const KeyGenConfiguration& config) {
+  ABSL_ASSIGN_OR_RETURN(ProtoKeySerialization serialization,
+                        GetProtoKeySerialization(key, config));
 
-  return CreateKeysetKeyFromProtoKeySerialization(*serialization, id, status);
+  return CreateKeysetKeyFromProtoKeySerialization(serialization, id, status);
 }
 
 }  // namespace
@@ -270,21 +279,17 @@ void KeysetHandleBuilderEntry::SetRandomId() {
   strategy_.id_requirement = std::nullopt;
 }
 
-// `config` is not used by KeyEntry, which does not generate new key material.
-// However, CreateKeysetKey is defined in the parent KeysetHandleBuilderEntry,
-// which both KeyEntry and ParametersEntry inherit from, so `config` must be
-// part of this function signature.
 absl::StatusOr<SecretProto<Keyset::Key>> KeyEntry::CreateKeysetKey(
-    int32_t id, const KeyGenConfiguration& /*config*/) {
-  absl::StatusOr<KeyStatusType> key_status = ToKeyStatusType(key_status_);
-  if (!key_status.ok()) return key_status.status();
+    int32_t id, const KeyGenConfiguration& config) {
+  ABSL_ASSIGN_OR_RETURN(KeyStatusType key_status,
+                        ToKeyStatusType(key_status_));
 
   if (GetKeyIdRequirement().has_value() && GetKeyIdRequirement() != id) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Requested id does not match id requirement.");
   }
 
-  return CreateKeysetKeyFromKey(*key_, id, *key_status);
+  return CreateKeysetKeyFromKey(*key_, id, key_status, config);
 }
 
 absl::StatusOr<SecretProto<Keyset::Key>> ParametersEntry::CreateKeysetKey(
@@ -315,7 +320,7 @@ absl::StatusOr<SecretProto<Keyset::Key>> ParametersEntry::CreateKeysetKey(
       return key.status();
     } else if (key.status().ok()) {
       // Key creation successful
-      return CreateKeysetKeyFromKey(**key, id, *key_status);
+      return CreateKeysetKeyFromKey(**key, id, *key_status, config);
     }
   }
 

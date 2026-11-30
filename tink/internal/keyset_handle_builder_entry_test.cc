@@ -27,9 +27,11 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/types/optional.h"
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/key_serializer.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/legacy_proto_parameters.h"
 #include "tink/internal/mutable_serialization_registry.h"
@@ -465,6 +467,119 @@ TEST_F(CreateKeysetKeyTestGlobalRegistry, CreateKeysetFromNonLegacyKey) {
               *key, KeyStatus::kEnabled, /*is_primary=*/true))
           .Build();
   ASSERT_THAT(handle, IsOk());
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromKeyCreatorUsesConfigSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  ParametersEntry entry =
+      ParametersEntry(std::make_unique<TestOnlyParameters>(*params));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeyGenConfiguration config_without_serialization;
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          CreateTestOnlyKey, config_without_serialization),
+      IsOk());
+  EXPECT_THAT(
+      entry.CreateKeysetKey(/*id=*/123, config_without_serialization).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+
+  KeyGenConfiguration config;
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          CreateTestOnlyKey, config),
+      IsOk());
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+
+  absl::StatusOr<util::SecretProto<Keyset::Key>> key =
+      entry.CreateKeysetKey(/*id=*/123, config);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT((*key)->status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT((*key)->key_id(), Eq(123));
+  EXPECT_THAT((*key)->output_prefix_type(), Eq(OutputPrefixType::TINK));
+  EXPECT_THAT((*key)->key_data().type_url(), Eq(kTestOnlyKeyTypeUrl));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromKeyUsesConfigSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(32), /*id_requirement=*/123,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  KeyEntry entry = KeyEntry(std::make_unique<TestOnlySymmetricKey>(*key));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeyGenConfiguration empty_config;
+  EXPECT_THAT(entry.CreateKeysetKey(/*id=*/123, empty_config).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+
+  absl::StatusOr<util::SecretProto<Keyset::Key>> keyset_key =
+      entry.CreateKeysetKey(/*id=*/123, config);
+  ASSERT_THAT(keyset_key, IsOk());
+  EXPECT_THAT((*keyset_key)->status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT((*keyset_key)->key_id(), Eq(123));
+  EXPECT_THAT((*keyset_key)->output_prefix_type(), Eq(OutputPrefixType::TINK));
+  EXPECT_THAT((*keyset_key)->key_data().type_url(), Eq(kTestOnlyKeyTypeUrl));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromKeyPropagatesConfigSerializationError) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(32), /*id_requirement=*/123,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  KeyEntry entry = KeyEntry(std::make_unique<TestOnlySymmetricKey>(*key));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeySerializerImpl<TestOnlySymmetricKey, ProtoKeySerialization>
+      failing_serializer(
+          +[](const TestOnlySymmetricKey&, absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<ProtoKeySerialization> {
+            return absl::Status(absl::StatusCode::kInternal,
+                                "config key serializer failure");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeySerializer(&failing_serializer), IsOk());
+
+  EXPECT_THAT(
+      entry.CreateKeysetKey(/*id=*/123, config).status(),
+      StatusIs(absl::StatusCode::kInternal, "config key serializer failure"));
 }
 
 }  // namespace

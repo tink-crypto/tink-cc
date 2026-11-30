@@ -949,6 +949,7 @@ cc_test(
     srcs = ["keyset_handle_builder_entry_test.cc"],
     deps = [
         ":key_gen_configuration_impl",
+        ":key_serializer",
         ":keyset_handle_builder_entry",
         ":legacy_proto_key",
         ":legacy_proto_parameters",
@@ -978,6 +979,7 @@ cc_test(
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/types:optional",
         "@googletest//:gtest_main",
     ],
 )

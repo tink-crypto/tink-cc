@@ -941,6 +941,7 @@ tink_cc_test(
     keyset_handle_builder_entry_test.cc
   DEPS
     tink::internal::key_gen_configuration_impl
+    tink::internal::key_serializer
     tink::internal::keyset_handle_builder_entry
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
@@ -954,6 +955,7 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::optional
     tink::core::insecure_secret_key_access
     tink::core::key_gen_configuration
     tink::core::key_status

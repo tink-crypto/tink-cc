@@ -169,6 +169,31 @@ TEST_F(MlDsaSignKeyManagerTest, NewKeyData) {
   ASSERT_THAT(signer, IsOk());
 }
 
+TEST_F(MlDsaSignKeyManagerTest, GetPublicKeyData) {
+  google::crypto::tink::MlDsaPrivateKey private_key =
+      CreateValidPrivateKeyProto();
+  const PrivateKeyFactory* private_factory =
+      AsPrivateKeyFactory(key_manager_->get_key_factory());
+  ASSERT_THAT(private_factory, NotNull());
+
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::KeyData>>
+      public_key_data = private_factory->GetPublicKeyData(
+          private_key.SerializeAsString());
+  ASSERT_THAT(public_key_data, IsOk());
+  EXPECT_THAT((*public_key_data)->type_url(),
+              Eq("type.googleapis.com/google.crypto.tink.MlDsaPublicKey"));
+  EXPECT_THAT((*public_key_data)->key_material_type(),
+              Eq(google::crypto::tink::KeyData::ASYMMETRIC_PUBLIC));
+
+  google::crypto::tink::MlDsaPublicKey public_key;
+  ASSERT_THAT(public_key.ParseFromString((*public_key_data)->value()),
+              IsTrue());
+  EXPECT_THAT(public_key.version(), Eq(private_key.public_key().version()));
+  EXPECT_THAT(public_key.key_value(), Eq(private_key.public_key().key_value()));
+  EXPECT_THAT(public_key.params().ml_dsa_instance(),
+              Eq(private_key.public_key().params().ml_dsa_instance()));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

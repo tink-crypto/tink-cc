@@ -293,6 +293,49 @@ TEST_F(LegacyKeyManagerImplTest, Factory_GetPublicKeyData_InvalidKey) {
                                         "Failed to parse the key"));
 }
 
+// Adaptor whose private key type parses as a non-PrivateKey
+// (`TestOnlyPublicKey`).
+class NonPrivateKeyFactoryAdaptor : public LegacyPrivateKeyFactoryAdaptor {
+ public:
+  absl::string_view GetKeyFormatTypeName() const final {
+    return "google.crypto.tink.TestOnlyKeyFormat";
+  }
+
+  absl::string_view GetPrivateKeyTypeName() const final {
+    return "google.crypto.tink.TestOnlyPublicKey";
+  }
+
+  absl::string_view GetPublicKeyTypeName() const final {
+    return "google.crypto.tink.TestOnlyPublicKey";
+  }
+
+  std::unique_ptr<portable_proto::MessageLite>
+  GetKeyFormatProtoDefaultInstance() const final {
+    return std::make_unique<TestOnlyKeyFormat>();
+  }
+
+  std::unique_ptr<portable_proto::MessageLite>
+  GetPrivateKeyProtoDefaultInstance() const final {
+    return std::make_unique<TestOnlyPrivateKeyProto>();
+  }
+
+  absl::StatusOr<std::unique_ptr<Key>> CreateKey(
+      const Parameters& parameters) const final {
+    return absl::UnimplementedError("Unimplemented");
+  }
+};
+
+TEST_F(LegacyKeyManagerImplTest, Factory_GetPublicKeyData_NotAPrivateKey) {
+  LegacyPrivateKeyFactoryImpl factory(
+      std::make_unique<NonPrivateKeyFactoryAdaptor>());
+  TestOnlyPublicKeyProto public_key;
+  public_key.set_key_value("public key bytes");
+
+  EXPECT_THAT(factory.GetPublicKeyData(public_key.SerializeAsString()),
+              StatusIs(absl::StatusCode::kInternal,
+                       "Unexpected key type: not a private key."));
+}
+
 constexpr absl::string_view kPublicKeyBytes = "public key bytes";
 constexpr absl::string_view kMessage = "message";
 

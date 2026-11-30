@@ -1377,6 +1377,8 @@ tink_cc_library(
   DEPS
     tink::signature::internal::chunked_prehash_wrapper
     tink::signature::internal::composite_ml_dsa_proto_serialization_impl
+    tink::signature::internal::composite_ml_dsa_sign_boringssl
+    tink::signature::internal::composite_ml_dsa_verify_boringssl
     tink::signature::internal::ecdsa_proto_serialization_impl
     tink::signature::internal::ecdsa_sign_boringssl
     tink::signature::internal::ecdsa_verify_boringssl
@@ -1440,8 +1442,6 @@ tink_cc_library(
     tink::signature::sign_prehash
     tink::signature::slh_dsa_private_key
     tink::signature::slh_dsa_public_key
-    tink::signature::subtle::composite_ml_dsa_sign_boringssl
-    tink::signature::subtle::composite_ml_dsa_verify_boringssl
     tink::subtle::ed25519_sign_boringssl
     tink::subtle::ed25519_verify_boringssl
 )

@@ -37,6 +37,8 @@ cc_library(
     deps = [
         ":chunked_prehash_wrapper",
         ":composite_ml_dsa_proto_serialization_impl",
+        ":composite_ml_dsa_sign_boringssl",
+        ":composite_ml_dsa_verify_boringssl",
         ":ecdsa_proto_serialization_impl",
         ":ecdsa_sign_boringssl",
         ":ecdsa_verify_boringssl",
@@ -97,8 +99,6 @@ cc_library(
         "//tink/signature:sign_prehash",
         "//tink/signature:slh_dsa_private_key",
         "//tink/signature:slh_dsa_public_key",
-        "//tink/signature/subtle:composite_ml_dsa_sign_boringssl",
-        "//tink/signature/subtle:composite_ml_dsa_verify_boringssl",
         "//tink/subtle:ed25519_sign_boringssl",
         "//tink/subtle:ed25519_verify_boringssl",
         "@abseil-cpp//absl/status",

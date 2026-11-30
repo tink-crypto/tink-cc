@@ -379,8 +379,6 @@
 #include "tink/signature/slh_dsa_parameters.h"
 #include "tink/signature/slh_dsa_private_key.h"
 #include "tink/signature/slh_dsa_public_key.h"
-#include "tink/signature/subtle/composite_ml_dsa_sign_boringssl.h"
-#include "tink/signature/subtle/composite_ml_dsa_verify_boringssl.h"
 #include "tink/signature/subtle/create_composite_ml_dsa_key.h"
 #include "tink/signature/subtle/create_composite_ml_dsa_signer.h"
 #include "tink/signature/subtle/create_composite_ml_dsa_verifier.h"

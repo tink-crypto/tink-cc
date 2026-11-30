@@ -42,6 +42,8 @@
 #include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/signature/internal/chunked_prehash_wrapper.h"
 #include "tink/signature/internal/composite_ml_dsa_proto_serialization_impl.h"
+#include "tink/signature/internal/composite_ml_dsa_sign_boringssl.h"
+#include "tink/signature/internal/composite_ml_dsa_verify_boringssl.h"
 #include "tink/signature/internal/ecdsa_proto_serialization_impl.h"
 #include "tink/signature/internal/ecdsa_sign_boringssl.h"
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
@@ -83,8 +85,6 @@
 #include "tink/signature/sign_prehash.h"
 #include "tink/signature/slh_dsa_private_key.h"
 #include "tink/signature/slh_dsa_public_key.h"
-#include "tink/signature/subtle/composite_ml_dsa_sign_boringssl.h"
-#include "tink/signature/subtle/composite_ml_dsa_verify_boringssl.h"
 #include "tink/subtle/ed25519_sign_boringssl.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
 
@@ -102,16 +102,6 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> NewEd25519SignBoringSsl(
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEd25519VerifyBoringSsl(
     const Ed25519PublicKey& key) {
   return crypto::tink::subtle::Ed25519VerifyBoringSsl::New(key);
-}
-
-absl::StatusOr<std::unique_ptr<PublicKeySign>> NewCompositeMlDsaSignBoringSsl(
-    const CompositeMlDsaPrivateKey& key) {
-  return crypto::tink::subtle::NewCompositeMlDsaSign(key);
-}
-
-absl::StatusOr<std::unique_ptr<PublicKeyVerify>>
-NewCompositeMlDsaVerifyBoringSsl(const CompositeMlDsaPublicKey& key) {
-  return crypto::tink::subtle::NewCompositeMlDsaVerify(key);
 }
 
 }  // namespace
@@ -318,13 +308,13 @@ absl::Status AddSignature2026(Configuration& config) {
   }
   status = ConfigurationImpl::AddPrimitiveGetter<PublicKeySign,
                                                  CompositeMlDsaPrivateKey>(
-      NewCompositeMlDsaSignBoringSsl, config);
+      NewCompositeMlDsaSign, config);
   if (!status.ok()) {
     return status;
   }
   status = ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
                                                  CompositeMlDsaPublicKey>(
-      NewCompositeMlDsaVerifyBoringSsl, config);
+      NewCompositeMlDsaVerify, config);
   if (!status.ok()) {
     return status;
   }

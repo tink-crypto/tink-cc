@@ -168,23 +168,26 @@ absl::Status ZTestAutocorrelationUniformString(absl::string_view bytes);
 // as a parameter of the constructor.
 class DummyAead : public Aead {
  public:
-  explicit DummyAead(absl::string_view aead_name) : aead_name_(aead_name) {}
+  explicit DummyAead(absl::string_view aead_name,
+                     absl::string_view output_prefix = "")
+      : aead_name_(aead_name), output_prefix_(output_prefix) {}
 
   // Computes a dummy ciphertext, which is concatenation of provided 'plaintext'
   // with the name of this DummyAead.
   absl::StatusOr<std::string> Encrypt(
       absl::string_view plaintext,
       absl::string_view associated_data) const override {
-    return absl::StrCat(aead_name_.size(), ":", associated_data.size(), ":",
-                        aead_name_, associated_data, plaintext);
+    return absl::StrCat(output_prefix_, aead_name_.size(), ":",
+                        associated_data.size(), ":", aead_name_,
+                        associated_data, plaintext);
   }
 
   absl::StatusOr<std::string> Decrypt(
       absl::string_view ciphertext,
       absl::string_view associated_data) const override {
     std::string prefix =
-        absl::StrCat(aead_name_.size(), ":", associated_data.size(), ":",
-                     aead_name_, associated_data);
+        absl::StrCat(output_prefix_, aead_name_.size(), ":",
+                     associated_data.size(), ":", aead_name_, associated_data);
     if (!absl::StartsWith(ciphertext, prefix)) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "Dummy operation failed.");
@@ -195,6 +198,7 @@ class DummyAead : public Aead {
 
  private:
   std::string aead_name_;
+  std::string output_prefix_;
 };
 
 // A dummy implementation of CordAead-interface.

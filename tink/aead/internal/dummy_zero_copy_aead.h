@@ -44,8 +44,10 @@ namespace internal {
 class DummyZeroCopyAead : public ZeroCopyAead {
  public:
   explicit DummyZeroCopyAead(absl::string_view aead_name,
-                             size_t max_associated_data_size = 1024)
-      : aead_(aead_name), max_associated_data_size_(max_associated_data_size) {}
+                             size_t max_associated_data_size = 1024,
+                             absl::string_view output_prefix = "")
+      : aead_(aead_name, output_prefix),
+        max_associated_data_size_(max_associated_data_size) {}
 
   int64_t MaxEncryptionSize(int64_t plaintext_size) const override {
     absl::StatusOr<std::string> sample_ciphertext =

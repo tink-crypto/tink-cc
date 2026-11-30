@@ -33,11 +33,13 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
+#include "tink/aead/aead_wrapper.h"
 #include "tink/core/key_manager_impl.h"
 #include "tink/core/key_type_manager.h"
 #include "tink/core/private_key_manager_impl.h"
 #include "tink/core/private_key_type_manager.h"
 #include "tink/core/template_util.h"
+#include "tink/crypto_format.h"
 #include "tink/input_stream.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/monitoring_client_mocks.h"
@@ -782,6 +784,92 @@ TEST_F(RegistryTest, UsualWrappingTest) {
   ASSERT_THAT(aead_variant, IsOk());
   // `AeadVariantWrapper` returns the primary primitive.
   EXPECT_EQ((*aead_variant)->get(), "primary_aead");
+}
+
+class TestMockAead : public Aead {
+ public:
+  MOCK_METHOD(absl::StatusOr<std::string>, Encrypt,
+              (absl::string_view plaintext, absl::string_view associated_data),
+              (const, override));
+  MOCK_METHOD(absl::StatusOr<std::string>, Decrypt,
+              (absl::string_view ciphertext, absl::string_view associated_data),
+              (const, override));
+};
+
+TEST_F(RegistryTest, UsualWrappingWithFullPrimitivesTest) {
+  KeysetInfo keyset_info;
+
+  keyset_info.add_key_info();
+  keyset_info.mutable_key_info(0)->set_output_prefix_type(
+      OutputPrefixType::TINK);
+  keyset_info.mutable_key_info(0)->set_key_id(1234543);
+  keyset_info.mutable_key_info(0)->set_status(KeyStatusType::ENABLED);
+  keyset_info.add_key_info();
+  keyset_info.mutable_key_info(1)->set_output_prefix_type(
+      OutputPrefixType::LEGACY);
+  keyset_info.mutable_key_info(1)->set_key_id(726329);
+  keyset_info.mutable_key_info(1)->set_status(KeyStatusType::ENABLED);
+  keyset_info.add_key_info();
+  keyset_info.mutable_key_info(2)->set_output_prefix_type(
+      OutputPrefixType::TINK);
+  keyset_info.mutable_key_info(2)->set_key_id(7213743);
+  keyset_info.mutable_key_info(2)->set_status(KeyStatusType::ENABLED);
+
+  absl::StatusOr<std::string> prefix_0 =
+      CryptoFormat::GetOutputPrefix(keyset_info.key_info(0));
+  ASSERT_THAT(prefix_0, IsOk());
+  absl::StatusOr<std::string> prefix_1 =
+      CryptoFormat::GetOutputPrefix(keyset_info.key_info(1));
+  ASSERT_THAT(prefix_1, IsOk());
+  absl::StatusOr<std::string> prefix_2 =
+      CryptoFormat::GetOutputPrefix(keyset_info.key_info(2));
+  ASSERT_THAT(prefix_2, IsOk());
+
+  PrimitiveSet<Aead>::Builder primitive_set_builder;
+  primitive_set_builder.AddPrimitive(
+      std::make_unique<testing::StrictMock<TestMockAead>>(),
+      std::make_unique<DummyAead>("aead0", *prefix_0), keyset_info.key_info(0));
+  primitive_set_builder.AddPrimitive(
+      std::make_unique<testing::StrictMock<TestMockAead>>(),
+      std::make_unique<DummyAead>("aead1", *prefix_1), keyset_info.key_info(1));
+  primitive_set_builder.AddPrimaryPrimitive(
+      std::make_unique<testing::StrictMock<TestMockAead>>(),
+      std::make_unique<DummyAead>("primary_aead", *prefix_2),
+      keyset_info.key_info(2));
+  absl::StatusOr<PrimitiveSet<Aead>> primitive_set =
+      std::move(primitive_set_builder).Build();
+  ASSERT_THAT(primitive_set, IsOk());
+
+  ASSERT_THAT(
+      Registry::RegisterPrimitiveWrapper(std::make_unique<AeadWrapper>()),
+      IsOk());
+
+  absl::StatusOr<std::unique_ptr<Aead>> aead = Registry::Wrap<Aead>(
+      std::make_unique<PrimitiveSet<Aead>>(*std::move(primitive_set)));
+  ASSERT_THAT(aead, IsOk());
+  std::string plaintext = "some_plaintext";
+  std::string aad = "some_aad";
+
+  absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(plaintext, aad);
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext, testing::StartsWith(*prefix_2));
+  EXPECT_PRED_FORMAT2(testing::IsSubstring, "primary_aead", *ciphertext);
+
+  absl::StatusOr<std::string> decrypted = (*aead)->Decrypt(*ciphertext, aad);
+  ASSERT_THAT(decrypted, IsOk());
+  EXPECT_EQ(*decrypted, plaintext);
+
+  absl::StatusOr<std::string> non_primary_ciphertext =
+      DummyAead("aead0", *prefix_0).Encrypt(plaintext, aad);
+  ASSERT_THAT(non_primary_ciphertext, IsOk());
+  absl::StatusOr<std::string> non_primary_decrypted =
+      (*aead)->Decrypt(*non_primary_ciphertext, aad);
+  ASSERT_THAT(non_primary_decrypted, IsOk());
+  EXPECT_EQ(*non_primary_decrypted, plaintext);
+
+  EXPECT_THAT((*aead)->Decrypt("some bad ciphertext", aad),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("decryption failed")));
 }
 
 std::string AddAesGcmKey(uint32_t key_id, OutputPrefixType output_prefix_type,

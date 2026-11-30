@@ -16,18 +16,22 @@
 
 #include "tink/aead/aead_wrapper.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "absl/algorithm/container.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
-#include "absl/strings/str_cat.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "tink/aead.h"
 #include "tink/aead/internal/aead_from_zero_copy.h"
+#include "tink/aead/internal/full_aead.h"
+#include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
 #include "tink/internal/monitoring_util.h"
@@ -35,8 +39,6 @@
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -88,45 +90,69 @@ class AeadSetWrapper : public Aead {
   std::unique_ptr<internal::MonitoringClient> monitoring_decryption_client_;
 };
 
+const Aead& GetFullPrimitive(
+    const internal::PrimitiveSet<Aead>::Entry<Aead>& aead_entry,
+    std::optional<internal::FullAead>* full_aead_storage) {
+  if (aead_entry.has_full_primitive()) {
+    return aead_entry.get_full_primitive();
+  }
+  if (aead_entry.get_identifier().empty()) {
+    return aead_entry.get_primitive();
+  }
+  return full_aead_storage->emplace(&aead_entry.get_primitive(),
+                                    aead_entry.get_identifier());
+}
+
 absl::StatusOr<std::string> AeadSetWrapper::Encrypt(
     absl::string_view plaintext, absl::string_view associated_data) const {
   associated_data = internal::EnsureStringNonNull(associated_data);
-  const std::string& key_id = aead_set_->get_primary()->get_identifier();
-  const Aead& primitive = aead_set_->get_primary()->get_primitive();
-  std::string ciphertext;
-  if (const internal::ZeroCopyAead* zero_copy_primitive =
-          internal::MaybeZeroCopyFromAead(primitive);
-      zero_copy_primitive != nullptr) {
-    const size_t prefix_size = key_id.size();
-    const int64_t max_raw_ciphertext_size =
-        zero_copy_primitive->MaxEncryptionSize(plaintext.size());
-    subtle::ResizeStringUninitialized(&ciphertext,
-                                      prefix_size + max_raw_ciphertext_size);
-    absl::c_copy(key_id, ciphertext);
-    absl::StatusOr<int64_t> raw_ciphertext_size = zero_copy_primitive->Encrypt(
-        plaintext, associated_data,
-        absl::MakeSpan(ciphertext).subspan(prefix_size));
-    if (!raw_ciphertext_size.ok()) {
-      if (monitoring_encryption_client_ != nullptr) {
-        monitoring_encryption_client_->LogFailure();
+  const internal::PrimitiveSet<Aead>::Entry<Aead>* primary =
+      aead_set_->get_primary();
+
+  if (!primary->has_full_primitive()) {
+    if (const internal::ZeroCopyAead* zero_copy_primitive =
+            internal::MaybeZeroCopyFromAead(primary->get_primitive());
+        zero_copy_primitive != nullptr) {
+      const std::string& output_prefix = primary->get_identifier();
+      const size_t prefix_size = output_prefix.size();
+      const int64_t max_raw_ciphertext_size =
+          zero_copy_primitive->MaxEncryptionSize(plaintext.size());
+      std::string ciphertext;
+      subtle::ResizeStringUninitialized(&ciphertext,
+                                        prefix_size + max_raw_ciphertext_size);
+      absl::c_copy(output_prefix, ciphertext.begin());
+      absl::StatusOr<int64_t> raw_ciphertext_size =
+          zero_copy_primitive->Encrypt(
+              plaintext, associated_data,
+              absl::MakeSpan(ciphertext).subspan(prefix_size));
+      if (!raw_ciphertext_size.ok()) {
+        if (monitoring_encryption_client_ != nullptr) {
+          monitoring_encryption_client_->LogFailure();
+        }
+        return raw_ciphertext_size.status();
       }
-      return raw_ciphertext_size.status();
-    }
-    ciphertext.resize(prefix_size + *raw_ciphertext_size);
-  } else {
-    absl::StatusOr<std::string> raw_ciphertext =
-        primitive.Encrypt(plaintext, associated_data);
-    if (!raw_ciphertext.ok()) {
+      ciphertext.resize(prefix_size + *raw_ciphertext_size);
       if (monitoring_encryption_client_ != nullptr) {
-        monitoring_encryption_client_->LogFailure();
+        monitoring_encryption_client_->Log(primary->get_key_id(),
+                                           plaintext.size());
       }
-      return raw_ciphertext.status();
+      return ciphertext;
     }
-    ciphertext = absl::StrCat(key_id, *raw_ciphertext);
+  }
+
+  std::optional<internal::FullAead> full_aead_storage;
+  const Aead& encrypt_primitive =
+      GetFullPrimitive(*primary, &full_aead_storage);
+  absl::StatusOr<std::string> ciphertext =
+      encrypt_primitive.Encrypt(plaintext, associated_data);
+  if (!ciphertext.ok()) {
+    if (monitoring_encryption_client_ != nullptr) {
+      monitoring_encryption_client_->LogFailure();
+    }
+    return ciphertext.status();
   }
   if (monitoring_encryption_client_ != nullptr) {
-    monitoring_encryption_client_->Log(aead_set_->get_primary()->get_key_id(),
-                                       plaintext.size());
+    monitoring_encryption_client_->Log(primary->get_key_id(), plaintext.size());
   }
   return ciphertext;
 }
@@ -143,17 +169,20 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
     absl::StatusOr<const internal::PrimitiveSet<Aead>::Primitives*> primitives =
         aead_set_->get_primitives(key_id);
     if (primitives.ok()) {
-      absl::string_view raw_ciphertext =
-          ciphertext.substr(CryptoFormat::kNonRawPrefixSize);
       for (const std::unique_ptr<internal::PrimitiveSet<Aead>::Entry<Aead>>&
                aead_entry : **primitives) {
-        Aead& aead = aead_entry->get_primitive();
+        std::optional<internal::FullAead> full_aead_storage;
+        const Aead& decrypt_primitive =
+            GetFullPrimitive(*aead_entry, &full_aead_storage);
         absl::StatusOr<std::string> plaintext =
-            aead.Decrypt(raw_ciphertext, associated_data);
+            decrypt_primitive.Decrypt(ciphertext, associated_data);
         if (plaintext.ok()) {
           if (monitoring_decryption_client_ != nullptr) {
-            monitoring_decryption_client_->Log(aead_entry->get_key_id(),
-                                               raw_ciphertext.size());
+            monitoring_decryption_client_->Log(
+                aead_entry->get_key_id(),
+                aead_entry->has_full_primitive()
+                    ? ciphertext.size()
+                    : ciphertext.size() - CryptoFormat::kNonRawPrefixSize);
           }
           return plaintext;
         }
@@ -167,9 +196,11 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
   if (raw_primitives.ok()) {
     for (const std::unique_ptr<internal::PrimitiveSet<Aead>::Entry<Aead>>&
              aead_entry : **raw_primitives) {
-      Aead& aead = aead_entry->get_primitive();
+      std::optional<internal::FullAead> full_aead_storage;
+      const Aead& decrypt_primitive =
+          GetFullPrimitive(*aead_entry, &full_aead_storage);
       absl::StatusOr<std::string> plaintext =
-          aead.Decrypt(ciphertext, associated_data);
+          decrypt_primitive.Decrypt(ciphertext, associated_data);
       if (plaintext.ok()) {
         if (monitoring_decryption_client_ != nullptr) {
           monitoring_decryption_client_->Log(aead_entry->get_key_id(),

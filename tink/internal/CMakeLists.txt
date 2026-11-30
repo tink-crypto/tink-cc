@@ -306,12 +306,14 @@ tink_cc_test(
     tink::core::private_key_manager_impl
     tink::core::private_key_type_manager
     tink::core::template_util
+    tink::core::crypto_format
     tink::core::input_stream
     tink::core::key_manager
     tink::core::mac
     tink::core::primitive_wrapper
     tink::core::public_key_sign
     tink::core::registry
+    tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::subtle::random

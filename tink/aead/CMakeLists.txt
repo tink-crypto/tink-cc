@@ -10,21 +10,22 @@ tink_cc_library(
     aead_wrapper.h
   DEPS
     absl::algorithm_container
-    absl::memory
     absl::status
-    absl::strings
+    absl::statusor
+    absl::string_view
     absl::span
     tink::core::aead
     tink::core::crypto_format
     tink::core::primitive_wrapper
     tink::aead::internal::aead_from_zero_copy
+    tink::aead::internal::full_aead
+    tink::aead::internal::zero_copy_aead
     tink::internal::monitoring
     tink::internal::monitoring_util
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util
     tink::subtle::subtle_util
-    tink::util::status
     tink::util::statusor
 )
 
@@ -858,6 +859,7 @@ tink_cc_test(
     tink::aead::mock_aead
     GTest::gmock
     absl::flat_hash_map
+    absl::absl_check
     absl::memory
     absl::status
     absl::status_matchers

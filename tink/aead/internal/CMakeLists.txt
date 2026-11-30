@@ -2046,3 +2046,33 @@ tink_cc_test(
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::internal::key_gen_configuration_impl
 )
+
+tink_cc_library(
+  NAME full_aead
+  SRCS
+    full_aead.h
+  DEPS
+    absl::nullability
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::aead
+)
+
+tink_cc_test(
+  NAME full_aead_test
+  SRCS
+    full_aead_test.cc
+  DEPS
+    tink::aead::internal::full_aead
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::aead::mock_aead
+    tink::util::test_util
+)

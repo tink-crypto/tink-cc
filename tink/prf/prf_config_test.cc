@@ -23,8 +23,10 @@
 #include "gtest/gtest.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "absl/types/optional.h"
 #include "tink/config/global_registry.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/mutable_serialization_registry.h"
@@ -46,8 +48,10 @@
 #include "tink/prf/key_gen_config_2026.h"
 #include "tink/prf/prf_key_templates.h"
 #include "tink/prf/prf_set.h"
+#include "tink/proto_keyset_format.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -163,14 +167,22 @@ TEST_F(PrfConfigTest, AesCmacPrfProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> before_handle =
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(PrfKeyTemplates::AesCmac(),
                                 KeyGenConfigPrf2026());
-  ASSERT_THAT(before_handle, IsOk());
+  ASSERT_THAT(generated_handle, IsOk());
+  absl::StatusOr<SecretData> serialized_keyset =
+      SerializeKeysetToProtoKeysetFormat(**generated_handle,
+                                         InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_keyset, IsOk());
 
-  // Fails to parse this key type, so falls back to legacy proto key.
+  // Fails to parse this key type with the global registry, so falls back to
+  // legacy proto key.
+  absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(before_handle, IsOk());
   EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
-                  (*before_handle)->GetPrimary().GetKey().get()),
+                  before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   RestrictedData secret = internal::GetAesCmacPrfTestVector(32).key.GetKeyBytes(
@@ -189,13 +201,11 @@ TEST_F(PrfConfigTest, AesCmacPrfProtoKeySerializationRegistered) {
 
   ASSERT_THAT(PrfConfig::Register(), IsOk());
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> after_handle =
-      KeysetHandle::GenerateNew(PrfKeyTemplates::AesCmac(),
-                                KeyGenConfigPrf2026());
+  absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-
   EXPECT_THAT(dynamic_cast<const AesCmacPrfKey*>(
-                  (*after_handle)->GetPrimary().GetKey().get()),
+                  after_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   EXPECT_THAT(KeysetHandleBuilder()
@@ -249,14 +259,22 @@ TEST_F(PrfConfigTest, HmacPrfProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> before_handle =
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(PrfKeyTemplates::HmacSha256(),
                                 KeyGenConfigPrf2026());
-  ASSERT_THAT(before_handle, IsOk());
+  ASSERT_THAT(generated_handle, IsOk());
+  absl::StatusOr<SecretData> serialized_keyset =
+      SerializeKeysetToProtoKeysetFormat(**generated_handle,
+                                         InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_keyset, IsOk());
 
-  // Fails to parse this key type, so falls back to legacy proto key.
+  // Fails to parse this key type with the global registry, so falls back to
+  // legacy proto key.
+  absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(before_handle, IsOk());
   EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
-                  (*before_handle)->GetPrimary().GetKey().get()),
+                  before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   absl::StatusOr<HmacPrfParameters> parameters = HmacPrfParameters::Create(
@@ -279,13 +297,11 @@ TEST_F(PrfConfigTest, HmacPrfProtoKeySerializationRegistered) {
 
   ASSERT_THAT(PrfConfig::Register(), IsOk());
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> after_handle =
-      KeysetHandle::GenerateNew(PrfKeyTemplates::HmacSha256(),
-                                KeyGenConfigPrf2026());
+  absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-
   EXPECT_THAT(dynamic_cast<const HmacPrfKey*>(
-                  (*after_handle)->GetPrimary().GetKey().get()),
+                  after_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   EXPECT_THAT(KeysetHandleBuilder()
@@ -340,14 +356,22 @@ TEST_F(PrfConfigTest, HkdfPrfProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> before_handle =
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(PrfKeyTemplates::HkdfSha256(),
                                 KeyGenConfigPrf2026());
-  ASSERT_THAT(before_handle, IsOk());
+  ASSERT_THAT(generated_handle, IsOk());
+  absl::StatusOr<SecretData> serialized_keyset =
+      SerializeKeysetToProtoKeysetFormat(**generated_handle,
+                                         InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_keyset, IsOk());
 
-  // Fails to parse this key type, so falls back to legacy proto key.
+  // Fails to parse this key type with the global registry, so falls back to
+  // legacy proto key.
+  absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(before_handle, IsOk());
   EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
-                  (*before_handle)->GetPrimary().GetKey().get()),
+                  before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   absl::StatusOr<HkdfPrfParameters> parameters = HkdfPrfParameters::Create(
@@ -371,13 +395,11 @@ TEST_F(PrfConfigTest, HkdfPrfProtoKeySerializationRegistered) {
 
   ASSERT_THAT(PrfConfig::Register(), IsOk());
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> after_handle =
-      KeysetHandle::GenerateNew(PrfKeyTemplates::HkdfSha256(),
-                                KeyGenConfigPrf2026());
+  absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-
   EXPECT_THAT(dynamic_cast<const HkdfPrfKey*>(
-                  (*after_handle)->GetPrimary().GetKey().get()),
+                  after_handle->GetPrimary().GetKey().get()),
               NotNull());
 
   EXPECT_THAT(KeysetHandleBuilder()

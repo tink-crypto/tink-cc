@@ -498,12 +498,16 @@ tink_cc_test(
     GTest::gmock
     absl::status
     absl::status_matchers
+    absl::statusor
     absl::optional
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key_status
     tink::core::keyset_handle
     tink::core::partial_key_access
+    tink::core::proto_keyset_format
     tink::core::registry
     tink::core::restricted_data
+    tink::core::secret_data
     tink::config::global_registry
     tink::internal::fips_utils
     tink::internal::legacy_proto_key

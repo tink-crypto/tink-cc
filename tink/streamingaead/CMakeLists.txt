@@ -487,10 +487,14 @@ tink_cc_test(
     GTest::gmock
     absl::status
     absl::status_matchers
+    absl::statusor
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key_status
     tink::core::keyset_handle
     tink::core::keyset_handle_builder
+    tink::core::proto_keyset_format
     tink::core::registry
+    tink::core::secret_data
     tink::core::streaming_aead
     tink::config::global_registry
     tink::config::tink_fips

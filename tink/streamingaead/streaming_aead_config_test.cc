@@ -24,8 +24,10 @@
 #include "gtest/gtest.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "tink/config/global_registry.h"
 #include "tink/config/tink_fips.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/mutable_serialization_registry.h"
@@ -33,7 +35,9 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
+#include "tink/proto_keyset_format.h"
 #include "tink/registry.h"
+#include "tink/secret_data.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
@@ -199,15 +203,23 @@ TEST_F(StreamingAeadConfigTest,
       dynamic_cast<const AesCtrHmacStreamingKey&>(
           *internal::GetAesCtrHmacStreamingTestVector(32).streamingaead_key);
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> before_handle =
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(
           StreamingAeadKeyTemplates::Aes256CtrHmacSha256Segment4KB(),
           KeyGenConfigStreamingAead2026());
-  ASSERT_THAT(before_handle, IsOk());
+  ASSERT_THAT(generated_handle, IsOk());
+  absl::StatusOr<SecretData> serialized_keyset =
+      SerializeKeysetToProtoKeysetFormat(**generated_handle,
+                                         InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_keyset, IsOk());
 
-  // Fails to parse this key type, so falls back to legacy proto key.
+  // Fails to parse this key type with the global registry, so falls back to
+  // legacy proto key.
+  absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(before_handle, IsOk());
   EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
-                  (*before_handle)->GetPrimary().GetKey().get()),
+                  before_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
@@ -220,14 +232,11 @@ TEST_F(StreamingAeadConfigTest,
 
   ASSERT_THAT(StreamingAeadConfig::Register(), IsOk());
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> after_handle =
-      KeysetHandle::GenerateNew(
-          StreamingAeadKeyTemplates::Aes256CtrHmacSha256Segment4KB(),
-          KeyGenConfigStreamingAead2026());
+  absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-
   EXPECT_THAT(dynamic_cast<const AesCtrHmacStreamingKey*>(
-                  (*after_handle)->GetPrimary().GetKey().get()),
+                  after_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
@@ -289,14 +298,22 @@ TEST_F(StreamingAeadConfigTest,
       dynamic_cast<const AesGcmHkdfStreamingKey&>(
           *internal::GetAesGcmHkdfStreamingTestVector(16).streamingaead_key);
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> before_handle =
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(StreamingAeadKeyTemplates::Aes128GcmHkdf4KB(),
                                 KeyGenConfigStreamingAead2026());
-  ASSERT_THAT(before_handle, IsOk());
+  ASSERT_THAT(generated_handle, IsOk());
+  absl::StatusOr<SecretData> serialized_keyset =
+      SerializeKeysetToProtoKeysetFormat(**generated_handle,
+                                         InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_keyset, IsOk());
 
-  // Fails to parse this key type, so falls back to legacy proto key.
+  // Fails to parse this key type with the global registry, so falls back to
+  // legacy proto key.
+  absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(before_handle, IsOk());
   EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
-                  (*before_handle)->GetPrimary().GetKey().get()),
+                  before_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
@@ -309,13 +326,11 @@ TEST_F(StreamingAeadConfigTest,
 
   ASSERT_THAT(StreamingAeadConfig::Register(), IsOk());
 
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> after_handle =
-      KeysetHandle::GenerateNew(StreamingAeadKeyTemplates::Aes128GcmHkdf4KB(),
-                                KeyGenConfigStreamingAead2026());
+  absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
+      serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-
   EXPECT_THAT(dynamic_cast<const AesGcmHkdfStreamingKey*>(
-                  (*after_handle)->GetPrimary().GetKey().get()),
+                  after_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()

@@ -29,7 +29,6 @@
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/aead/xchacha20_poly1305_key.h"
 #include "tink/internal/fips_utils.h"
-#include "tink/secret_data.h"
 
 namespace crypto {
 namespace tink {
@@ -41,8 +40,6 @@ class ZeroCopyXChacha20Poly1305BoringSsl : public ZeroCopyAead {
   // Currently supported key size is 256 bits.
   // Currently supported nonce size is 24 bytes.
   // The tag size is fixed to 16 bytes.
-  static absl::StatusOr<std::unique_ptr<ZeroCopyAead>> New(SecretData key);
-
   static absl::StatusOr<std::unique_ptr<ZeroCopyAead>> New(
       const XChaCha20Poly1305Key& key);
 

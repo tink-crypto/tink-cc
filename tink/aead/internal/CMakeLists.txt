@@ -1528,7 +1528,6 @@ tink_cc_library(
     absl::span
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
-    tink::core::secret_data
     tink::aead::xchacha20_poly1305_key
     tink::internal::fips_utils
     tink::internal::util
@@ -1546,20 +1545,22 @@ tink_cc_test(
     tink::aead::internal::zero_copy_aead
     tink::aead::internal::zero_copy_xchacha20_poly1305_boringssl
     GTest::gmock
+    absl::algorithm_container
     absl::status
     absl::status_matchers
     absl::statusor
     absl::strings
     absl::string_view
     absl::span
-    tink::core::secret_data
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::internal::fips_utils
     tink::subtle::subtle_util
-    tink::util::secret_data
     tink::util::test_util
 )
 
@@ -1580,7 +1581,6 @@ tink_cc_library(
     absl::span
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
-    tink::core::secret_data
     tink::aead::aes_gcm_siv_key
     tink::internal::fips_utils
     tink::internal::util
@@ -1600,19 +1600,21 @@ tink_cc_test(
     GTest::gmock
     absl::algorithm_container
     absl::status
+    absl::status_macros
     absl::status_matchers
     absl::statusor
     absl::strings
     absl::string_view
     absl::span
-    tink::core::secret_data
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_siv_test_vectors
     tink::internal::fips_utils
     tink::subtle::subtle_util
-    tink::util::secret_data
     tink::util::test_util
 )
 

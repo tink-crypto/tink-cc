@@ -38,7 +38,6 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
-#include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 
 namespace crypto {
@@ -48,21 +47,6 @@ namespace internal {
 constexpr int kNonceSizeInBytes = 12;
 constexpr int kTagSizeInBytes = 16;
 constexpr int kOverheadInBytes = kNonceSizeInBytes + kTagSizeInBytes;
-
-absl::StatusOr<std::unique_ptr<ZeroCopyAead>> ZeroCopyAesGcmSivBoringSsl::New(
-    const SecretData& key) {
-  auto status = internal::CheckFipsCompatibility<ZeroCopyAesGcmSivBoringSsl>();
-  if (!status.ok()) {
-    return status;
-  }
-  absl::StatusOr<std::unique_ptr<internal::SslOneShotAead>> aead =
-      internal::CreateAesGcmSivOneShotCrypter(key);
-  if (!aead.ok()) {
-    return aead.status();
-  }
-
-  return {absl::WrapUnique(new ZeroCopyAesGcmSivBoringSsl(*std::move(aead)))};
-}
 
 absl::StatusOr<std::unique_ptr<ZeroCopyAead>> ZeroCopyAesGcmSivBoringSsl::New(
     const AesGcmSivKey& key) {

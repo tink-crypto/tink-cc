@@ -38,7 +38,6 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
-#include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 
 namespace crypto {
@@ -48,23 +47,6 @@ namespace internal {
 constexpr int kNonceSizeInBytes = 24;
 constexpr int kTagSizeInBytes = 16;
 constexpr int kOverheadInBytes = kNonceSizeInBytes + kTagSizeInBytes;
-
-absl::StatusOr<std::unique_ptr<ZeroCopyAead>>
-ZeroCopyXChacha20Poly1305BoringSsl::New(SecretData key) {
-  auto status =
-      internal::CheckFipsCompatibility<ZeroCopyXChacha20Poly1305BoringSsl>();
-  if (!status.ok()) {
-    return status;
-  }
-  absl::StatusOr<std::unique_ptr<internal::SslOneShotAead>> aead =
-      internal::CreateXchacha20Poly1305OneShotCrypter(key);
-  if (!aead.ok()) {
-    return aead.status();
-  }
-  std::unique_ptr<ZeroCopyAead> aead_impl = absl::WrapUnique(
-      new ZeroCopyXChacha20Poly1305BoringSsl(*std::move(aead)));
-  return std::move(aead_impl);
-}
 
 absl::StatusOr<std::unique_ptr<ZeroCopyAead>>
 ZeroCopyXChacha20Poly1305BoringSsl::New(const XChaCha20Poly1305Key& key) {

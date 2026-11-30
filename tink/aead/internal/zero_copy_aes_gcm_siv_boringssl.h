@@ -29,7 +29,6 @@
 #include "tink/aead/internal/ssl_aead.h"
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/internal/fips_utils.h"
-#include "tink/secret_data.h"
 
 namespace crypto {
 namespace tink {
@@ -41,9 +40,6 @@ class ZeroCopyAesGcmSivBoringSsl : public ZeroCopyAead {
   // Currently supported key sizes are 128 and 256 bits.
   // Currently supported IV size is 12 bytes.
   // The tag size is fixed to 16 bytes.
-  static absl::StatusOr<std::unique_ptr<ZeroCopyAead>> New(
-      const SecretData& key);
-
   static absl::StatusOr<std::unique_ptr<ZeroCopyAead>> New(
       const AesGcmSivKey& key);
 

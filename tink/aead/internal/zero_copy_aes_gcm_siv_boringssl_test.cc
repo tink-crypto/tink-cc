@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -26,6 +27,7 @@
 #include "gtest/gtest.h"
 #include "absl/algorithm/container.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
@@ -37,10 +39,11 @@
 #include "tink/aead/internal/testing/aes_gcm_siv_test_vectors.h"
 #include "tink/aead/internal/wycheproof_aead.h"
 #include "tink/aead/internal/zero_copy_aead.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
-#include "tink/secret_data.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -65,16 +68,28 @@ using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
+absl::StatusOr<AesGcmSivKey> CreateKey(absl::string_view key) {
+  ABSL_ASSIGN_OR_RETURN(
+      AesGcmSivParameters parameters,
+      AesGcmSivParameters::Create(key.size(),
+                                  AesGcmSivParameters::Variant::kNoPrefix));
+  return AesGcmSivKey::Create(
+      parameters, RestrictedData(key, InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
 class ZeroCopyAesGcmSivBoringSslTest : public testing::Test {
  protected:
   void SetUp() override {
-    SecretData key = SecretData(test::HexDecodeOrDie(kKey256Hex));
     if (IsFipsModeEnabled()) {
       GTEST_SKIP() << "Not supported in FIPS-only mode";
     }
 
+    absl::StatusOr<AesGcmSivKey> key =
+        CreateKey(test::HexDecodeOrDie(kKey256Hex));
+    ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyAesGcmSivBoringSsl::New(key);
+        ZeroCopyAesGcmSivBoringSsl::New(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -151,21 +166,18 @@ TEST(ZeroCopyAesGcmSivBoringSslStandaloneTest, TestFipsOnly) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
 
-  SecretData key128 =
-      SecretData(test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
-  SecretData key256 = SecretData(test::HexDecodeOrDie(
-      "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
-
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(key128).status(),
-              StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(key256).status(),
-              StatusIs(absl::StatusCode::kInternal));
-
-  const AeadTestVector& test_vector =
+  const AeadTestVector& test_vector128 =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& tink_key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(tink_key).status(),
+  const AesGcmSivKey& tink_key128 =
+      dynamic_cast<const AesGcmSivKey&>(*test_vector128.aead_key);
+  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(tink_key128).status(),
+              StatusIs(absl::StatusCode::kInternal));
+
+  const AeadTestVector& test_vector256 =
+      GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink);
+  const AesGcmSivKey& tink_key256 =
+      dynamic_cast<const AesGcmSivKey&>(*test_vector256.aead_key);
+  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(tink_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -222,9 +234,10 @@ class ZeroCopyAesGcmSivBoringSslWycheproofTest
 
 TEST_P(ZeroCopyAesGcmSivBoringSslWycheproofTest, Decrypt) {
   WycheproofTestVector test_vector = GetParam();
-  SecretData key = SecretData(test_vector.key);
+  absl::StatusOr<AesGcmSivKey> key = CreateKey(test_vector.key);
+  ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =
       absl::StrCat(test_vector.nonce, test_vector.ct, test_vector.tag);
@@ -241,7 +254,8 @@ TEST_P(ZeroCopyAesGcmSivBoringSslWycheproofTest, Decrypt) {
         << "Could not decrypt test with tcId: " << test_vector.id
         << " iv_size: " << test_vector.nonce.size()
         << " tag_size: " << test_vector.tag.size()
-        << " key_size: " << key.size() << "; error: " << written_bytes.status();
+        << " key_size: " << test_vector.key.size()
+        << "; error: " << written_bytes.status();
   }
 }
 

@@ -16,13 +16,17 @@
 
 #include "tink/aead/internal/zero_copy_xchacha20_poly1305_boringssl.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/algorithm/container.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -35,10 +39,11 @@
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/aead/xchacha20_poly1305_key.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
-#include "tink/secret_data.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -63,16 +68,25 @@ using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
+absl::StatusOr<XChaCha20Poly1305Key> CreateKey(absl::string_view key) {
+  return XChaCha20Poly1305Key::Create(
+      XChaCha20Poly1305Parameters::Variant::kNoPrefix,
+      RestrictedData(key, InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
 class ZeroCopyXChacha20Poly1305BoringSslTest : public testing::Test {
  protected:
   void SetUp() override {
-    SecretData key = SecretData(test::HexDecodeOrDie(kKey256Hex));
     if (IsFipsModeEnabled()) {
       GTEST_SKIP() << "Not supported in FIPS-only mode";
     }
 
+    absl::StatusOr<XChaCha20Poly1305Key> key =
+        CreateKey(test::HexDecodeOrDie(kKey256Hex));
+    ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyXChacha20Poly1305BoringSsl::New(key);
+        ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -118,11 +132,12 @@ TEST_F(ZeroCopyXChacha20Poly1305BoringSslTest, SimpleDecrypt) {
   std::string tag = test::HexDecodeOrDie("c0875924c1c7987947deafd8780acf49");
   std::string associated_data =
       test::HexDecodeOrDie("50515253c0c1c2c3c4c5c6c7");
-  SecretData key = SecretData(test::HexDecodeOrDie(
+  absl::StatusOr<XChaCha20Poly1305Key> key = CreateKey(test::HexDecodeOrDie(
       "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"));
+  ASSERT_THAT(key, IsOk());
 
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> aead =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(key);
+      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   std::string ciphertext = absl::StrCat(iv, raw_ciphertext, tag);
@@ -152,12 +167,6 @@ TEST(ZeroCopyXChacha20Poly1305BoringSslStandaloneTest, FailsOnFipsOnlyMode) {
   if (!IsFipsModeEnabled()) {
     GTEST_SKIP() << "Only ran in FIPS-only mode";
   }
-
-  SecretData key256 =
-      SecretData(test::HexDecodeOrDie(kKey256Hex));
-
-  EXPECT_THAT(ZeroCopyXChacha20Poly1305BoringSsl::New(key256).status(),
-              StatusIs(absl::StatusCode::kInternal));
 
   const AeadTestVector& test_vector = GetXChaCha20Poly1305TestVector(
       XChaCha20Poly1305Parameters::Variant::kTink);
@@ -247,9 +256,10 @@ class ZeroCopyXChacha20Poly1305BoringSslWycheproofTest
 
 TEST_P(ZeroCopyXChacha20Poly1305BoringSslWycheproofTest, Decrypt) {
   WycheproofTestVector test_vector = GetParam();
-  SecretData key = SecretData(test_vector.key);
+  absl::StatusOr<XChaCha20Poly1305Key> key = CreateKey(test_vector.key);
+  ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(key);
+      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =
       absl::StrCat(test_vector.nonce, test_vector.ct, test_vector.tag);
@@ -268,7 +278,8 @@ TEST_P(ZeroCopyXChacha20Poly1305BoringSslWycheproofTest, Decrypt) {
         << "Could not decrypt test with tcId: " << test_vector.id
         << " iv_size: " << test_vector.nonce.size()
         << " tag_size: " << test_vector.tag.size()
-        << " key_size: " << key.size() << "; error: " << written_bytes.status();
+        << " key_size: " << test_vector.key.size()
+        << "; error: " << written_bytes.status();
   }
 }
 

@@ -188,6 +188,20 @@ TEST_P(Prf2026KeysTest, SerializationRegistry) {
   }
 }
 
+TEST_P(Prf2026KeysTest, CreateKey) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddPrfKeyGen2026(key_gen_config), IsOk());
+
+  const Key& expected_key = *GetParam().key;
+  absl::StatusOr<std::unique_ptr<Key>> key =
+      KeyGenConfigurationImpl::CreateKey(expected_key.GetParameters(),
+                                         expected_key.GetIdRequirement(),
+                                         key_gen_config);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
+  EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

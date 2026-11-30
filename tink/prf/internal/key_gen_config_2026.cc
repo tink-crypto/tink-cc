@@ -24,10 +24,16 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/prf/aes_cmac_prf_key_manager.h"
+#include "tink/prf/aes_cmac_prf_parameters.h"
 #include "tink/prf/hkdf_prf_key_manager.h"
+#include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/hmac_prf_key_manager.h"
+#include "tink/prf/hmac_prf_parameters.h"
+#include "tink/prf/internal/aes_cmac_prf_key_creator.h"
 #include "tink/prf/internal/aes_cmac_prf_proto_serialization_impl.h"
+#include "tink/prf/internal/hkdf_prf_key_creator.h"
 #include "tink/prf/internal/hkdf_prf_proto_serialization_impl.h"
+#include "tink/prf/internal/hmac_prf_key_creator.h"
 #include "tink/prf/internal/hmac_prf_proto_serialization_impl.h"
 
 namespace crypto {
@@ -44,6 +50,16 @@ absl::Status AddPrfKeyGen2026(KeyGenConfiguration& config) {
       RegisterHkdfPrfProtoSerializationWithRegistry(*serialization_registry));
   ABSL_RETURN_IF_ERROR(
       RegisterHmacPrfProtoSerializationWithRegistry(*serialization_registry));
+
+  ABSL_RETURN_IF_ERROR(
+      KeyGenConfigurationImpl::AddKeyCreator<AesCmacPrfParameters>(
+          CreateAesCmacPrfKey, config));
+  ABSL_RETURN_IF_ERROR(
+      KeyGenConfigurationImpl::AddKeyCreator<HkdfPrfParameters>(
+          CreateHkdfPrfKey, config));
+  ABSL_RETURN_IF_ERROR(
+      KeyGenConfigurationImpl::AddKeyCreator<HmacPrfParameters>(
+          CreateHmacPrfKey, config));
 
   absl::Status status = KeyGenConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesCmacPrfKeyManager>(), config);

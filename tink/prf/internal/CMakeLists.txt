@@ -253,8 +253,11 @@ tink_cc_library(
     key_gen_config_2026.cc
     key_gen_config_2026.h
   DEPS
+    tink::prf::internal::aes_cmac_prf_key_creator
     tink::prf::internal::aes_cmac_prf_proto_serialization_impl
+    tink::prf::internal::hkdf_prf_key_creator
     tink::prf::internal::hkdf_prf_proto_serialization_impl
+    tink::prf::internal::hmac_prf_key_creator
     tink::prf::internal::hmac_prf_proto_serialization_impl
     absl::status
     absl::status_macros
@@ -262,8 +265,11 @@ tink_cc_library(
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
     tink::prf::aes_cmac_prf_key_manager
+    tink::prf::aes_cmac_prf_parameters
     tink::prf::hkdf_prf_key_manager
+    tink::prf::hkdf_prf_parameters
     tink::prf::hmac_prf_key_manager
+    tink::prf::hmac_prf_parameters
     tink::util::status
 )
 

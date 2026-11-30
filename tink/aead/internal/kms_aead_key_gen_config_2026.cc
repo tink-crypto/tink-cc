@@ -20,10 +20,14 @@
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
+#include "tink/aead/internal/legacy_kms_aead_key_creator.h"
 #include "tink/aead/internal/legacy_kms_aead_proto_serialization_impl.h"
+#include "tink/aead/internal/legacy_kms_envelope_aead_key_creator.h"
 #include "tink/aead/internal/legacy_kms_envelope_aead_proto_serialization_impl.h"
 #include "tink/aead/kms_aead_key_manager.h"
 #include "tink/aead/kms_envelope_aead_key_manager.h"
+#include "tink/aead/legacy_kms_aead_parameters.h"
+#include "tink/aead/legacy_kms_envelope_aead_parameters.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
@@ -42,13 +46,16 @@ absl::Status AddKmsAeadKeyGen2026(KeyGenConfiguration& config) {
       RegisterLegacyKmsEnvelopeAeadProtoSerializationWithRegistry(
           *serialization_registry));
 
-  absl::Status status = KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<KmsAeadKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  return KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<KmsEnvelopeAeadKeyManager>(), config);
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyTypeManager(
+      std::make_unique<KmsAeadKeyManager>(), config));
+  ABSL_RETURN_IF_ERROR(
+      KeyGenConfigurationImpl::AddKeyCreator<LegacyKmsAeadParameters>(
+          CreateLegacyKmsAeadKey, config));
+
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyTypeManager(
+      std::make_unique<KmsEnvelopeAeadKeyManager>(), config));
+  return KeyGenConfigurationImpl::AddKeyCreator<
+      LegacyKmsEnvelopeAeadParameters>(CreateLegacyKmsEnvelopeAeadKey, config);
 }
 
 }  // namespace internal

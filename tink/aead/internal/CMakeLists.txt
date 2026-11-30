@@ -1213,13 +1213,17 @@ tink_cc_library(
     kms_aead_key_gen_config_2026.cc
     kms_aead_key_gen_config_2026.h
   DEPS
+    tink::aead::internal::legacy_kms_aead_key_creator
     tink::aead::internal::legacy_kms_aead_proto_serialization_impl
+    tink::aead::internal::legacy_kms_envelope_aead_key_creator
     tink::aead::internal::legacy_kms_envelope_aead_proto_serialization_impl
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
     tink::aead::kms_aead_key_manager
     tink::aead::kms_envelope_aead_key_manager
+    tink::aead::legacy_kms_aead_parameters
+    tink::aead::legacy_kms_envelope_aead_parameters
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
 )
@@ -1231,11 +1235,18 @@ tink_cc_test(
   DEPS
     tink::aead::internal::kms_aead_key_gen_config_2026
     GTest::gmock
+    absl::absl_check
     absl::status_matchers
     absl::statusor
+    tink::core::key
     tink::core::key_gen_configuration
+    tink::aead::aes_gcm_parameters
     tink::aead::kms_aead_key_manager
     tink::aead::kms_envelope_aead_key_manager
+    tink::aead::legacy_kms_aead_key
+    tink::aead::legacy_kms_aead_parameters
+    tink::aead::legacy_kms_envelope_aead_key
+    tink::aead::legacy_kms_envelope_aead_parameters
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
 )

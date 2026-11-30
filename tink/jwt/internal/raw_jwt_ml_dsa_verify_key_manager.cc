@@ -30,6 +30,7 @@
 #include "tink/key.h"
 #include "tink/key_manager.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/util/constants.h"
 
 namespace crypto {
@@ -58,7 +59,7 @@ class JwtMlDsaVerifyKeyManagerAdaptor
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> GetPrimitive(
       const Key& key) const final {
     const JwtMlDsaPublicKey* key_class =
-        dynamic_cast<const JwtMlDsaPublicKey*>(&key);
+        DynamicCast<const JwtMlDsaPublicKey*>(&key);
     if (key_class == nullptr) {
       return absl::InternalError("Unexpected key type.");
     }

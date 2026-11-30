@@ -302,6 +302,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::proto_key_serialization
@@ -362,6 +363,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::fips_utils
     tink::internal::proto_key_serialization
     tink::internal::serialization_registry
@@ -423,6 +425,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::bn_util
     tink::internal::fips_utils
     tink::internal::proto_key_serialization
@@ -540,6 +543,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::bn_util
     tink::internal::fips_utils
     tink::internal::proto_key_serialization
@@ -607,6 +611,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::bn_util
     tink::internal::fips_utils
     tink::internal::proto_key_serialization
@@ -1490,6 +1495,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::configuration_impl
     tink::internal::serialization_registry
     tink::jwt::jwt_ecdsa_parameters
@@ -1872,6 +1878,7 @@ tink_cc_library(
     tink::core::key_manager
     tink::core::parameters
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::legacy_key_manager_impl
     tink::internal::tink_proto_structs
     tink::jwt::jwt_ml_dsa_parameters
@@ -1914,6 +1921,7 @@ tink_cc_library(
     tink::core::key
     tink::core::key_manager
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::legacy_key_manager_impl
     tink::internal::tink_proto_structs
     tink::jwt::jwt_ml_dsa_public_key

@@ -68,6 +68,7 @@
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -154,7 +155,7 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> NewEcdsaSigner(
 absl::StatusOr<std::unique_ptr<JwtPublicKeySignInternal>>
 NewJwtEcdsaSignInternal(const JwtEcdsaPrivateKey& jwt_ecdsa_private_key) {
   const JwtEcdsaParameters* jwt_ecdsa_params =
-      dynamic_cast<const JwtEcdsaParameters*>(
+      DynamicCast<const JwtEcdsaParameters*>(
           &jwt_ecdsa_private_key.GetParameters());
   if (jwt_ecdsa_params == nullptr) {
     // Should never happen.
@@ -212,7 +213,7 @@ NewJwtEcdsaSignInternal(const JwtEcdsaPrivateKey& jwt_ecdsa_private_key) {
 absl::StatusOr<std::unique_ptr<JwtPublicKeyVerifyInternal>>
 NewJwtEcdsaVerifyInternal(const JwtEcdsaPublicKey& jwt_ecdsa_public_key) {
   const JwtEcdsaParameters* jwt_ecdsa_params =
-      dynamic_cast<const JwtEcdsaParameters*>(
+      DynamicCast<const JwtEcdsaParameters*>(
           &jwt_ecdsa_public_key.GetParameters());
   if (jwt_ecdsa_params == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
@@ -342,7 +343,7 @@ absl::StatusOr<std::unique_ptr<JwtPublicKeySignInternal>>
 NewJwtRsaSsaPkcs1SignInternal(
     const JwtRsaSsaPkcs1PrivateKey& jwt_rsa_ssa_pkcs1_private_key) {
   const JwtRsaSsaPkcs1Parameters* jwt_rsa_ssa_pkcs1_params =
-      dynamic_cast<const JwtRsaSsaPkcs1Parameters*>(
+      DynamicCast<const JwtRsaSsaPkcs1Parameters*>(
           &jwt_rsa_ssa_pkcs1_private_key.GetParameters());
   if (jwt_rsa_ssa_pkcs1_params == nullptr) {
     // Should never happen.
@@ -398,7 +399,7 @@ absl::StatusOr<std::unique_ptr<JwtPublicKeyVerifyInternal>>
 NewJwtRsaSsaPkcs1VerifyInternal(
     const JwtRsaSsaPkcs1PublicKey& jwt_rsa_ssa_pkcs1_public_key) {
   const JwtRsaSsaPkcs1Parameters* jwt_rsa_ssa_pkcs1_params =
-      dynamic_cast<const JwtRsaSsaPkcs1Parameters*>(
+      DynamicCast<const JwtRsaSsaPkcs1Parameters*>(
           &jwt_rsa_ssa_pkcs1_public_key.GetParameters());
   if (jwt_rsa_ssa_pkcs1_params == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
@@ -540,7 +541,7 @@ absl::StatusOr<std::unique_ptr<JwtPublicKeySignInternal>>
 NewJwtRsaSsaPssSignInternal(
     const JwtRsaSsaPssPrivateKey& jwt_rsa_ssa_pss_private_key) {
   const JwtRsaSsaPssParameters* jwt_rsa_ssa_pss_params =
-      dynamic_cast<const JwtRsaSsaPssParameters*>(
+      DynamicCast<const JwtRsaSsaPssParameters*>(
           &jwt_rsa_ssa_pss_private_key.GetParameters());
   if (jwt_rsa_ssa_pss_params == nullptr) {
     // Should never happen.
@@ -595,7 +596,7 @@ absl::StatusOr<std::unique_ptr<JwtPublicKeyVerifyInternal>>
 NewJwtRsaSsaPssVerifyInternal(
     const JwtRsaSsaPssPublicKey& jwt_rsa_ssa_pss_public_key) {
   const JwtRsaSsaPssParameters* jwt_rsa_ssa_pss_params =
-      dynamic_cast<const JwtRsaSsaPssParameters*>(
+      DynamicCast<const JwtRsaSsaPssParameters*>(
           &jwt_rsa_ssa_pss_public_key.GetParameters());
   if (jwt_rsa_ssa_pss_params == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,

@@ -38,6 +38,7 @@
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/sig_util.h"
@@ -98,7 +99,7 @@ absl::StatusOr<JwtRsaSsaPkcs1PrivateKey> ParseJwtRsaSsaPkcs1PrivateKey(
       std::unique_ptr<Key> key,
       registry->ParseKey(serialization, InsecureSecretKeyAccess::Get()));
   const auto* private_key =
-      dynamic_cast<const JwtRsaSsaPkcs1PrivateKey*>(key.get());
+      DynamicCast<const JwtRsaSsaPkcs1PrivateKey*>(key.get());
   if (private_key == nullptr) {
     return absl::InternalError("Failed to cast to JwtRsaSsaPkcs1PrivateKey");
   }

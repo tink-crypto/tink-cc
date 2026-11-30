@@ -35,6 +35,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/ecdsa_sign_boringssl.h"
 #include "tink/util/enums.h"
 #include "tink/util/secret_data.h"
@@ -73,7 +74,7 @@ absl::StatusOr<JwtEcdsaPrivateKey> ParseJwtEcdsaPrivateKey(
   ABSL_ASSIGN_OR_RETURN(
       std::unique_ptr<Key> key,
       registry->ParseKey(serialization, InsecureSecretKeyAccess::Get()));
-  const auto* private_key = dynamic_cast<const JwtEcdsaPrivateKey*>(key.get());
+  const auto* private_key = DynamicCast<const JwtEcdsaPrivateKey*>(key.get());
   if (private_key == nullptr) {
     return absl::InternalError("Failed to cast to JwtEcdsaPrivateKey");
   }

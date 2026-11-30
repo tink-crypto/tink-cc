@@ -34,6 +34,7 @@
 #include "tink/key_manager.h"
 #include "tink/parameters.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/util/constants.h"
 #include "tink/util/protobuf_helper.h"
 #include "proto/jwt_ml_dsa.pb.h"
@@ -73,7 +74,7 @@ class RawJwtMlDsaSignKeyManagerAdaptor
     absl::StatusOr<std::unique_ptr<Key>> CreateKey(
         const Parameters& parameters) const final {
       const JwtMlDsaParameters* key_parameters =
-          dynamic_cast<const JwtMlDsaParameters*>(&parameters);
+          DynamicCast<const JwtMlDsaParameters*>(&parameters);
       if (key_parameters == nullptr) {
         return absl::InternalError("Unexpected parameters type.");
       }
@@ -99,7 +100,7 @@ class RawJwtMlDsaSignKeyManagerAdaptor
   absl::StatusOr<std::unique_ptr<PublicKeySign>> GetPrimitive(
       const Key& key) const final {
     const JwtMlDsaPrivateKey* key_class =
-        dynamic_cast<const JwtMlDsaPrivateKey*>(&key);
+        DynamicCast<const JwtMlDsaPrivateKey*>(&key);
     if (key_class == nullptr) {
       return absl::InternalError("Unexpected key type.");
     }

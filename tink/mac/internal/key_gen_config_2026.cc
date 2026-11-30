@@ -24,10 +24,14 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/mac/aes_cmac_key_manager.h"
+#include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/aes_cmac_proto_serialization.h"
 #include "tink/mac/hmac_key_manager.h"
+#include "tink/mac/hmac_parameters.h"
 #include "tink/mac/hmac_proto_serialization.h"
+#include "tink/mac/internal/aes_cmac_key_creator.h"
 #include "tink/mac/internal/aes_cmac_proto_serialization_impl.h"
+#include "tink/mac/internal/hmac_key_creator.h"
 #include "tink/mac/internal/hmac_proto_serialization_impl.h"
 
 namespace crypto {
@@ -41,11 +45,16 @@ absl::Status AddMacKeyGen2026(KeyGenConfiguration& config) {
   ABSL_RETURN_IF_ERROR(RegisterAesCmacProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       RegisterAesCmacProtoSerializationWithRegistry(*serialization_registry));
+  ABSL_RETURN_IF_ERROR(
+      KeyGenConfigurationImpl::AddKeyCreator<AesCmacParameters>(
+          CreateAesCmacKey, config));
   ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesCmacKeyManager>(), config));
   ABSL_RETURN_IF_ERROR(RegisterHmacProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       RegisterHmacProtoSerializationWithRegistry(*serialization_registry));
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyCreator<HmacParameters>(
+      CreateHmacKey, config));
   return KeyGenConfigurationImpl::AddKeyTypeManager(
       std::make_unique<HmacKeyManager>(), config);
 }

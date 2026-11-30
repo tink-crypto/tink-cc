@@ -203,10 +203,10 @@ struct NamedKey {
   const Key* key;
 };
 
-using Mac2026SerializationTest = TestWithParam<NamedKey>;
+using Mac2026KeysTest = TestWithParam<NamedKey>;
 
 INSTANTIATE_TEST_SUITE_P(
-    Mac2026SerializationTestSuite, Mac2026SerializationTest,
+    Mac2026KeysTestSuite, Mac2026KeysTest,
     Values(NamedKey{"AesCmac",
                     &GetAesCmacTestVector(/*key_size_in_bytes=*/32).key},
            NamedKey{"Hmac",
@@ -218,7 +218,7 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.test_name;
     });
 
-TEST_P(Mac2026SerializationTest, SerializationRegistry) {
+TEST_P(Mac2026KeysTest, SerializationRegistry) {
   Configuration config;
   ASSERT_THAT(AddMac2026(config), IsOk());
   absl::StatusOr<SerializationRegistry*> registry =

@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -183,8 +184,9 @@ TEST_F(AesEaxBoringSslTest, TestInvalidKeySizes) {
       continue;
     }
     SecretData key(keysize, 'x');
-    auto cipher = AesEaxBoringSsl::New(key, nonce_size);
-    EXPECT_THAT(cipher, Not(IsOk()));
+    EXPECT_THAT(AesEaxBoringSsl::New(key, nonce_size).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument))
+        << "keysize=" << keysize;
   }
 }
 
@@ -198,6 +200,21 @@ TEST_F(AesEaxBoringSslTest, TestInvalidNonceSizes) {
     EXPECT_THAT(AesEaxBoringSsl::New(key, nonce_size).status(),
                 StatusIs(absl::StatusCode::kInvalidArgument))
         << "for nonce_size = " << nonce_size;
+  }
+  EXPECT_THAT(AesEaxBoringSsl::New(
+                  key, static_cast<size_t>(std::numeric_limits<int>::max()) + 1)
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      AesEaxBoringSsl::New(key, std::numeric_limits<size_t>::max()).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  if constexpr (sizeof(size_t) > sizeof(unsigned int)) {
+    constexpr size_t kIntWrapOffset =
+        static_cast<size_t>(std::numeric_limits<unsigned int>::max()) + 1;
+    EXPECT_THAT(AesEaxBoringSsl::New(key, kIntWrapOffset + 12).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_THAT(AesEaxBoringSsl::New(key, kIntWrapOffset + 16).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
   }
 }
 

@@ -396,7 +396,6 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::span
-    tink::internal::boringssl
     tink::core::aead
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
@@ -404,9 +403,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
-    tink::aead::internal::aead_from_zero_copy
-    tink::aead::internal::zero_copy_aead
-    tink::aead::internal::zero_copy_aes_eax_boringssl
+    tink::aead::subtle::create_aes_eax_aead
     tink::internal::fips_utils
     tink::util::secret_data
     tink::util::status

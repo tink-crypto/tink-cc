@@ -43,6 +43,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/aes_cmac.pb.h"
@@ -132,7 +133,7 @@ TEST_P(AesCmacProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesCmacParameters* cmac_params =
-      dynamic_cast<const AesCmacParameters*>(params->get());
+      DynamicCast<const AesCmacParameters*>(params->get());
   ASSERT_THAT(cmac_params, NotNull());
   EXPECT_THAT(cmac_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(cmac_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -197,7 +198,7 @@ TEST_P(AesCmacProtoSerializationTest, SerializeParameters) {
               Eq("type.googleapis.com/google.crypto.tink.AesCmacKey"));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -240,7 +241,7 @@ TEST_P(AesCmacProtoSerializationTest, ParseKey) {
   EXPECT_THAT((*key)->GetParameters().HasIdRequirement(),
               test_case.id.has_value());
 
-  const AesCmacKey* cmac_key = dynamic_cast<const AesCmacKey*>(key->get());
+  const AesCmacKey* cmac_key = DynamicCast<const AesCmacKey*>(key->get());
   ASSERT_THAT(cmac_key, NotNull());
   absl::StatusOr<RestrictedData> parsed_key =
       cmac_key->GetKeyBytes(GetPartialKeyAccess());
@@ -350,7 +351,7 @@ TEST_P(AesCmacProtoSerializationTest, SerializeKey) {
               Eq("type.googleapis.com/google.crypto.tink.AesCmacKey"));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
@@ -415,7 +416,7 @@ TEST_P(SerializationTest, SerializesCorrectly) {
                                                InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialization.status(), IsOk());
   ProtoKeySerialization* proto_serialization =
-      dynamic_cast<ProtoKeySerialization*>(serialization->get());
+      DynamicCast<ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, Not(IsNull()));
   EXPECT_THAT(*proto_serialization,
               EqualsProtoKeySerialization(test_key.proto_key_serialization));

@@ -39,6 +39,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/common.pb.h"
@@ -279,7 +280,7 @@ TEST_P(HmacProtoSerializationTest, SerializeParametersWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -313,7 +314,7 @@ TEST_P(HmacProtoSerializationTest, SerializeParametersWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -569,7 +570,7 @@ TEST_P(HmacProtoSerializationTest, SerializeKeyWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));
@@ -614,7 +615,7 @@ TEST_P(HmacProtoSerializationTest, SerializeKeyWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.HmacKey"));

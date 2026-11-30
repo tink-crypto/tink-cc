@@ -422,6 +422,7 @@ tink_cc_library(
     absl::absl_check
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::str_format
@@ -441,7 +442,7 @@ tink_cc_library(
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::registry_impl
-    tink::internal::serialization
+    tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::internal::util
     tink::subtle::random
@@ -907,6 +908,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::registry
     tink::core::restricted_data
+    tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
     absl::absl_check
@@ -920,12 +922,15 @@ tink_cc_test(
     tink::internal::configuration_impl
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::key_serializer
     tink::internal::legacy_annotations
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
     tink::internal::primitive_set
+    tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
+    tink::internal::serialization_registry
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::test_keyset_handle

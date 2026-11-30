@@ -49,14 +49,18 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/key_serializer.h"
 #include "tink/internal/legacy_annotations.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/legacy_proto_parameters.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_set.h"
+#include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
+#include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
+#include "tink/internal/testing/test_only_public_key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_reader.h"
@@ -65,6 +69,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_key_access_token.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
@@ -1806,6 +1811,90 @@ TEST_F(KeysetHandleKeyClassTest,
     EXPECT_EQ(KeyData::ASYMMETRIC_PUBLIC,
               public_keyset.key(i).key_data().key_material_type());
   }
+}
+
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandleUsesConfigSerializationRegistry) {
+  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder(*TestKeysetHandle::GetKeysetHandle(keyset)).Build();
+  ASSERT_THAT(handle, IsOk());
+
+  // Clear the global serialization registry so serialization must come from
+  // `config`.
+  internal::MutableSerializationRegistry::GlobalInstance().Reset();
+
+  KeyGenConfiguration empty_config;
+  EXPECT_THAT(handle->GetPublicKeysetHandle(empty_config).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(
+      internal::RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+      IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(config);
+  ASSERT_THAT(public_handle, IsOk());
+
+  const Keyset& public_keyset = TestKeysetHandle::GetKeyset(**public_handle);
+  EXPECT_EQ(keyset.primary_key_id(), public_keyset.primary_key_id());
+  ASSERT_EQ(keyset.key_size(), public_keyset.key_size());
+  for (int i = 0; i < keyset.key_size(); i++) {
+    CompareKeyMetadata(keyset.key(i), public_keyset.key(i));
+    EXPECT_EQ(KeyData::ASYMMETRIC_PUBLIC,
+              public_keyset.key(i).key_data().key_material_type());
+  }
+}
+
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandleWithGlobalRegistryConfig) {
+  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
+  std::unique_ptr<KeysetHandle> handle =
+      TestKeysetHandle::GetKeysetHandle(keyset);
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(KeyGenConfigGlobalRegistry());
+  ASSERT_THAT(public_handle, IsOk());
+
+  const Keyset& public_keyset = TestKeysetHandle::GetKeyset(**public_handle);
+  EXPECT_EQ(keyset.primary_key_id(), public_keyset.primary_key_id());
+  ASSERT_EQ(keyset.key_size(), public_keyset.key_size());
+  for (int i = 0; i < keyset.key_size(); i++) {
+    CompareKeyMetadata(keyset.key(i), public_keyset.key(i));
+    EXPECT_EQ(KeyData::ASYMMETRIC_PUBLIC,
+              public_keyset.key(i).key_data().key_material_type());
+  }
+}
+
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandlePropagatesConfigSerializationError) {
+  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder(*TestKeysetHandle::GetKeysetHandle(keyset)).Build();
+  ASSERT_THAT(handle, IsOk());
+
+  internal::KeySerializerImpl<internal::TestOnlyPublicKey,
+                              internal::ProtoKeySerialization>
+      failing_serializer(
+          +[](const internal::TestOnlyPublicKey&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<internal::ProtoKeySerialization> {
+            return absl::Status(absl::StatusCode::kInternal,
+                                "config public key serializer failure");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeySerializer(&failing_serializer), IsOk());
+
+  EXPECT_THAT(handle->GetPublicKeysetHandle(config).status(),
+              StatusIs(absl::StatusCode::kInternal,
+                       "config public key serializer failure"));
 }
 
 // Tests of the legacy path, through key managers.

@@ -28,6 +28,7 @@
 #include "tink/key.h"
 #include "tink/key_manager.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 #include "tink/util/protobuf_helper.h"
 
 namespace crypto {
@@ -199,6 +200,9 @@ class LegacyKeyManagerImpl : public KeyManager<Primitive> {
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyManager<Primitive>);
+  TINK_INTERNAL_RTTI_COMPUTE_TYPE_ID(15, Primitive);
+
   std::unique_ptr<LegacyKeyManagerAdaptor<Primitive>> adaptor_;
 };
 

@@ -494,6 +494,7 @@ tink_cc_library(
     core/key_manager.cc
     key_manager.h
   DEPS
+    tink::core::rtti
     absl::memory
     absl::status
     absl::statusor

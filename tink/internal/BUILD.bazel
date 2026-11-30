@@ -2011,6 +2011,7 @@ cc_library(
         "//tink:parameters",
         "//tink:private_key",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink/util:constants",
         "//tink/util:protobuf_helper",
         "@abseil-cpp//absl/memory",

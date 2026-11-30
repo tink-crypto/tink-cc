@@ -36,6 +36,7 @@
 #include "tink/parameters.h"
 #include "tink/private_key.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/constants.h"
 #include "tink/util/protobuf_helper.h"
 
@@ -84,7 +85,7 @@ LegacyPrivateKeyFactoryImpl::NewKey(
   }
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   if (proto_serialization == nullptr) {
     return absl::InternalError(
@@ -160,7 +161,7 @@ LegacyPrivateKeyFactoryImpl::GetPublicKeyData(
     return key.status();
   }
 
-  const PrivateKey* private_key = dynamic_cast<const PrivateKey*>(key->get());
+  const PrivateKey* private_key = DynamicCast<const PrivateKey*>(key->get());
   if (private_key == nullptr) {
     return absl::InternalError("Unexpected key type: not a private key.");
   }
@@ -175,7 +176,7 @@ LegacyPrivateKeyFactoryImpl::GetPublicKeyData(
   }
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           public_key_serialization->get());
   if (proto_serialization == nullptr) {
     return absl::InternalError(

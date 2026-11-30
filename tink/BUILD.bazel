@@ -513,6 +513,7 @@ cc_library(
     srcs = ["core/key_manager.cc"],
     hdrs = ["key_manager.h"],
     deps = [
+        ":rtti",
         "//proto:tink_cc_proto",
         "//tink/util:errors",
         "//tink/util:protobuf_helper",

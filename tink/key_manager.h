@@ -26,6 +26,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "tink/rtti.h"
 #include "tink/util/errors.h"
 #include "tink/util/protobuf_helper.h"
 #include "proto/tink.pb.h"
@@ -127,6 +128,10 @@ class KeyManagerBase {
   }
 
   virtual ~KeyManagerBase() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(10);
 };
 
 template <class P>
@@ -139,6 +144,10 @@ class KeyManager : public KeyManagerBase {
   // Constructs an instance of P for the given 'key'.
   virtual absl::StatusOr<std::unique_ptr<P>> GetPrimitive(
       const portable_proto::MessageLite& key) const = 0;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyManagerBase);
+  TINK_INTERNAL_RTTI_COMPUTE_TYPE_ID(11, P);
 };
 
 }  // namespace tink

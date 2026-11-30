@@ -2010,6 +2010,7 @@ tink_cc_library(
     tink::core::parameters
     tink::core::private_key
     tink::core::restricted_data
+    tink::core::rtti
     tink::util::constants
     tink::util::protobuf_helper
 )

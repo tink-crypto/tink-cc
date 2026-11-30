@@ -290,26 +290,6 @@ cc_library(
 )
 
 cc_library(
-    name = "rsa_ssa_pkcs1_verify_boringssl",
-    srcs = ["rsa_ssa_pkcs1_verify_boringssl.cc"],
-    hdrs = ["rsa_ssa_pkcs1_verify_boringssl.h"],
-    deps = [
-        ":common_enums",
-        "//tink:public_key_verify",
-        "//tink/internal:fips_utils",
-        "//tink/internal:rsa_util",
-        "//tink/signature:rsa_ssa_pkcs1_public_key",
-        "//tink/signature/internal:rsa_ssa_pkcs1_verify_boringssl",
-        "//tink/util:status",
-        "//tink/util:statusor",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_macros",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings:string_view",
-    ],
-)
-
-cc_library(
     name = "rsa_ssa_pkcs1_sign_boringssl",
     hdrs = ["rsa_ssa_pkcs1_sign_boringssl.h"],
     deps = [
@@ -1178,41 +1158,11 @@ cc_test(
 )
 
 cc_test(
-    name = "rsa_ssa_pkcs1_verify_boringssl_test",
-    size = "small",
-    srcs = ["rsa_ssa_pkcs1_verify_boringssl_test.cc"],
-    data = ["//:testvectors_v1"],
-    tags = ["fips"],
-    deps = [
-        ":common_enums",
-        ":rsa_ssa_pkcs1_verify_boringssl",
-        "//tink:partial_key_access",
-        "//tink:public_key_verify",
-        "//tink/internal:err_util",
-        "//tink/internal:fips_utils",
-        "//tink/internal:rsa_util",
-        "//tink/internal/testing:wycheproof_util",
-        "//tink/signature:rsa_ssa_pkcs1_private_key",
-        "//tink/signature:rsa_ssa_pkcs1_public_key",
-        "//tink/signature/internal/testing:rsa_ssa_pkcs1_test_vectors",
-        "//tink/signature/internal/testing:signature_test_vector",
-        "//tink/util:test_util",
-        "@abseil-cpp//absl/base:no_destructor",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_matchers",
-        "@abseil-cpp//absl/strings",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_test(
     name = "rsa_ssa_pkcs1_sign_boringssl_test",
     srcs = ["rsa_ssa_pkcs1_sign_boringssl_test.cc"],
     tags = ["fips"],
     deps = [
         ":rsa_ssa_pkcs1_sign_boringssl",
-        ":rsa_ssa_pkcs1_verify_boringssl",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
         "//tink/internal:fips_utils",
@@ -1220,6 +1170,7 @@ cc_test(
         "//tink/signature:rsa_ssa_pkcs1_private_key",
         "//tink/signature/internal/testing:rsa_ssa_pkcs1_test_vectors",
         "//tink/signature/internal/testing:signature_test_vector",
+        "//tink/signature/subtle:create_rsa_ssa_pkcs1_verifier",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
@@ -1523,7 +1474,6 @@ cc_test(
     srcs = ["rsa_ssa_pkcs1_verify_boringssl_benchmark.cc"],
     deps = [
         ":rsa_ssa_pkcs1_sign_boringssl",
-        ":rsa_ssa_pkcs1_verify_boringssl",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
         "//tink/internal:fips_utils",
@@ -1531,6 +1481,7 @@ cc_test(
         "//tink/signature:rsa_ssa_pkcs1_private_key",
         "//tink/signature/internal/testing:rsa_ssa_pkcs1_test_vectors",
         "//tink/signature/internal/testing:signature_test_vector",
+        "//tink/signature/subtle:create_rsa_ssa_pkcs1_verifier",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",

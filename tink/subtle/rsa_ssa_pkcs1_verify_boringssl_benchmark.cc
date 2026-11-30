@@ -17,7 +17,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "benchmark/benchmark.h"
 #include "absl/log/absl_check.h"
@@ -30,8 +29,8 @@
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
+#include "tink/signature/subtle/create_rsa_ssa_pkcs1_verifier.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 
 namespace crypto {
 namespace tink {
@@ -61,7 +60,7 @@ void RsaSsaPkcs1VerifyBenchmark(benchmark::State& state,
       RsaSsaPkcs1SignBoringSsl::New(private_key);
   ABSL_CHECK_OK(signer.status());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(private_key.GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(private_key.GetPublicKey());
   ABSL_CHECK_OK(verifier.status());
 
   std::string data(state.range(0), 'x');

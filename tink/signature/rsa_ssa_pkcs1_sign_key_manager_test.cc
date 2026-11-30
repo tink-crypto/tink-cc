@@ -37,6 +37,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
@@ -44,7 +45,6 @@
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "tink/signature/signature_config.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "proto/common.pb.h"
 #include "proto/rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.pb.h"
@@ -319,8 +319,8 @@ TEST(RsaSsaPkcs1SignKeyManagerTest, Create) {
 
   internal::RsaSsaPkcs1Params params;
   params.hash_type = ToSubtleHashType(key.public_key().params().hash_type());
-  absl::StatusOr<std::unique_ptr<subtle::RsaSsaPkcs1VerifyBoringSsl>>
-      direct_verifier_or = subtle::RsaSsaPkcs1VerifyBoringSsl::New(
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
+      internal::NewRsaSsaPkcs1VerifyBoringSsl(
           {key.public_key().n(), key.public_key().e()}, params);
   ASSERT_THAT(direct_verifier_or, IsOk());
 

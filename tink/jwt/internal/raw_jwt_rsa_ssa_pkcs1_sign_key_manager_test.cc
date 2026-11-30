@@ -32,8 +32,9 @@
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/jwt/internal/testing/jwt_rsa_ssa_test_vectors.h"
 #include "tink/public_key_sign.h"
+#include "tink/public_key_verify.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 #include "proto/rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.pb.h"
@@ -44,7 +45,6 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::subtle::RsaSsaPkcs1VerifyBoringSsl;
 using ::google::crypto::tink::JwtRsaSsaPkcs1Algorithm;
 using ::google::crypto::tink::JwtRsaSsaPkcs1KeyFormat;
 using ::google::crypto::tink::JwtRsaSsaPkcs1PrivateKey;
@@ -261,8 +261,8 @@ TEST(JwtRsaSsaPkcs1SignKeyManagerTest, Create) {
 
   internal::RsaSsaPkcs1Params params;
   params.hash_type = subtle::HashType::SHA256;
-  absl::StatusOr<std::unique_ptr<RsaSsaPkcs1VerifyBoringSsl>> direct_verifier =
-      subtle::RsaSsaPkcs1VerifyBoringSsl::New(
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier =
+      internal::NewRsaSsaPkcs1VerifyBoringSsl(
           {key.public_key().n(), key.public_key().e()}, params);
   ASSERT_THAT(direct_verifier, IsOk());
 

@@ -462,7 +462,6 @@
 #include "tink/subtle/prf/streaming_prf_wrapper.h"
 #include "tink/subtle/random.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/subtle/stream_segment_decrypter.h"

@@ -38,10 +38,10 @@
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/sig_util.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/util/validation.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -147,7 +147,7 @@ RawJwtRsaSsaPkcs1SignKeyManager::PublicKeySignFactory::Create(
   // and verify with public key.
   ABSL_ASSIGN_OR_RETURN(
       std::unique_ptr<PublicKeyVerify> verifier,
-      subtle::RsaSsaPkcs1VerifyBoringSsl::New(rsa_private_key.GetPublicKey()));
+      internal::NewRsaSsaPkcs1VerifyBoringSsl(rsa_private_key.GetPublicKey()));
   absl::Status sign_verify_result = SignAndVerify(signer.get(), verifier.get());
   if (!sign_verify_result.ok()) {
     return absl::Status(absl::StatusCode::kInternal,

@@ -1057,10 +1057,10 @@ tink_cc_test(
     tink::internal::bn_util
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
     tink::signature::internal::testing::signature_test_vector
     tink::subtle::common_enums
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
     tink::proto::tink_cc_proto

@@ -31,7 +31,7 @@
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
+#include "tink/signature/subtle/create_rsa_ssa_pkcs1_verifier.h"
 
 namespace crypto {
 namespace tink {
@@ -65,7 +65,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1) {
   EXPECT_THAT(*signature, Not(IsEmpty()));
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(private_key->GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
 }
@@ -90,7 +90,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha384) {
   ASSERT_THAT(signature, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(sha384_key->GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(sha384_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
 
@@ -101,7 +101,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha384) {
           .signature_private_key.get());
   ASSERT_THAT(sha256_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> sha256_verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(sha256_key->GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(sha256_key->GetPublicKey());
   ASSERT_THAT(sha256_verifier, IsOk());
   EXPECT_THAT((*sha256_verifier)->Verify(*signature, "testdata"), Not(IsOk()));
 }
@@ -126,7 +126,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha512) {
   ASSERT_THAT(signature, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(sha512_key->GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(sha512_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
 
@@ -137,7 +137,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha512) {
           .signature_private_key.get());
   ASSERT_THAT(sha384_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> sha384_verifier =
-      RsaSsaPkcs1VerifyBoringSsl::New(sha384_key->GetPublicKey());
+      CreateRsaSsaPkcs1PublicKeyVerify(sha384_key->GetPublicKey());
   ASSERT_THAT(sha384_verifier, IsOk());
   EXPECT_THAT((*sha384_verifier)->Verify(*signature, "testdata"), Not(IsOk()));
 }

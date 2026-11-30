@@ -17,10 +17,10 @@
 #include "tink/jwt/internal/jwt_signature_config_2026.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -71,6 +71,7 @@
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
@@ -80,7 +81,6 @@
 #include "tink/subtle/ecdsa_sign_boringssl.h"
 #include "tink/subtle/ecdsa_verify_boringssl.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 
@@ -420,7 +420,7 @@ NewJwtRsaSsaPkcs1VerifyInternal(
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>>
       rsa_ssa_pkcs1_verify_boringssl =
-          subtle::RsaSsaPkcs1VerifyBoringSsl::New(*rsa_ssa_pkcs1_public_key);
+          internal::NewRsaSsaPkcs1VerifyBoringSsl(*rsa_ssa_pkcs1_public_key);
   if (!rsa_ssa_pkcs1_verify_boringssl.ok()) {
     return rsa_ssa_pkcs1_verify_boringssl.status();
   }

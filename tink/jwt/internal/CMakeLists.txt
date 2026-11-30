@@ -432,8 +432,8 @@ tink_cc_library(
     tink::jwt::jwt_rsa_ssa_pkcs1_private_key
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::sig_util
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::subtle::rsa_ssa_pkcs1_sign_boringssl
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
     tink::util::constants
     tink::util::validation
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
@@ -454,12 +454,13 @@ tink_cc_test(
     absl::statusor
     tink::internal::boringssl
     tink::core::public_key_sign
+    tink::core::public_key_verify
     tink::internal::bn_util
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
     tink::jwt::internal::testing::jwt_rsa_ssa_test_vectors
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::subtle::common_enums
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
     tink::proto::tink_cc_proto
@@ -483,7 +484,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::util::constants
     tink::util::enums
     tink::util::validation
@@ -1477,7 +1478,6 @@ tink_cc_library(
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
     tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -1516,10 +1516,10 @@ tink_cc_library(
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::rsa_ssa_pss_public_key
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::subtle::ecdsa_sign_boringssl
     tink::subtle::ecdsa_verify_boringssl
     tink::subtle::rsa_ssa_pkcs1_sign_boringssl
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
     tink::subtle::rsa_ssa_pss_sign_boringssl
     tink::subtle::rsa_ssa_pss_verify_boringssl
 )
@@ -2255,7 +2255,7 @@ tink_cc_test(
     tink::jwt::raw_jwt
     tink::jwt::verified_jwt
     tink::jwt::internal::testing::jwt_rsa_ssa_test_vectors
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
 )
 
 tink_cc_library(
@@ -2276,7 +2276,7 @@ tink_cc_library(
     tink::jwt::jwt_rsa_ssa_pkcs1_public_key
     tink::jwt::jwt_validator
     tink::jwt::verified_jwt
-    tink::subtle::rsa_ssa_pkcs1_verify_boringssl
+    tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
 )
 
 tink_cc_test(

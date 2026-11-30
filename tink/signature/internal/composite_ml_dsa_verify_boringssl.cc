@@ -36,10 +36,10 @@
 #include "tink/signature/internal/composite_ml_dsa_util_boringssl.h"
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 #include "tink/signature/internal/ml_dsa_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 
 namespace crypto {
@@ -93,7 +93,7 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> GetClassicalPublicKeyVerify(
         return absl::InvalidArgumentError(
             "Classical public key is not an RSA-SSA-PKCS1 public key.");
       }
-      return subtle::RsaSsaPkcs1VerifyBoringSsl::New(*classical_public_key);
+      return internal::NewRsaSsaPkcs1VerifyBoringSsl(*classical_public_key);
     }
     default:
       return absl::UnimplementedError(

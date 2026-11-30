@@ -56,6 +56,7 @@
 #include "tink/signature/internal/prehash_wrapper.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_proto_serialization_impl.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_sign_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/internal/rsa_ssa_pss_proto_serialization_impl.h"
 #include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
@@ -86,18 +87,12 @@
 #include "tink/signature/subtle/composite_ml_dsa_verify_boringssl.h"
 #include "tink/subtle/ed25519_sign_boringssl.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 
 namespace {
-
-absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewRsaSsaPkcs1VerifyBoringSsl(
-    const RsaSsaPkcs1PublicKey& key) {
-  return crypto::tink::subtle::RsaSsaPkcs1VerifyBoringSsl::New(key);
-}
 
 absl::StatusOr<std::unique_ptr<PublicKeySign>> NewEd25519SignBoringSsl(
     const Ed25519PrivateKey& key) {
@@ -231,7 +226,10 @@ absl::Status AddSignature2026(Configuration& config) {
   }
   status = ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
                                                  RsaSsaPkcs1PublicKey>(
-      NewRsaSsaPkcs1VerifyBoringSsl, config);
+      [](const RsaSsaPkcs1PublicKey& key) {
+        return NewRsaSsaPkcs1VerifyBoringSsl(key);
+      },
+      config);
   if (!status.ok()) {
     return status;
   }

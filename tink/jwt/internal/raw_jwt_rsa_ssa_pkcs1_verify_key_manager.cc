@@ -17,7 +17,6 @@
 #include "tink/jwt/internal/raw_jwt_rsa_ssa_pkcs1_verify_key_manager.h"
 
 #include <memory>
-#include <utility>
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -27,7 +26,7 @@
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/public_key_verify.h"
-#include "tink/subtle/rsa_ssa_pkcs1_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/util/enums.h"
 #include "tink/util/validation.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
@@ -56,10 +55,7 @@ RawJwtRsaSsaPkcs1VerifyKeyManager::PublicKeyVerifyFactory::Create(
   internal::RsaSsaPkcs1Params params;
   params.hash_type = Enums::ProtoToSubtle(*hash);
 
-  absl::StatusOr<std::unique_ptr<subtle::RsaSsaPkcs1VerifyBoringSsl>> verify =
-      subtle::RsaSsaPkcs1VerifyBoringSsl::New(rsa_pub_key, params);
-  if (!verify.ok()) return verify.status();
-  return {std::move(*verify)};
+  return internal::NewRsaSsaPkcs1VerifyBoringSsl(rsa_pub_key, params);
 }
 
 absl::Status RawJwtRsaSsaPkcs1VerifyKeyManager::ValidateKey(

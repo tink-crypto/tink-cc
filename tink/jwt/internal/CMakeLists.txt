@@ -1404,6 +1404,7 @@ tink_cc_test(
     tink::jwt::internal::jwt_mac_key_gen_config_2026
     GTest::gmock
     absl::absl_check
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::strings
@@ -1443,11 +1444,13 @@ tink_cc_library(
   DEPS
     tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_hmac_proto_serialization_impl
+    tink::jwt::internal::jwt_mac_key_creator
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
+    tink::jwt::jwt_hmac_parameters
 )
 
 tink_cc_library(
@@ -1536,6 +1539,7 @@ tink_cc_test(
     tink::jwt::internal::jwt_signature_key_gen_config_2026
     GTest::gmock
     absl::absl_check
+    absl::status
     absl::status_macros
     absl::status_matchers
     absl::statusor
@@ -1597,14 +1601,17 @@ tink_cc_library(
     jwt_signature_key_gen_config_2026.cc
     jwt_signature_key_gen_config_2026.h
   DEPS
+    tink::jwt::internal::jwt_ecdsa_key_creator
     tink::jwt::internal::jwt_ecdsa_proto_serialization_impl
     tink::jwt::internal::jwt_ecdsa_sign_key_manager
     tink::jwt::internal::jwt_ecdsa_verify_key_manager
     tink::jwt::internal::jwt_ml_dsa_key_creator
     tink::jwt::internal::jwt_ml_dsa_proto_serialization_impl
+    tink::jwt::internal::jwt_rsa_ssa_pkcs1_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
+    tink::jwt::internal::jwt_rsa_ssa_pss_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
     tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
@@ -1613,8 +1620,11 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
+    tink::jwt::jwt_ecdsa_parameters
     tink::jwt::jwt_ml_dsa_parameters
     tink::jwt::jwt_ml_dsa_proto_serialization
+    tink::jwt::jwt_rsa_ssa_pkcs1_parameters
+    tink::jwt::jwt_rsa_ssa_pss_parameters
 )
 
 tink_cc_test(

@@ -17,6 +17,7 @@
 #include "tink/jwt/internal/jwt_mac_config_2026.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/log/absl_check.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/escaping.h"
@@ -63,6 +65,7 @@ namespace jwt_internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::TestWithParam;
 using ::testing::Values;
@@ -315,14 +318,13 @@ using JwtMac2026KeysTest = TestWithParam<NamedJwtMacKey>;
 
 INSTANTIATE_TEST_SUITE_P(
     JwtMac2026KeysTestSuite, JwtMac2026KeysTest,
-    Values(NamedJwtMacKey{
-               "JwtHmacHs256",
-               &GetJwtHmacTestVector(JwtHmacParameters::Algorithm::kHs256)
-                    .key},
-           NamedJwtMacKey{
-               "JwtHmacHs512",
-               &GetJwtHmacTestVector(JwtHmacParameters::Algorithm::kHs512)
-                    .key}),
+    Values(
+        NamedJwtMacKey{
+            "JwtHmacHs256",
+            &GetJwtHmacTestVector(JwtHmacParameters::Algorithm::kHs256).key},
+        NamedJwtMacKey{
+            "JwtHmacHs512",
+            &GetJwtHmacTestVector(JwtHmacParameters::Algorithm::kHs512).key}),
     [](const testing::TestParamInfo<NamedJwtMacKey>& info) {
       return info.param.test_name;
     });
@@ -372,6 +374,33 @@ TEST_P(JwtMac2026KeysTest, SerializationRegistry) {
     ASSERT_THAT(parsed_key, IsOk());
     EXPECT_EQ(**parsed_key, key);
   }
+}
+
+TEST_P(JwtMac2026KeysTest, CreateKey) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddJwtMacKeyGen2026(key_gen_config), IsOk());
+
+  const JwtHmacKey& expected_key = *GetParam().key;
+  absl::StatusOr<std::unique_ptr<Key>> key =
+      internal::KeyGenConfigurationImpl::CreateKey(
+          expected_key.GetParameters(), expected_key.GetIdRequirement(),
+          key_gen_config);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
+  EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+TEST(JwtMac2026Test, CreateKeyWithCustomKidFails) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddJwtMacKeyGen2026(key_gen_config), IsOk());
+
+  absl::StatusOr<JwtHmacParameters> params = JwtHmacParameters::Create(
+      /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kCustom,
+      JwtHmacParameters::Algorithm::kHs256);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(internal::KeyGenConfigurationImpl::CreateKey(
+                  *params, /*id_requirement=*/std::nullopt, key_gen_config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

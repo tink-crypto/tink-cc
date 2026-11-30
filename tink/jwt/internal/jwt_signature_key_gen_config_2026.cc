@@ -23,19 +23,25 @@
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/jwt/internal/jwt_ecdsa_key_creator.h"
 #include "tink/jwt/internal/jwt_ecdsa_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_ecdsa_sign_key_manager.h"
 #include "tink/jwt/internal/jwt_ecdsa_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_ml_dsa_key_creator.h"
 #include "tink/jwt/internal/jwt_ml_dsa_proto_serialization_impl.h"
+#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_key_creator.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_sign_key_manager.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_verify_key_manager.h"
+#include "tink/jwt/internal/jwt_rsa_ssa_pss_key_creator.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_sign_key_manager.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_verify_key_manager.h"
+#include "tink/jwt/jwt_ecdsa_parameters.h"
 #include "tink/jwt/jwt_ml_dsa_parameters.h"
 #include "tink/jwt/jwt_ml_dsa_proto_serialization.h"
+#include "tink/jwt/jwt_rsa_ssa_pkcs1_parameters.h"
+#include "tink/jwt/jwt_rsa_ssa_pss_parameters.h"
 #include "tink/key_gen_configuration.h"
 
 namespace crypto {
@@ -56,6 +62,31 @@ absl::Status AddJwtSignatureKeyGen2026(KeyGenConfiguration& config) {
           *serialization_registry));
   ABSL_RETURN_IF_ERROR(internal::RegisterJwtMlDsaProtoSerializationWithRegistry(
       *serialization_registry));
+
+  ABSL_RETURN_IF_ERROR(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<JwtEcdsaParameters>(
+          [](const JwtEcdsaParameters& parameters,
+             std::optional<int> id_requirement) {
+            return internal::CreateJwtEcdsaPrivateKey(parameters,
+                                                      id_requirement);
+          },
+          config));
+  ABSL_RETURN_IF_ERROR(internal::KeyGenConfigurationImpl::AddKeyCreator<
+                       JwtRsaSsaPkcs1Parameters>(
+      [](const JwtRsaSsaPkcs1Parameters& parameters,
+         std::optional<int> id_requirement) {
+        return internal::CreatePrivateJwtRsaSsaPkcs1Key(parameters,
+                                                        id_requirement);
+      },
+      config));
+  ABSL_RETURN_IF_ERROR(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<JwtRsaSsaPssParameters>(
+          [](const JwtRsaSsaPssParameters& parameters,
+             std::optional<int> id_requirement) {
+            return internal::CreatePrivateJwtRsaSsaPssKey(parameters,
+                                                          id_requirement);
+          },
+          config));
 
   absl::Status status =
       internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(

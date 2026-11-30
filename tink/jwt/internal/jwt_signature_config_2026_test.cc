@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/log/absl_check.h"
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -94,6 +96,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::Eq;
 using ::testing::Pointee;
@@ -962,6 +965,84 @@ TEST_P(JwtSignature2026KeysTest, SerializationRegistry) {
         RoundTripKey(*serialization_registry, private_key.GetPublicKey()),
         IsOkAndHolds(Pointee(Eq(std::cref(private_key.GetPublicKey())))));
   }
+}
+
+TEST_P(JwtSignature2026KeysTest, CreateKey) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddJwtSignatureKeyGen2026(key_gen_config), IsOk());
+
+  const JwtSignaturePrivateKey& expected_key = *GetParam().private_key;
+  absl::StatusOr<std::unique_ptr<Key>> key =
+      internal::KeyGenConfigurationImpl::CreateKey(
+          expected_key.GetParameters(), expected_key.GetIdRequirement(),
+          key_gen_config);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT((*key)->GetParameters(),
+              Eq(std::cref(expected_key.GetParameters())));
+  EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+struct NamedJwtSignatureParameters {
+  std::string test_name;
+  std::shared_ptr<const Parameters> parameters;
+};
+
+std::shared_ptr<const Parameters> CreateCustomKidJwtEcdsaParameters() {
+  absl::StatusOr<JwtEcdsaParameters> params =
+      JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kCustom,
+                                 JwtEcdsaParameters::Algorithm::kEs256);
+  ABSL_CHECK_OK(params);
+  return std::make_shared<JwtEcdsaParameters>(*params);
+}
+
+std::shared_ptr<const Parameters> CreateCustomKidJwtRsaSsaPkcs1Parameters() {
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> params =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kCustom)
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetModulusSizeInBits(2048)
+          .SetPublicExponent(F4())
+          .Build();
+  ABSL_CHECK_OK(params);
+  return std::make_shared<JwtRsaSsaPkcs1Parameters>(*params);
+}
+
+std::shared_ptr<const Parameters> CreateCustomKidJwtRsaSsaPssParameters() {
+  absl::StatusOr<JwtRsaSsaPssParameters> params =
+      JwtRsaSsaPssParameters::Builder()
+          .SetKidStrategy(JwtRsaSsaPssParameters::KidStrategy::kCustom)
+          .SetAlgorithm(JwtRsaSsaPssParameters::Algorithm::kPs256)
+          .SetModulusSizeInBits(2048)
+          .SetPublicExponent(F4())
+          .Build();
+  ABSL_CHECK_OK(params);
+  return std::make_shared<JwtRsaSsaPssParameters>(*params);
+}
+
+using JwtSignature2026CustomKidKeyGenTest =
+    TestWithParam<NamedJwtSignatureParameters>;
+
+INSTANTIATE_TEST_SUITE_P(
+    JwtSignature2026CustomKidKeyGenTestSuite,
+    JwtSignature2026CustomKidKeyGenTest,
+    Values(NamedJwtSignatureParameters{"JwtEcdsa",
+                                       CreateCustomKidJwtEcdsaParameters()},
+           NamedJwtSignatureParameters{
+               "JwtRsaSsaPkcs1", CreateCustomKidJwtRsaSsaPkcs1Parameters()},
+           NamedJwtSignatureParameters{
+               "JwtRsaSsaPss", CreateCustomKidJwtRsaSsaPssParameters()}),
+    [](const testing::TestParamInfo<NamedJwtSignatureParameters>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(JwtSignature2026CustomKidKeyGenTest, CreateKeyWithCustomKidFails) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddJwtSignatureKeyGen2026(key_gen_config), IsOk());
+
+  EXPECT_THAT(internal::KeyGenConfigurationImpl::CreateKey(
+                  *GetParam().parameters,
+                  /*id_requirement=*/std::nullopt, key_gen_config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

@@ -19,8 +19,9 @@
 
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "tink/jwt/verified_jwt.h"
 #include "tink/jwt/jwt_validator.h"
+#include "tink/jwt/verified_jwt.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -48,6 +49,10 @@ class JwtPublicKeyVerify {
       absl::string_view compact, const JwtValidator& validator) const = 0;
 
   virtual ~JwtPublicKeyVerify() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(66);
 };
 
 }  // namespace tink

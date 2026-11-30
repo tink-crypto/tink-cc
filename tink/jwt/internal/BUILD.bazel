@@ -1052,6 +1052,7 @@ cc_library(
     name = "jwt_public_key_sign_internal",
     hdrs = ["jwt_public_key_sign_internal.h"],
     deps = [
+        "//tink:rtti",
         "//tink/jwt:raw_jwt",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
@@ -1063,6 +1064,7 @@ cc_library(
     name = "jwt_mac_internal",
     hdrs = ["jwt_mac_internal.h"],
     deps = [
+        "//tink:rtti",
         "//tink/jwt:jwt_validator",
         "//tink/jwt:raw_jwt",
         "//tink/jwt:verified_jwt",
@@ -1076,6 +1078,7 @@ cc_library(
     name = "jwt_public_key_verify_internal",
     hdrs = ["jwt_public_key_verify_internal.h"],
     deps = [
+        "//tink:rtti",
         "//tink/jwt:jwt_validator",
         "//tink/jwt:verified_jwt",
         "@abseil-cpp//absl/status:statusor",

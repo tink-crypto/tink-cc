@@ -53,6 +53,9 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 61 //third_party/tink/cc/prf/prf_set.h
 62 //third_party/tink/cc/prf/prf_set.h
 63 //third_party/tink/cc/keyderivation/keyset_deriver.h
+64 //third_party/tink/cc/jwt/jwt_mac.h
+65 //third_party/tink/cc/jwt/jwt_public_key_sign.h
+66 //third_party/tink/cc/jwt/jwt_public_key_verify.h
 67 //third_party/tink/cc/kem/kem_decapsulate.h
 68 //third_party/tink/cc/kem/kem_encapsulate.h
 69 //third_party/tink/cc/signature/prehash.h
@@ -60,6 +63,9 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 71 //third_party/tink/cc/signature/chunked_prehash.h
 72 //third_party/tink/cc/aead/internal/zero_copy_aead.h
 73 //third_party/tink/cc/aead/internal/aead_from_zero_copy.h
+74 //third_party/tink/cc/jwt/internal/jwt_mac_internal.h
+75 //third_party/tink/cc/jwt/internal/jwt_public_key_sign_internal.h
+76 //third_party/tink/cc/jwt/internal/jwt_public_key_verify_internal.h
 77 //third_party/tink/cc/subtle/prf/streaming_prf.h
 101 //third_party/tink/cc/mac/mac_parameters.h
 102 //third_party/tink/cc/mac/mac_key.h

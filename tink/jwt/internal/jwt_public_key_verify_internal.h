@@ -22,6 +22,7 @@
 #include "absl/types/optional.h"
 #include "tink/jwt/jwt_validator.h"
 #include "tink/jwt/verified_jwt.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -55,6 +56,10 @@ class JwtPublicKeyVerifyInternal {
       absl::optional<absl::string_view> kid) const = 0;
 
   virtual ~JwtPublicKeyVerifyInternal() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(76);
 };
 
 }  // namespace tink

@@ -58,6 +58,7 @@ cc_library(
         ":jwt_validator",
         ":raw_jwt",
         ":verified_jwt",
+        "//tink:rtti",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
@@ -69,6 +70,7 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":raw_jwt",
+        "//tink:rtti",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -80,6 +82,7 @@ cc_library(
     deps = [
         ":jwt_validator",
         ":verified_jwt",
+        "//tink:rtti",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],

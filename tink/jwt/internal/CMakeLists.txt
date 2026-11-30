@@ -1045,6 +1045,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::optional
+    tink::core::rtti
     tink::jwt::raw_jwt
 )
 
@@ -1056,6 +1057,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::optional
+    tink::core::rtti
     tink::jwt::jwt_validator
     tink::jwt::raw_jwt
     tink::jwt::verified_jwt
@@ -1069,6 +1071,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::optional
+    tink::core::rtti
     tink::jwt::jwt_validator
     tink::jwt::verified_jwt
 )

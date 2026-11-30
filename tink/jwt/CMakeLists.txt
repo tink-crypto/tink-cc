@@ -55,6 +55,7 @@ tink_cc_library(
     tink::jwt::verified_jwt
     absl::statusor
     absl::strings
+    tink::core::rtti
 )
 
 tink_cc_library(
@@ -64,6 +65,7 @@ tink_cc_library(
   DEPS
     tink::jwt::raw_jwt
     absl::statusor
+    tink::core::rtti
 )
 
 tink_cc_library(
@@ -75,6 +77,7 @@ tink_cc_library(
     tink::jwt::verified_jwt
     absl::statusor
     absl::strings
+    tink::core::rtti
 )
 
 tink_cc_library(

@@ -24,6 +24,7 @@
 #include "tink/jwt/jwt_validator.h"
 #include "tink/jwt/raw_jwt.h"
 #include "tink/jwt/verified_jwt.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -56,6 +57,10 @@ class JwtMac {
       absl::string_view compact, const JwtValidator& validator) const = 0;
 
   virtual ~JwtMac() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(64);
 };
 
 }  // namespace tink

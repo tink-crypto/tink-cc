@@ -16,9 +16,12 @@
 
 #include "tink/hybrid/internal/ecies_key_creator.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
@@ -55,38 +58,40 @@ absl::StatusOr<subtle::EllipticCurveType> EnumsToSubtle(
 
 }  // namespace
 
-absl::StatusOr<crypto::tink::EciesPrivateKey> CreateEciesKey(
+absl::StatusOr<std::unique_ptr<crypto::tink::EciesPrivateKey>> CreateEciesKey(
     const crypto::tink::EciesParameters& parameters,
     std::optional<int> id_requirement) {
-  absl::StatusOr<subtle::EllipticCurveType> curve_type =
-      EnumsToSubtle(parameters.GetCurveType());
-  if (!curve_type.ok()) return curve_type.status();
-
-  absl::StatusOr<internal::EcKey> ec_key = internal::NewEcKey(*curve_type);
-  if (!ec_key.ok()) return ec_key.status();
+  ABSL_ASSIGN_OR_RETURN(subtle::EllipticCurveType curve_type,
+                        EnumsToSubtle(parameters.GetCurveType()));
+  ABSL_ASSIGN_OR_RETURN(internal::EcKey ec_key, internal::NewEcKey(curve_type));
 
   if (parameters.GetCurveType() == EciesParameters::CurveType::kX25519) {
-    absl::StatusOr<EciesPublicKey> public_key =
+    ABSL_ASSIGN_OR_RETURN(
+        EciesPublicKey public_key,
         EciesPublicKey::CreateForCurveX25519(
-            parameters, ec_key->pub_x, id_requirement, GetPartialKeyAccess());
-    if (!public_key.ok()) return public_key.status();
-
-    return EciesPrivateKey::CreateForCurveX25519(
-        *public_key,
-        RestrictedData(ec_key->priv, InsecureSecretKeyAccess::Get()),
-        GetPartialKeyAccess());
+            parameters, ec_key.pub_x, id_requirement, GetPartialKeyAccess()));
+    ABSL_ASSIGN_OR_RETURN(
+        EciesPrivateKey private_key,
+        EciesPrivateKey::CreateForCurveX25519(
+            public_key,
+            RestrictedData(ec_key.priv, InsecureSecretKeyAccess::Get()),
+            GetPartialKeyAccess()));
+    return std::make_unique<EciesPrivateKey>(std::move(private_key));
   }
 
-  absl::StatusOr<EciesPublicKey> public_key =
+  ABSL_ASSIGN_OR_RETURN(
+      EciesPublicKey public_key,
       EciesPublicKey::CreateForNistCurve(
           parameters,
-          EcPoint(BigInteger(ec_key->pub_x), BigInteger(ec_key->pub_y)),
-          id_requirement, GetPartialKeyAccess());
-  if (!public_key.ok()) return public_key.status();
-
-  return EciesPrivateKey::CreateForNistCurve(
-      *public_key, RestrictedData(ec_key->priv, InsecureSecretKeyAccess::Get()),
-      GetPartialKeyAccess());
+          EcPoint(BigInteger(ec_key.pub_x), BigInteger(ec_key.pub_y)),
+          id_requirement, GetPartialKeyAccess()));
+  ABSL_ASSIGN_OR_RETURN(
+      EciesPrivateKey private_key,
+      EciesPrivateKey::CreateForNistCurve(
+          public_key,
+          RestrictedData(ec_key.priv, InsecureSecretKeyAccess::Get()),
+          GetPartialKeyAccess()));
+  return std::make_unique<EciesPrivateKey>(std::move(private_key));
 }
 
 }  // namespace internal

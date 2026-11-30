@@ -17,6 +17,7 @@
 #ifndef TINK_HYBRID_INTERNAL_ECIES_KEY_CREATOR_H_
 #define TINK_HYBRID_INTERNAL_ECIES_KEY_CREATOR_H_
 
+#include <memory>
 #include <optional>
 
 #include "absl/status/statusor.h"
@@ -30,7 +31,7 @@ namespace internal {
 // Creates a new EciesPrivateKey from `parameters`.
 // If `parameters` require a key ID, `id_requirement` must have a value.
 // Otherwise it must be empty.
-absl::StatusOr<crypto::tink::EciesPrivateKey> CreateEciesKey(
+absl::StatusOr<std::unique_ptr<crypto::tink::EciesPrivateKey>> CreateEciesKey(
     const crypto::tink::EciesParameters& parameters,
     std::optional<int> id_requirement);
 

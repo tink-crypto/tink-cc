@@ -14,6 +14,7 @@ cc_library(
         "//tink/hybrid:ecies_parameters",
         "//tink/hybrid:ecies_private_key",
         "//tink/hybrid/internal:ecies_key_creator",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )

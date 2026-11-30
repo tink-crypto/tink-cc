@@ -16,6 +16,7 @@
 
 #include "tink/hybrid/internal/ecies_key_creator.h"
 
+#include <memory>
 #include <optional>
 
 #include "gmock/gmock.h"
@@ -26,6 +27,9 @@
 #include "tink/hybrid/ecies_parameters.h"
 #include "tink/hybrid/ecies_private_key.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/key.h"
+#include "tink/key_gen_configuration.h"
 #include "tink/partial_key_access.h"
 
 namespace crypto {
@@ -34,7 +38,9 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
+using ::testing::NotNull;
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP256) {
   absl::StatusOr<EciesParameters> parameters =
@@ -47,11 +53,11 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP256) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_EQ(key->GetParameters(), *parameters);
-  EXPECT_EQ(key->GetIdRequirement(), 123);
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_EQ((*key)->GetParameters(), *parameters);
+  EXPECT_EQ((*key)->GetIdRequirement(), 123);
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksX25519) {
@@ -64,11 +70,11 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksX25519) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/std::nullopt);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_EQ(key->GetParameters(), *parameters);
-  EXPECT_FALSE(key->GetIdRequirement().has_value());
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_EQ((*key)->GetParameters(), *parameters);
+  EXPECT_FALSE((*key)->GetIdRequirement().has_value());
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP384) {
@@ -82,11 +88,11 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP384) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_EQ(key->GetParameters(), *parameters);
-  EXPECT_EQ(key->GetIdRequirement(), 123);
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_EQ((*key)->GetParameters(), *parameters);
+  EXPECT_EQ((*key)->GetIdRequirement(), 123);
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP521) {
@@ -100,11 +106,11 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP521) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_EQ(key->GetParameters(), *parameters);
-  EXPECT_EQ(key->GetIdRequirement(), 123);
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_EQ((*key)->GetParameters(), *parameters);
+  EXPECT_EQ((*key)->GetIdRequirement(), 123);
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithMissingIdRequirement) {
@@ -118,7 +124,7 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithMissingIdRequirement) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/std::nullopt);
   EXPECT_THAT(key.status(), StatusIs(absl::StatusCode::kInvalidArgument));
 }
@@ -133,7 +139,7 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithUnexpectedIdRequirement) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
   EXPECT_THAT(key.status(), StatusIs(absl::StatusCode::kInvalidArgument));
 }
@@ -149,17 +155,19 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeys) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key1 =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key1 =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key1, IsOk());
+  ASSERT_THAT(key1, IsOkAndHolds(NotNull()));
 
-  absl::StatusOr<EciesPrivateKey> key2 =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key2 =
       CreateEciesKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key2, IsOk());
+  ASSERT_THAT(key2, IsOkAndHolds(NotNull()));
 
-  EXPECT_NE(key1->GetNistPrivateKeyBytes(GetPartialKeyAccess())
+  EXPECT_NE((*key1)
+                ->GetNistPrivateKeyBytes(GetPartialKeyAccess())
                 ->GetSecret(InsecureSecretKeyAccess::Get()),
-            key2->GetNistPrivateKeyBytes(GetPartialKeyAccess())
+            (*key2)
+                ->GetNistPrivateKeyBytes(GetPartialKeyAccess())
                 ->GetSecret(InsecureSecretKeyAccess::Get()));
 }
 
@@ -173,18 +181,43 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeysX25519) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<EciesPrivateKey> key1 =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key1 =
       CreateEciesKey(*parameters, /*id_requirement=*/std::nullopt);
-  ASSERT_THAT(key1, IsOk());
+  ASSERT_THAT(key1, IsOkAndHolds(NotNull()));
 
-  absl::StatusOr<EciesPrivateKey> key2 =
+  absl::StatusOr<std::unique_ptr<EciesPrivateKey>> key2 =
       CreateEciesKey(*parameters, /*id_requirement=*/std::nullopt);
-  ASSERT_THAT(key2, IsOk());
+  ASSERT_THAT(key2, IsOkAndHolds(NotNull()));
 
-  EXPECT_NE(key1->GetX25519PrivateKeyBytes(GetPartialKeyAccess())
+  EXPECT_NE((*key1)
+                ->GetX25519PrivateKeyBytes(GetPartialKeyAccess())
                 ->GetSecret(InsecureSecretKeyAccess::Get()),
-            key2->GetX25519PrivateKeyBytes(GetPartialKeyAccess())
+            (*key2)
+                ->GetX25519PrivateKeyBytes(GetPartialKeyAccess())
                 ->GetSecret(InsecureSecretKeyAccess::Get()));
+}
+
+TEST(EciesKeyCreatorTest, CreateKeyWithKeyGenConfigurationWorks) {
+  absl::StatusOr<EciesParameters> parameters =
+      EciesParameters::Builder()
+          .SetCurveType(EciesParameters::CurveType::kNistP256)
+          .SetHashType(EciesParameters::HashType::kSha256)
+          .SetNistCurvePointFormat(EciesParameters::PointFormat::kUncompressed)
+          .SetDemId(EciesParameters::DemId::kAes128GcmRaw)
+          .SetVariant(EciesParameters::Variant::kTink)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  KeyGenConfiguration key_creator_config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<EciesParameters>(
+                  CreateEciesKey, key_creator_config),
+              IsOk());
+
+  absl::StatusOr<std::unique_ptr<Key>> key = KeyGenConfigurationImpl::CreateKey(
+      *parameters, /*id_requirement=*/123, key_creator_config);
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_EQ((*key)->GetParameters(), *parameters);
+  EXPECT_EQ((*key)->GetIdRequirement(), 123);
 }
 
 }  // namespace

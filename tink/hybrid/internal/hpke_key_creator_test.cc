@@ -16,6 +16,7 @@
 
 #include "tink/hybrid/internal/hpke_key_creator.h"
 
+#include <memory>
 #include <optional>
 
 #include "gmock/gmock.h"
@@ -25,6 +26,9 @@
 #include "absl/status/statusor.h"
 #include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hpke_private_key.h"
+#include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/key.h"
+#include "tink/key_gen_configuration.h"
 #include "tink/partial_key_access.h"
 
 namespace crypto {
@@ -33,10 +37,12 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsFalse;
 using ::testing::Ne;
+using ::testing::NotNull;
 
 TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksX25519) {
   absl::StatusOr<HpkeParameters> parameters =
@@ -48,11 +54,11 @@ TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksX25519) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<HpkePrivateKey> key =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(key->GetParameters(), Eq(*parameters));
-  EXPECT_THAT(key->GetIdRequirement(), Eq(123));
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*key)->GetParameters(), Eq(*parameters));
+  EXPECT_THAT((*key)->GetIdRequirement(), Eq(123));
 }
 
 TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksP256) {
@@ -65,11 +71,11 @@ TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksP256) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<HpkePrivateKey> key =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/std::nullopt);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(key->GetParameters(), Eq(*parameters));
-  EXPECT_THAT(key->GetIdRequirement().has_value(), IsFalse());
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*key)->GetParameters(), Eq(*parameters));
+  EXPECT_THAT((*key)->GetIdRequirement().has_value(), IsFalse());
 }
 
 TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksXWing) {
@@ -82,11 +88,11 @@ TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksXWing) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<HpkePrivateKey> key =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/456);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(key->GetParameters(), Eq(*parameters));
-  EXPECT_THAT(key->GetIdRequirement(), Eq(456));
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*key)->GetParameters(), Eq(*parameters));
+  EXPECT_THAT((*key)->GetIdRequirement(), Eq(456));
 }
 
 TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksMlKem768) {
@@ -99,11 +105,11 @@ TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyWorksMlKem768) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<HpkePrivateKey> key =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/std::nullopt);
-  ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(key->GetParameters(), Eq(*parameters));
-  EXPECT_THAT(key->GetIdRequirement().has_value(), IsFalse());
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*key)->GetParameters(), Eq(*parameters));
+  EXPECT_THAT((*key)->GetIdRequirement().has_value(), IsFalse());
 }
 
 TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeyMissingIdRequirementForTinkFails) {
@@ -146,17 +152,39 @@ TEST(HpkeKeyCreatorTest, CreatePrivateHpkeKeySuccessiveKeysAreDistinct) {
           .Build();
   ASSERT_THAT(parameters, IsOk());
 
-  absl::StatusOr<HpkePrivateKey> key1 =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key1 =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key1, IsOk());
+  ASSERT_THAT(key1, IsOkAndHolds(NotNull()));
 
-  absl::StatusOr<HpkePrivateKey> key2 =
+  absl::StatusOr<std::unique_ptr<HpkePrivateKey>> key2 =
       CreatePrivateHpkeKey(*parameters, /*id_requirement=*/123);
-  ASSERT_THAT(key2, IsOk());
+  ASSERT_THAT(key2, IsOkAndHolds(NotNull()));
 
   EXPECT_THAT(
-      key1->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()),
-      Ne(key2->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess())));
+      (*key1)->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()),
+      Ne((*key2)->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess())));
+}
+
+TEST(HpkeKeyCreatorTest, CreateKeyWithKeyGenConfigurationWorks) {
+  absl::StatusOr<HpkeParameters> parameters =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kDhkemX25519HkdfSha256)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .SetVariant(HpkeParameters::Variant::kTink)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  KeyGenConfiguration key_creator_config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<HpkeParameters>(
+                  CreatePrivateHpkeKey, key_creator_config),
+              IsOk());
+
+  absl::StatusOr<std::unique_ptr<Key>> key = KeyGenConfigurationImpl::CreateKey(
+      *parameters, /*id_requirement=*/123, key_creator_config);
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*key)->GetParameters(), Eq(*parameters));
+  EXPECT_THAT((*key)->GetIdRequirement(), Eq(123));
 }
 
 }  // namespace

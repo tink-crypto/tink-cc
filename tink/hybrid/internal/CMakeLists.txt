@@ -719,6 +719,7 @@ tink_cc_library(
     ecies_key_creator.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     tink::core::big_integer
     tink::core::ec_point
@@ -743,9 +744,12 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::insecure_secret_key_access_testonly
+    tink::core::key
+    tink::core::key_gen_configuration
     tink::core::partial_key_access
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
+    tink::internal::key_gen_configuration_impl
 )
 
 tink_cc_library(
@@ -781,9 +785,12 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    tink::core::key
+    tink::core::key_gen_configuration
     tink::core::partial_key_access
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
+    tink::internal::key_gen_configuration_impl
 )
 
 tink_cc_library(

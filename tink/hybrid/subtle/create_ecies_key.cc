@@ -16,8 +16,11 @@
 
 #include "tink/hybrid/subtle/create_ecies_key.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
 
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/hybrid/ecies_parameters.h"
 #include "tink/hybrid/ecies_private_key.h"
@@ -29,7 +32,9 @@ namespace subtle {
 
 absl::StatusOr<EciesPrivateKey> CreateEciesPrivateKey(
     const EciesParameters& parameters, std::optional<int> id_requirement) {
-  return internal::CreateEciesKey(parameters, id_requirement);
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<EciesPrivateKey> key,
+                        internal::CreateEciesKey(parameters, id_requirement));
+  return std::move(*key);
 }
 
 }  // namespace subtle

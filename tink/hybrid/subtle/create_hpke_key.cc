@@ -16,7 +16,9 @@
 
 #include "tink/hybrid/subtle/create_hpke_key.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -30,9 +32,10 @@ namespace subtle {
 
 absl::StatusOr<HpkePrivateKey> CreateHpkePrivateKey(
     const HpkeParameters& parameters, std::optional<int> id_requirement) {
-  ABSL_ASSIGN_OR_RETURN(HpkePrivateKey key, internal::CreatePrivateHpkeKey(
-                                                parameters, id_requirement));
-  return key;
+  ABSL_ASSIGN_OR_RETURN(
+      std::unique_ptr<HpkePrivateKey> key,
+      internal::CreatePrivateHpkeKey(parameters, id_requirement));
+  return std::move(*key);
 }
 
 }  // namespace subtle

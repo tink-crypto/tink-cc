@@ -17,6 +17,7 @@
 #ifndef TINK_HYBRID_INTERNAL_HPKE_KEY_CREATOR_H_
 #define TINK_HYBRID_INTERNAL_HPKE_KEY_CREATOR_H_
 
+#include <memory>
 #include <optional>
 
 #include "absl/status/statusor.h"
@@ -30,7 +31,7 @@ namespace internal {
 // Creates a new HpkePrivateKey from `parameters`.
 // If `parameters` require a key ID, `id_requirement` must have a value.
 // Otherwise it must be empty.
-absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
+absl::StatusOr<std::unique_ptr<HpkePrivateKey>> CreatePrivateHpkeKey(
     const HpkeParameters& parameters, std::optional<int> id_requirement);
 
 }  // namespace internal

@@ -6,6 +6,7 @@ tink_cc_library(
     create_ecies_key.cc
     create_ecies_key.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key

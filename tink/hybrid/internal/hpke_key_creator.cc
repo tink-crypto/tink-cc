@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -41,7 +42,7 @@ namespace crypto {
 namespace tink {
 namespace internal {
 
-absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
+absl::StatusOr<std::unique_ptr<HpkePrivateKey>> CreatePrivateHpkeKey(
     const HpkeParameters& parameters, std::optional<int> id_requirement) {
   switch (parameters.GetKemId()) {
     case HpkeParameters::KemId::kDhkemX25519HkdfSha256: {
@@ -53,10 +54,13 @@ absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
           HpkePublicKey public_key,
           HpkePublicKey::Create(parameters, public_value, id_requirement,
                                 GetPartialKeyAccess()));
-      return HpkePrivateKey::Create(
-          public_key,
-          RestrictedData(key->private_key, InsecureSecretKeyAccess::Get()),
-          GetPartialKeyAccess());
+      ABSL_ASSIGN_OR_RETURN(
+          HpkePrivateKey private_key,
+          HpkePrivateKey::Create(
+              public_key,
+              RestrictedData(key->private_key, InsecureSecretKeyAccess::Get()),
+              GetPartialKeyAccess()));
+      return std::make_unique<HpkePrivateKey>(std::move(private_key));
     }
     case HpkeParameters::KemId::kDhkemP256HkdfSha256:
     case HpkeParameters::KemId::kDhkemP384HkdfSha384:
@@ -87,10 +91,13 @@ absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
           HpkePublicKey public_key,
           HpkePublicKey::Create(parameters, encoded_pub_point, id_requirement,
                                 GetPartialKeyAccess()));
-      return HpkePrivateKey::Create(
-          public_key,
-          RestrictedData(ec_key.priv, InsecureSecretKeyAccess::Get()),
-          GetPartialKeyAccess());
+      ABSL_ASSIGN_OR_RETURN(
+          HpkePrivateKey private_key,
+          HpkePrivateKey::Create(
+              public_key,
+              RestrictedData(ec_key.priv, InsecureSecretKeyAccess::Get()),
+              GetPartialKeyAccess()));
+      return std::make_unique<HpkePrivateKey>(std::move(private_key));
     }
     case HpkeParameters::KemId::kXWing: {
       ABSL_ASSIGN_OR_RETURN(internal::XWingKey key, internal::NewXWingKey());
@@ -101,10 +108,13 @@ absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
           HpkePublicKey public_key,
           HpkePublicKey::Create(parameters, public_key_bytes, id_requirement,
                                 GetPartialKeyAccess()));
-      return HpkePrivateKey::Create(
-          public_key,
-          RestrictedData(key.private_key, InsecureSecretKeyAccess::Get()),
-          GetPartialKeyAccess());
+      ABSL_ASSIGN_OR_RETURN(
+          HpkePrivateKey private_key,
+          HpkePrivateKey::Create(
+              public_key,
+              RestrictedData(key.private_key, InsecureSecretKeyAccess::Get()),
+              GetPartialKeyAccess()));
+      return std::make_unique<HpkePrivateKey>(std::move(private_key));
     }
     case HpkeParameters::KemId::kMlKem768:
     case HpkeParameters::KemId::kMlKem1024: {
@@ -121,10 +131,13 @@ absl::StatusOr<HpkePrivateKey> CreatePrivateHpkeKey(
           HpkePublicKey public_key,
           HpkePublicKey::Create(parameters, public_key_bytes, id_requirement,
                                 GetPartialKeyAccess()));
-      return HpkePrivateKey::Create(
-          public_key,
-          RestrictedData(key.private_key, InsecureSecretKeyAccess::Get()),
-          GetPartialKeyAccess());
+      ABSL_ASSIGN_OR_RETURN(
+          HpkePrivateKey private_key,
+          HpkePrivateKey::Create(
+              public_key,
+              RestrictedData(key.private_key, InsecureSecretKeyAccess::Get()),
+              GetPartialKeyAccess()));
+      return std::make_unique<HpkePrivateKey>(std::move(private_key));
     }
     default:
       return absl::InvalidArgumentError("Unsupported KEM type");

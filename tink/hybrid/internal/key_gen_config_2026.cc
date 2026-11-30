@@ -22,9 +22,13 @@
 #include "absl/status/status_macros.h"
 #include "tink/hybrid/ecies_aead_hkdf_private_key_manager.h"
 #include "tink/hybrid/ecies_aead_hkdf_public_key_manager.h"
+#include "tink/hybrid/ecies_parameters.h"
 #include "tink/hybrid/ecies_proto_serialization.h"
+#include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hpke_proto_serialization.h"
+#include "tink/hybrid/internal/ecies_key_creator.h"
 #include "tink/hybrid/internal/ecies_proto_serialization_impl.h"
+#include "tink/hybrid/internal/hpke_key_creator.h"
 #include "tink/hybrid/internal/hpke_private_key_manager.h"
 #include "tink/hybrid/internal/hpke_proto_serialization_impl.h"
 #include "tink/hybrid/internal/hpke_public_key_manager.h"
@@ -43,12 +47,16 @@ absl::Status AddHybridKeyGen2026(KeyGenConfiguration& config) {
   ABSL_RETURN_IF_ERROR(RegisterHpkeProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       RegisterHpkeProtoSerializationWithRegistry(*serialization_registry));
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyCreator<HpkeParameters>(
+      CreatePrivateHpkeKey, config));
   ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
       std::make_unique<HpkePrivateKeyManager>(),
       std::make_unique<HpkePublicKeyManager>(), config));
   ABSL_RETURN_IF_ERROR(RegisterEciesProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       RegisterEciesProtoSerializationWithRegistry(*serialization_registry));
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyCreator<EciesParameters>(
+      CreateEciesKey, config));
   return KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
       std::make_unique<EciesAeadHkdfPrivateKeyManager>(),
       std::make_unique<EciesAeadHkdfPublicKeyManager>(), config);

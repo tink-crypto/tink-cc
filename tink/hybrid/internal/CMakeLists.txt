@@ -697,7 +697,9 @@ tink_cc_library(
     key_gen_config_2026.cc
     key_gen_config_2026.h
   DEPS
+    tink::hybrid::internal::ecies_key_creator
     tink::hybrid::internal::ecies_proto_serialization_impl
+    tink::hybrid::internal::hpke_key_creator
     tink::hybrid::internal::hpke_private_key_manager
     tink::hybrid::internal::hpke_proto_serialization_impl
     tink::hybrid::internal::hpke_public_key_manager
@@ -706,7 +708,9 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::hybrid::ecies_aead_hkdf_private_key_manager
     tink::hybrid::ecies_aead_hkdf_public_key_manager
+    tink::hybrid::ecies_parameters
     tink::hybrid::ecies_proto_serialization
+    tink::hybrid::hpke_parameters
     tink::hybrid::hpke_proto_serialization
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry

@@ -33,6 +33,20 @@
 namespace crypto {
 namespace tink {
 
+class KeyFactory;
+class PrivateKeyFactory;
+
+namespace internal {
+
+// Downcasts `key_factory` to `const PrivateKeyFactory*`, returning `nullptr` if
+// `key_factory` is not a `PrivateKeyFactory`.
+//
+// `PrivateKeyFactory` inherits virtually from `KeyFactory`, so non-virtual
+// custom RTTI downcasts cannot be used in `-fno-rtti` builds.
+const PrivateKeyFactory* AsPrivateKeyFactory(const KeyFactory& key_factory);
+
+}  // namespace internal
+
 // Auxiliary containers for methods that generate or extract key material.
 // These methods are grouped separately, as their functionality
 // is independent of the primitive of the corresponding KeyManager.
@@ -57,6 +71,13 @@ class KeyFactory {
   NewKeyData(absl::string_view serialized_key_format) const = 0;
 
   virtual ~KeyFactory() = default;
+
+ private:
+  friend const PrivateKeyFactory* internal::AsPrivateKeyFactory(
+      const KeyFactory& key_factory);
+  virtual const PrivateKeyFactory* AsPrivateKeyFactory() const {
+    return nullptr;
+  }
 };
 
 class PrivateKeyFactory : public virtual KeyFactory {
@@ -66,7 +87,19 @@ class PrivateKeyFactory : public virtual KeyFactory {
   GetPublicKeyData(absl::string_view serialized_private_key) const = 0;
 
   ~PrivateKeyFactory() override = default;
+
+ private:
+  const PrivateKeyFactory* AsPrivateKeyFactory() const override { return this; }
 };
+
+namespace internal {
+
+inline const PrivateKeyFactory* AsPrivateKeyFactory(
+    const KeyFactory& key_factory) {
+  return key_factory.AsPrivateKeyFactory();
+}
+
+}  // namespace internal
 
 /**
  * KeyManager "understands" keys of a specific key types: it can

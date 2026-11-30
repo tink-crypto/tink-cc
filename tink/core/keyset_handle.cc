@@ -56,6 +56,7 @@
 #include "tink/internal/util.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/key_manager.h"
 #include "tink/key_status.h"
 #include "tink/keyset_reader.h"
 #include "tink/keyset_writer.h"
@@ -531,8 +532,8 @@ absl::StatusOr<std::unique_ptr<Keyset::Key>> ExtractPublicKey(
     if (!key_type_info.ok()) {
       return key_type_info.status();
     }
-    auto factory = dynamic_cast<const PrivateKeyFactory*>(
-        &(*key_type_info)->key_factory());
+    const PrivateKeyFactory* factory =
+        internal::AsPrivateKeyFactory((*key_type_info)->key_factory());
     if (factory == nullptr) {
       return ToStatusF(
           absl::StatusCode::kInvalidArgument,

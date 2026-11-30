@@ -51,6 +51,7 @@ using ::google::crypto::tink::EcdsaPublicKey;
 using ::google::crypto::tink::EcdsaSignatureEncoding;
 using ::testing::Eq;
 using ::testing::HasSubstr;
+using ::testing::NotNull;
 using ::testing::Return;
 
 }  // namespace
@@ -174,9 +175,11 @@ TEST(PrivateKeyManagerImplTest, GetPublicKeyData) {
   private_key.mutable_public_key()->mutable_params()->set_encoding(
       EcdsaSignatureEncoding::DER);
 
+  const PrivateKeyFactory* private_factory =
+      AsPrivateKeyFactory(key_manager->get_key_factory());
+  ASSERT_THAT(private_factory, NotNull());
   auto key_data =
-      dynamic_cast<const PrivateKeyFactory&>(key_manager->get_key_factory())
-          .GetPublicKeyData(private_key.SerializeAsString())
+      private_factory->GetPublicKeyData(private_key.SerializeAsString())
           .value();
   ASSERT_THAT(key_data->type_url(), Eq(public_km.get_key_type()));
   EcdsaPublicKey public_key;
@@ -194,9 +197,11 @@ TEST(PrivateKeyManagerImplTest, GetPublicKeyDataValidatePrivateKey) {
   std::unique_ptr<KeyManager<PrivatePrimitive>> key_manager =
       MakePrivateKeyManager<PrivatePrimitive>(&private_km, &public_km);
 
+  const PrivateKeyFactory* private_factory =
+      AsPrivateKeyFactory(key_manager->get_key_factory());
+  ASSERT_THAT(private_factory, NotNull());
   EXPECT_THAT(
-      dynamic_cast<const PrivateKeyFactory&>(key_manager->get_key_factory())
-          .GetPublicKeyData(EcdsaPrivateKey().SerializeAsString())
+      private_factory->GetPublicKeyData(EcdsaPrivateKey().SerializeAsString())
           .status(),
       StatusIs(absl::StatusCode::kOutOfRange,
                HasSubstr("GetPublicKeyDataValidatePrivateKey")));

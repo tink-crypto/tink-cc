@@ -407,6 +407,7 @@ tink_cc_library(
     tink::core::insecure_secret_key_access
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::key_manager
     tink::core::key_status
     tink::core::keyset_reader
     tink::core::keyset_writer
@@ -990,9 +991,13 @@ tink_cc_test(
     GTest::gmock
     absl::status
     absl::status_matchers
+    absl::statusor
+    absl::string_view
+    tink::util::protobuf_helper
     tink::util::status
     tink::util::test_matchers
     tink::proto::empty_cc_proto
+    tink::proto::tink_cc_proto
 )
 
 tink_cc_test(

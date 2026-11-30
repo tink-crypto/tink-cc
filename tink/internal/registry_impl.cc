@@ -72,8 +72,8 @@ absl::StatusOr<std::unique_ptr<KeyData>> RegistryImpl::GetPublicKeyData(
   if (!info.ok()) {
     return info.status();
   }
-  auto factory =
-      dynamic_cast<const PrivateKeyFactory*>(&(*info)->key_factory());
+  const PrivateKeyFactory* factory =
+      AsPrivateKeyFactory((*info)->key_factory());
   if (factory == nullptr) {
     return ToStatusF(absl::StatusCode::kInvalidArgument,
                      "KeyManager for type '%s' does not have "

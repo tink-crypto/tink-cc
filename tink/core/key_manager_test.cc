@@ -21,9 +21,13 @@
 #include "gtest/gtest.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
+#include "tink/util/protobuf_helper.h"
 #include "tink/util/status.h"
 #include "tink/util/test_matchers.h"
 #include "proto/empty.pb.h"
+#include "proto/tink.pb.h"
 
 namespace crypto {
 namespace tink {
@@ -31,6 +35,31 @@ namespace tink {
 namespace {
 
 using ::absl_testing::StatusIs;
+using ::testing::Eq;
+using ::testing::IsNull;
+
+class TestPrivateKeyFactory : public PrivateKeyFactory {
+ public:
+  absl::StatusOr<std::unique_ptr<portable_proto::MessageLite>> NewKey(
+      const portable_proto::MessageLite& key_format) const override {
+    return absl::UnimplementedError("unimplemented");
+  }
+
+  absl::StatusOr<std::unique_ptr<portable_proto::MessageLite>> NewKey(
+      absl::string_view serialized_key_format) const override {
+    return absl::UnimplementedError("unimplemented");
+  }
+
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::KeyData>> NewKeyData(
+      absl::string_view serialized_key_format) const override {
+    return absl::UnimplementedError("unimplemented");
+  }
+
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::KeyData>>
+  GetPublicKeyData(absl::string_view serialized_private_key) const override {
+    return absl::UnimplementedError("unimplemented");
+  }
+};
 
 TEST(AlwaysFailingFactoryTest, NewKeyFromProtoLite) {
   std::unique_ptr<KeyFactory> factory = KeyFactory::AlwaysFailingFactory(
@@ -52,6 +81,18 @@ TEST(AlwaysFailingFactoryTest, NewKeyData) {
       absl::Status(absl::StatusCode::kAlreadyExists, ""));
   EXPECT_THAT(factory->NewKeyData("").status(),
               StatusIs(absl::StatusCode::kAlreadyExists));
+}
+
+TEST(AsPrivateKeyFactoryTest, ReturnsNullForKeyFactory) {
+  std::unique_ptr<KeyFactory> factory = KeyFactory::AlwaysFailingFactory(
+      absl::Status(absl::StatusCode::kAlreadyExists, ""));
+  EXPECT_THAT(internal::AsPrivateKeyFactory(*factory), IsNull());
+}
+
+TEST(AsPrivateKeyFactoryTest, ReturnsPointerForPrivateKeyFactory) {
+  TestPrivateKeyFactory factory;
+  const KeyFactory& base_factory = factory;
+  EXPECT_THAT(internal::AsPrivateKeyFactory(base_factory), Eq(&factory));
 }
 
 }  // namespace

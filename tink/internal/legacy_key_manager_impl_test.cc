@@ -264,8 +264,7 @@ TEST_F(LegacyKeyManagerImplTest, Factory_GetPublicKeyData) {
       portable_proto::DynamicCastMessage<TestOnlyPrivateKeyProto>(key->get());
   ASSERT_THAT(private_key, NotNull());
 
-  const PrivateKeyFactory* private_factory =
-      dynamic_cast<const PrivateKeyFactory*>(&factory);
+  const PrivateKeyFactory* private_factory = AsPrivateKeyFactory(factory);
   ASSERT_THAT(private_factory, NotNull());
 
   absl::StatusOr<std::unique_ptr<google::crypto::tink::KeyData>>
@@ -285,8 +284,7 @@ TEST_F(LegacyKeyManagerImplTest, Factory_GetPublicKeyData) {
 
 TEST_F(LegacyKeyManagerImplTest, Factory_GetPublicKeyData_InvalidKey) {
   const KeyFactory& factory = sign_key_manager_->get_key_factory();
-  const PrivateKeyFactory* private_factory =
-      dynamic_cast<const PrivateKeyFactory*>(&factory);
+  const PrivateKeyFactory* private_factory = AsPrivateKeyFactory(factory);
   ASSERT_THAT(private_factory, NotNull());
 
   absl::StatusOr<std::unique_ptr<google::crypto::tink::KeyData>>

@@ -25,6 +25,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/internal/zero_copy_aead.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
@@ -59,6 +60,9 @@ class AeadFromZeroCopy : public Aead {
   friend const ZeroCopyAead* MaybeZeroCopyFromAead(const Aead& aead);
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Aead);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(73);
+
   const std::unique_ptr<ZeroCopyAead> aead_;
 };
 

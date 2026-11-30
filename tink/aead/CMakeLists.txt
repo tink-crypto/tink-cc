@@ -34,6 +34,7 @@ tink_cc_library(
     cord_aead.h
   DEPS
     absl::cord
+    tink::core::rtti
     tink::util::statusor
 )
 

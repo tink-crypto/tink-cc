@@ -52,6 +52,7 @@ cc_library(
     hdrs = ["cord_aead.h"],
     visibility = ["//visibility:public"],
     deps = [
+        "//tink:rtti",
         "//tink/util:statusor",
         "@abseil-cpp//absl/strings:cord",
     ],

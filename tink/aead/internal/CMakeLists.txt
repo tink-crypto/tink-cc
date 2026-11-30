@@ -110,6 +110,7 @@ tink_cc_library(
     absl::string_view
     absl::span
     tink::core::aead
+    tink::core::rtti
     tink::subtle::subtle_util
     tink::util::status
     tink::util::statusor
@@ -123,6 +124,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::span
+    tink::core::rtti
     tink::util::statusor
 )
 

@@ -23,6 +23,7 @@
 #include "absl/types/span.h"
 #include "tink/aead.h"
 #include "tink/aead/internal/zero_copy_aead.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 
 namespace crypto {
@@ -58,7 +59,7 @@ absl::StatusOr<std::string> AeadFromZeroCopy::Decrypt(
 }
 
 const ZeroCopyAead* MaybeZeroCopyFromAead(const Aead& aead) {
-  auto* maybe_zero_copy_aead = dynamic_cast<const AeadFromZeroCopy*>(&aead);
+  auto* maybe_zero_copy_aead = DynamicCast<const AeadFromZeroCopy*>(&aead);
   if (maybe_zero_copy_aead == nullptr) {
     return nullptr;
   }

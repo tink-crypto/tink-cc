@@ -22,6 +22,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "tink/rtti.h"
 #include "tink/util/statusor.h"
 
 namespace crypto {
@@ -74,6 +75,10 @@ class ZeroCopyAead {
   virtual absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
                                           absl::string_view associated_data,
                                           absl::Span<char> buffer) const = 0;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(72);
 };
 
 }  // namespace internal

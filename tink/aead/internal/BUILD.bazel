@@ -90,6 +90,7 @@ cc_library(
     name = "zero_copy_aead",
     hdrs = ["zero_copy_aead.h"],
     deps = [
+        "//tink:rtti",
         "//tink/util:statusor",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
@@ -118,6 +119,7 @@ cc_library(
     deps = [
         ":zero_copy_aead",
         "//tink:aead",
+        "//tink:rtti",
         "//tink/subtle:subtle_util",
         "//tink/util:status",
         "//tink/util:statusor",

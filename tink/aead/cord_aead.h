@@ -17,6 +17,7 @@
 #define TINK_AEAD_CORD_AEAD_H_
 
 #include "absl/strings/cord.h"
+#include "tink/rtti.h"
 #include "tink/util/statusor.h"
 
 namespace crypto {
@@ -56,6 +57,10 @@ class CordAead {
       absl::Cord ciphertext, absl::Cord associated_data) const = 0;
 
   virtual ~CordAead() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(60);
 };
 
 }  // namespace tink

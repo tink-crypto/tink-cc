@@ -23,7 +23,7 @@ _image_prefix() {
 
 # Linux container images for Tink C++ libraries.
 readonly TINK_CC_BASE_IMAGE_NAME="linux-tink-cc-base"
-readonly TINK_CC_BASE_IMAGE_HASH="80b4324e0e543fa2fcab9d98c35e3d4f6b9163ebf2d8198d28a9db5ad5aeeed8"
+readonly TINK_CC_BASE_IMAGE_HASH="a2d5859f03a8ba8f3f3b9aad210e012e31ef42e1518d0e04b1ac5928cfd07266"
 readonly TINK_CC_BASE_IMAGE="$(_image_prefix)/${TINK_CC_BASE_IMAGE_NAME}@sha256:${TINK_CC_BASE_IMAGE_HASH}"
 
 readonly TINK_CC_CMAKE_IMAGE_NAME="linux-tink-cc-cmake"

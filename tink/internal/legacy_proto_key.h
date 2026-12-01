@@ -38,7 +38,7 @@ namespace internal {
 
 // Parameters returned by `LegacyProtoKey::GetParameters()` that cannot be used
 // to create other LegacyProtoKey instances.
-class UnusableLegacyProtoParameters : public Parameters {
+class UnusableLegacyProtoParameters final : public Parameters {
  public:
   // Copyable and movable.
   UnusableLegacyProtoParameters(const UnusableLegacyProtoParameters& other) =
@@ -59,6 +59,14 @@ class UnusableLegacyProtoParameters : public Parameters {
     return output_prefix_type_ != google::crypto::tink::OutputPrefixType::RAW;
   }
 
+  // Returns true only if `other` is the exact same object (`this == &other`).
+  //
+  // A `LegacyProtoKey` cannot parse its serialized key proto to extract full
+  // parameters, so comparing only `type_url_` and `output_prefix_type_` would
+  // produce false positives (for example, keys with the same type URL and
+  // output prefix type but different key sizes or hash algorithms). Pointer
+  // identity avoids false positives at the cost of false negatives (including
+  // for copies and clones).
   bool operator==(const Parameters& other) const override;
 
   std::unique_ptr<Parameters> Clone() const override {

@@ -51,13 +51,7 @@ absl::Status CheckKeyAccess(
 }  // namespace
 
 bool UnusableLegacyProtoParameters::operator==(const Parameters& other) const {
-  const UnusableLegacyProtoParameters* that =
-      DynamicCast<const UnusableLegacyProtoParameters*>(&other);
-  if (that == nullptr) {
-    return false;
-  }
-  return type_url_ == that->type_url_ &&
-         output_prefix_type_ == that->output_prefix_type_;
+  return this == &other;
 }
 
 absl::StatusOr<LegacyProtoKey> LegacyProtoKey::Create(

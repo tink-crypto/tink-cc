@@ -1754,9 +1754,18 @@ TEST_F(KeysetHandleKeyClassTest,
 
   KeysetHandle::Entry expected_entry1 = (*handle)[1];
   EXPECT_THAT(expected_entry1.IsPrimary(), IsFalse());
-  EXPECT_THAT(expected_entry1.GetKey()->GetParameters(),
-              Eq(internal::UnusableLegacyProtoParameters(
-                  kTestOnlyLegacyKeyTypeUrl, OutputPrefixType::RAW)));
+  const internal::LegacyProtoKey* legacy_key =
+      dynamic_cast<const internal::LegacyProtoKey*>(
+          expected_entry1.GetKey().get());
+  ASSERT_THAT(legacy_key, NotNull());
+  EXPECT_THAT(legacy_key->GetParameters().HasIdRequirement(), IsFalse());
+  EXPECT_THAT(dynamic_cast<const internal::UnusableLegacyProtoParameters*>(
+                  &legacy_key->GetParameters()),
+              NotNull());
+  absl::StatusOr<const internal::ProtoKeySerialization&> legacy_serialization =
+      legacy_key->Serialization(InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(legacy_serialization, IsOk());
+  EXPECT_THAT(legacy_serialization->TypeUrl(), Eq(kTestOnlyLegacyKeyTypeUrl));
 
   Configuration config;
   ASSERT_THAT((internal::ConfigurationImpl::AddPrimitiveGetter<

@@ -300,7 +300,25 @@ TEST_F(LegacyProtoKeyTest, Clone) {
   ASSERT_THAT(*cloned_key, Eq(*key));
 }
 
-TEST_F(LegacyProtoKeyTest, ParametersEquals) {
+TEST_F(LegacyProtoKeyTest, ParametersEqualsSameInstance) {
+  RestrictedData serialized_key =
+      RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create("type_url", serialized_key,
+                                    KeyMaterialTypeTP::kSymmetric,
+                                    OutputPrefixTypeTP::kTink,
+                                    /*id_requirement=*/12345);
+  ASSERT_THAT(serialization.status(), IsOk());
+
+  absl::StatusOr<LegacyProtoKey> key =
+      LegacyProtoKey::Create(*serialization, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(key.status(), IsOk());
+
+  EXPECT_TRUE(key->GetParameters() == key->GetParameters());
+  EXPECT_FALSE(key->GetParameters() != key->GetParameters());
+}
+
+TEST_F(LegacyProtoKeyTest, ParametersNotEqualForDistinctKeys) {
   RestrictedData serialized_key =
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
@@ -322,14 +340,20 @@ TEST_F(LegacyProtoKeyTest, ParametersEquals) {
   absl::StatusOr<LegacyProtoKey> other_key = LegacyProtoKey::Create(
       *other_serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(other_key.status(), IsOk());
+  LegacyProtoKey copied_key = *key;
 
-  EXPECT_TRUE(key->GetParameters() == other_key->GetParameters());
-  EXPECT_TRUE(other_key->GetParameters() == key->GetParameters());
-  EXPECT_FALSE(key->GetParameters() != other_key->GetParameters());
-  EXPECT_FALSE(other_key->GetParameters() != key->GetParameters());
+  EXPECT_FALSE(key->GetParameters() == other_key->GetParameters());
+  EXPECT_FALSE(other_key->GetParameters() == key->GetParameters());
+  EXPECT_TRUE(key->GetParameters() != other_key->GetParameters());
+  EXPECT_TRUE(other_key->GetParameters() != key->GetParameters());
+
+  EXPECT_FALSE(key->GetParameters() == copied_key.GetParameters());
+  EXPECT_FALSE(copied_key.GetParameters() == key->GetParameters());
+  EXPECT_TRUE(key->GetParameters() != copied_key.GetParameters());
+  EXPECT_TRUE(copied_key.GetParameters() != key->GetParameters());
 }
 
-TEST_F(LegacyProtoKeyTest, ParametersEqualsIgnoresKeySpecificFields) {
+TEST_F(LegacyProtoKeyTest, ParametersNotEqualWhenKeySpecificFieldsDiffer) {
   RestrictedData serialized_key =
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   RestrictedData other_serialized_key =
@@ -354,10 +378,10 @@ TEST_F(LegacyProtoKeyTest, ParametersEqualsIgnoresKeySpecificFields) {
       *other_serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(other_key.status(), IsOk());
 
-  EXPECT_TRUE(key->GetParameters() == other_key->GetParameters());
-  EXPECT_TRUE(other_key->GetParameters() == key->GetParameters());
-  EXPECT_FALSE(key->GetParameters() != other_key->GetParameters());
-  EXPECT_FALSE(other_key->GetParameters() != key->GetParameters());
+  EXPECT_FALSE(key->GetParameters() == other_key->GetParameters());
+  EXPECT_FALSE(other_key->GetParameters() == key->GetParameters());
+  EXPECT_TRUE(key->GetParameters() != other_key->GetParameters());
+  EXPECT_TRUE(other_key->GetParameters() != key->GetParameters());
 }
 
 TEST_F(LegacyProtoKeyTest, ParametersTypeUrlNotEqual) {
@@ -461,8 +485,13 @@ TEST_F(LegacyProtoKeyTest, ParametersClone) {
 
   std::unique_ptr<Parameters> cloned_parameters = key->GetParameters().Clone();
   ASSERT_THAT(cloned_parameters, NotNull());
-  EXPECT_TRUE(*cloned_parameters == key->GetParameters());
-  EXPECT_TRUE(key->GetParameters() == *cloned_parameters);
+  EXPECT_THAT(cloned_parameters->HasIdRequirement(),
+              Eq(key->GetParameters().HasIdRequirement()));
+  EXPECT_TRUE(*cloned_parameters == *cloned_parameters);
+  EXPECT_FALSE(*cloned_parameters == key->GetParameters());
+  EXPECT_FALSE(key->GetParameters() == *cloned_parameters);
+  EXPECT_TRUE(*cloned_parameters != key->GetParameters());
+  EXPECT_TRUE(key->GetParameters() != *cloned_parameters);
 }
 
 using AllOutputPrefixTypesTest =

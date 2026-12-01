@@ -90,12 +90,14 @@ absl::Status RsaSsaPkcs1Verify(RSA* rsa, const EVP_MD* sig_hash,
   return absl::OkStatus();
 }
 
-// Packs the stripped modulus and public exponent into a single buffer, omitting
-// the standard public exponent so common keys allocate only the modulus bytes.
+// Packs the stripped modulus, public exponent, and signature hash type so an
+// unprefixed verifier fits in 32 bytes while common keys allocate only the
+// modulus bytes.
 class CompactPublicKey {
  public:
   static absl::StatusOr<CompactPublicKey> Create(absl::string_view n_bytes,
-                                                 absl::string_view e_bytes) {
+                                                 absl::string_view e_bytes,
+                                                 subtle::HashType hash_type) {
     const absl::string_view n = WithoutLeadingZeros(n_bytes);
     ABSL_RETURN_IF_ERROR(ValidateRsaModulusSize(ModulusBitLength(n)));
     absl::string_view e = WithoutLeadingZeros(e_bytes);
@@ -106,9 +108,8 @@ class CompactPublicKey {
     if (e == GetRsaDefaultPublicExponent().GetValue()) {
       e = absl::string_view();
     }
-    if (n.size() > std::numeric_limits<uint32_t>::max() ||
-        e.size() > std::numeric_limits<uint32_t>::max() ||
-        e.size() > std::numeric_limits<size_t>::max() - n.size()) {
+    constexpr size_t kMaxParamSize = 65535;
+    if (n.size() > kMaxParamSize || e.size() > kMaxParamSize) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "RSA public key parameter too large.");
     }
@@ -117,9 +118,11 @@ class CompactPublicKey {
     if (!e.empty()) {
       std::memcpy(data.get() + n.size(), e.data(), e.size());
     }
-    return CompactPublicKey(std::move(data), static_cast<uint32_t>(n.size()),
-                            static_cast<uint32_t>(e.size()));
+    return CompactPublicKey(std::move(data), static_cast<uint16_t>(n.size()),
+                            static_cast<uint16_t>(e.size()), hash_type);
   }
+
+  subtle::HashType hash_type() const { return hash_type_; }
 
   RsaPublicKey ToRsaPublicKey() const {
     const absl::string_view e =
@@ -129,21 +132,25 @@ class CompactPublicKey {
   }
 
  private:
-  CompactPublicKey(std::unique_ptr<char[]> data, uint32_t n_size,
-                   uint32_t e_size)
-      : data_(std::move(data)), n_size_(n_size), e_size_(e_size) {}
+  CompactPublicKey(std::unique_ptr<char[]> data, uint16_t n_size,
+                   uint16_t e_size, subtle::HashType hash_type)
+      : data_(std::move(data)),
+        n_size_(n_size),
+        e_size_(e_size),
+        hash_type_(hash_type) {}
 
   std::unique_ptr<char[]> data_;
-  uint32_t n_size_ = 0;
-  uint32_t e_size_ = 0;
+  uint16_t n_size_ = 0;
+  uint16_t e_size_ = 0;
+  subtle::HashType hash_type_ = subtle::UNKNOWN_HASH;
 };
 
 // Holds RSA verification state and defers BoringSSL RSA key allocation until
 // the first signature verification.
 class RsaSsaPkcs1VerifyCore {
  public:
-  RsaSsaPkcs1VerifyCore(CompactPublicKey key, const EVP_MD* sig_hash)
-      : sig_hash_(sig_hash), key_(std::move(key)) {}
+  explicit RsaSsaPkcs1VerifyCore(CompactPublicKey key)
+      : key_(std::move(key)) {}
 
   RsaSsaPkcs1VerifyCore(const RsaSsaPkcs1VerifyCore&) = delete;
   RsaSsaPkcs1VerifyCore& operator=(const RsaSsaPkcs1VerifyCore&) = delete;
@@ -157,7 +164,9 @@ class RsaSsaPkcs1VerifyCore {
     if (rsa == nullptr) {
       ABSL_ASSIGN_OR_RETURN(rsa, GetOrCreateRsa());
     }
-    return RsaSsaPkcs1Verify(rsa, sig_hash_, signature, data, append_null_byte);
+    ABSL_ASSIGN_OR_RETURN(const EVP_MD* sig_hash,
+                          EvpHashFromHashType(key_.hash_type()));
+    return RsaSsaPkcs1Verify(rsa, sig_hash, signature, data, append_null_byte);
   }
 
  private:
@@ -175,7 +184,6 @@ class RsaSsaPkcs1VerifyCore {
 
   // Owned by this instance; initialized at most once and freed on destruction.
   mutable std::atomic<RSA*> rsa_{nullptr};
-  const EVP_MD* const sig_hash_;  // Owned by BoringSSL.
   const CompactPublicKey key_;
 };
 
@@ -184,8 +192,8 @@ class RsaSsaPkcs1VerifyBoringSslImpl final : public PublicKeyVerify {
   static constexpr FipsCompatibility kFipsStatus =
       FipsCompatibility::kRequiresBoringCrypto;
 
-  RsaSsaPkcs1VerifyBoringSslImpl(CompactPublicKey key, const EVP_MD* sig_hash)
-      : core_(std::move(key), sig_hash) {}
+  explicit RsaSsaPkcs1VerifyBoringSslImpl(CompactPublicKey key)
+      : core_(std::move(key)) {}
 
   absl::Status Verify(absl::string_view signature,
                       absl::string_view data) const override {
@@ -201,10 +209,10 @@ class RsaSsaPkcs1VerifyBoringSslImpl final : public PublicKeyVerify {
 // unprefixed verifiers do not carry unused prefix/suffix state.
 class RsaSsaPkcs1VerifyWithPrefix final : public PublicKeyVerify {
  public:
-  RsaSsaPkcs1VerifyWithPrefix(CompactPublicKey key, const EVP_MD* sig_hash,
+  RsaSsaPkcs1VerifyWithPrefix(CompactPublicKey key,
                               absl::string_view output_prefix,
                               bool append_null_byte)
-      : core_(std::move(key), sig_hash),
+      : core_(std::move(key)),
         output_prefix_(output_prefix),
         append_null_byte_(append_null_byte) {}
 
@@ -223,27 +231,21 @@ class RsaSsaPkcs1VerifyWithPrefix final : public PublicKeyVerify {
   const bool append_null_byte_;
 };
 
-// Returns the BoringSSL hash for `hash_type` if it may be used for signatures.
-absl::StatusOr<const EVP_MD*> GetSigHash(subtle::HashType hash_type) {
-  ABSL_RETURN_IF_ERROR(
-      CheckFipsCompatibility<RsaSsaPkcs1VerifyBoringSslImpl>());
-  ABSL_RETURN_IF_ERROR(IsHashTypeSafeForSignature(hash_type));
-  return EvpHashFromHashType(hash_type);
-}
-
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewVerifier(
     absl::string_view n_bytes, absl::string_view e_bytes,
     subtle::HashType hash_type, absl::string_view output_prefix,
     bool append_null_byte) {
-  ABSL_ASSIGN_OR_RETURN(const EVP_MD* sig_hash, GetSigHash(hash_type));
+  ABSL_RETURN_IF_ERROR(
+      CheckFipsCompatibility<RsaSsaPkcs1VerifyBoringSslImpl>());
+  ABSL_RETURN_IF_ERROR(IsHashTypeSafeForSignature(hash_type));
+  ABSL_RETURN_IF_ERROR(EvpHashFromHashType(hash_type).status());
   ABSL_ASSIGN_OR_RETURN(CompactPublicKey key,
-                        CompactPublicKey::Create(n_bytes, e_bytes));
+                        CompactPublicKey::Create(n_bytes, e_bytes, hash_type));
   if (output_prefix.empty() && !append_null_byte) {
-    return std::make_unique<RsaSsaPkcs1VerifyBoringSslImpl>(std::move(key),
-                                                            sig_hash);
+    return std::make_unique<RsaSsaPkcs1VerifyBoringSslImpl>(std::move(key));
   }
   return std::make_unique<RsaSsaPkcs1VerifyWithPrefix>(
-      std::move(key), sig_hash, output_prefix, append_null_byte);
+      std::move(key), output_prefix, append_null_byte);
 }
 
 }  // namespace

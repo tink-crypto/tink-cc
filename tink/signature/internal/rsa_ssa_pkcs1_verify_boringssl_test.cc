@@ -361,6 +361,16 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, NewErrors) {
       NewRsaSsaPkcs1VerifyBoringSsl({valid_pub_key.n, std::string(3, '\0')},
                                     valid_params),
       StatusIs(absl::StatusCode::kInvalidArgument));
+
+  // Modulus or public exponent exceeding 16-bit byte length.
+  EXPECT_THAT(
+      NewRsaSsaPkcs1VerifyBoringSsl(
+          {std::string(65536, '\x01'), valid_pub_key.e}, valid_params),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      NewRsaSsaPkcs1VerifyBoringSsl(
+          {valid_pub_key.n, std::string(65536, '\x01')}, valid_params),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 using RsaSsaPkcs1VerifyBoringSslTestVectorTest =

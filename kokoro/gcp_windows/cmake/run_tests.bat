@@ -29,11 +29,13 @@ IF EXIST %KOKORO_ARTIFACTS_DIR%\git\tink_cc (
   SET WORKSPACE_DIR=%KOKORO_ARTIFACTS_DIR%\github\tink_cc
 )
 
-CD !WORKSPACE_DIR!
-if %errorlevel% neq 0 EXIT /B 1
+IF NOT EXIST "!WORKSPACE_DIR!" EXIT /B 1
 
-MKDIR "build"
-CD "build"
+@REM Build outside KOKORO_ARTIFACTS_DIR (T:\src) so Kokoro does not rsync
+@REM multi-GB build outputs off the VM when the job ends.
+MKDIR "%KOKORO_ARTIFACTS_DIR%\..\build"
+CD /D "%KOKORO_ARTIFACTS_DIR%\..\build"
+IF %errorlevel% neq 0 EXIT /B 1
 
 @REM Kokoro Windows SSH sessions may not populate TEMP/TMP, causing
 @REM GoogleTest's testing::TempDir() to fall back to \temp\.
@@ -49,16 +51,22 @@ IF NOT DEFINED TMP (
   SET TMP=!TEMP!
 )
 
-%CMAKE_BIN% -G"Visual Studio 17 2022" -A x64 -S .. -B . ^
+ECHO Configure started at %TIME%
+%CMAKE_BIN% -G"Visual Studio 17 2022" -A x64 -S "!WORKSPACE_DIR!" -B . ^
   -DCMAKE_CXX_STANDARD_REQUIRED=ON ^
   -DCMAKE_CXX_STANDARD=17 ^
+  -DCMAKE_C_FLAGS_INIT=/MP ^
+  -DCMAKE_CXX_FLAGS_INIT=/MP ^
   -DTINK_BUILD_TESTS=ON
 IF %errorlevel% neq 0 EXIT /B 1
 
-%CMAKE_BIN% --build . --config Release --parallel 8
+ECHO Build started at %TIME%
+%CMAKE_BIN% --build . --config Release --parallel %NUMBER_OF_PROCESSORS%
 IF %errorlevel% neq 0 EXIT /B 1
 
-%CTEST_BIN% -C Release
+ECHO Tests started at %TIME%
+%CTEST_BIN% -C Release --parallel %NUMBER_OF_PROCESSORS%
 IF %errorlevel% neq 0 EXIT /B 1
+ECHO Tests completed at %TIME%
 
 EXIT /B 0

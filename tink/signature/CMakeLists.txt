@@ -33,6 +33,7 @@ tink_cc_library(
   DEPS
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::span
@@ -43,6 +44,7 @@ tink_cc_library(
     tink::internal::monitoring_context
     tink::internal::monitoring_key_set_info
     tink::internal::monitoring_util
+    tink::internal::output_prefix_util
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util

@@ -1766,7 +1766,7 @@ cc_library(
         ":prehash_format",
         "//proto:tink_cc_proto",
         "//tink:primitive_wrapper",
-        "//tink/internal:endian",
+        "//tink/internal:output_prefix_util",
         "//tink/internal:primitive_set",
         "//tink/internal:util",
         "//tink/signature:sign_prehash",

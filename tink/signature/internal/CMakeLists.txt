@@ -1756,7 +1756,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     tink::core::primitive_wrapper
-    tink::internal::endian
+    tink::internal::output_prefix_util
     tink::internal::primitive_set
     tink::internal::util
     tink::signature::sign_prehash

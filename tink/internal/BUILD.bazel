@@ -1593,6 +1593,10 @@ cc_library(
 cc_library(
     name = "output_prefix_util",
     hdrs = ["output_prefix_util.h"],
+    deps = [
+        ":endian",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
 )
 
 cc_test(
@@ -1600,6 +1604,7 @@ cc_test(
     srcs = ["output_prefix_util_test.cc"],
     deps = [
         ":output_prefix_util",
+        "@abseil-cpp//absl/strings:string_view",
         "@googletest//:gtest_main",
     ],
 )

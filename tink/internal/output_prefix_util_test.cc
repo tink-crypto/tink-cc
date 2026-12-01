@@ -16,10 +16,13 @@
 
 #include "tink/internal/output_prefix_util.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/strings/string_view.h"
 
 namespace crypto {
 namespace tink {
@@ -27,6 +30,8 @@ namespace internal {
 namespace {
 
 using ::testing::Eq;
+using ::testing::FieldsAre;
+using ::testing::Optional;
 
 TEST(OutputPrefixUtil, ComputeOutputPrefix) {
   EXPECT_THAT(ComputeOutputPrefix(0, 1),
@@ -37,6 +42,21 @@ TEST(OutputPrefixUtil, ComputeOutputPrefix) {
               Eq(std::string("\x00\x01\x02\x03\x04", 5)));
   EXPECT_THAT(ComputeOutputPrefix(1, 0x01020304),
               Eq(std::string("\x01\x01\x02\x03\x04", 5)));
+}
+
+TEST(OutputPrefixUtil, ParseOutputPrefix) {
+  EXPECT_THAT(ParseOutputPrefix(ComputeOutputPrefix(0, 1)),
+              Optional(FieldsAre(0, 1u)));
+  EXPECT_THAT(ParseOutputPrefix(ComputeOutputPrefix(1, 0x01020304) + "payload"),
+              Optional(FieldsAre(1, 0x01020304u)));
+  EXPECT_THAT(
+      ParseOutputPrefix(absl::string_view("\xff\xfe\x80\x00\x01", 5)),
+      Optional(FieldsAre(uint8_t{0xff}, uint32_t{0xfe800001})));
+}
+
+TEST(OutputPrefixUtil, ParseOutputPrefixTooShort) {
+  EXPECT_THAT(ParseOutputPrefix(""), Eq(std::nullopt));
+  EXPECT_THAT(ParseOutputPrefix("\x01\x02\x03\x04"), Eq(std::nullopt));
 }
 
 }  // namespace

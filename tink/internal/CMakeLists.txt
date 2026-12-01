@@ -1589,6 +1589,9 @@ tink_cc_library(
   NAME output_prefix_util
   SRCS
     output_prefix_util.h
+  DEPS
+    tink::internal::endian
+    absl::string_view
 )
 
 tink_cc_test(
@@ -1598,6 +1601,7 @@ tink_cc_test(
   DEPS
     tink::internal::output_prefix_util
     GTest::gmock
+    absl::string_view
 )
 
 tink_cc_library(

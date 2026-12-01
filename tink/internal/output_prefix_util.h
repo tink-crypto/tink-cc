@@ -18,13 +18,22 @@
 #define TINK_INTERNAL_OUTPUT_PREFIX_UTIL_H_
 
 #include <cstdint>
+#include <optional>
 #include <string>
+
+#include "absl/strings/string_view.h"
+#include "tink/internal/endian.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 
 inline constexpr int kOutputPrefixSize = 5;
+
+struct OutputPrefix {
+  uint8_t prefix_byte;
+  uint32_t key_id;
+};
 
 // Returns the output prefix from the given `prefix_byte` and `id`.
 //
@@ -39,6 +48,18 @@ inline std::string ComputeOutputPrefix(uint8_t prefix_byte, int id) {
   output_prefix[3] = (id >> 8) & 0xff;
   output_prefix[4] = id & 0xff;
   return output_prefix;
+}
+
+// Parses a 5-byte output prefix into its leading prefix byte and big-endian
+// key ID. Returns std::nullopt if the input is shorter than 5 bytes.
+inline std::optional<OutputPrefix> ParseOutputPrefix(absl::string_view data) {
+  if (data.size() < kOutputPrefixSize) {
+    return std::nullopt;
+  }
+  return OutputPrefix{
+      static_cast<uint8_t>(data[0]),
+      LoadBigEndian32(reinterpret_cast<const uint8_t*>(data.data() + 1)),
+  };
 }
 
 }  // namespace internal

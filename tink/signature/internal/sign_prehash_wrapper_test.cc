@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -242,6 +243,82 @@ TEST(SignPrehashWrapperTest, WrapWithWithIdRequirementPrimary) {
       IsOkAndHolds("edcba"));
 }
 
+struct KeySpec {
+  OutputPrefixType prefix_type;
+  uint32_t key_id;
+  bool is_primary;
+};
+
+absl::StatusOr<std::unique_ptr<SignPrehash>> WrapSignPrehashKeys(
+    const std::vector<KeySpec>& keys) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  for (const KeySpec& spec : keys) {
+    KeysetInfo::KeyInfo info;
+    info.set_output_prefix_type(spec.prefix_type);
+    info.set_key_id(spec.key_id);
+    info.set_status(KeyStatusType::ENABLED);
+    if (spec.is_primary) {
+      builder.AddPrimaryPrimitive(std::make_unique<ReverseSign>(), info);
+    } else {
+      builder.AddPrimitive(std::make_unique<ReverseSign>(), info);
+    }
+  }
+  absl::StatusOr<PrimitiveSet<SignPrehash>> sign_set =
+      std::move(builder).Build();
+  if (!sign_set.ok()) {
+    return sign_set.status();
+  }
+  return SignPrehashWrapper().Wrap(
+      std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(sign_set)));
+}
+
+TEST(SignPrehashWrapperTest, SignWithNonPrimaryKeyAndEmptyPayload) {
+  absl::StatusOr<std::unique_ptr<SignPrehash>> signer = WrapSignPrehashKeys({
+      {OutputPrefixType::WITH_ID_REQUIREMENT, 0x7b, false},
+      {OutputPrefixType::LEGACY, 0x1c8, false},
+      {OutputPrefixType::TINK, 0x315, true},
+      {OutputPrefixType::TINK, 0xfe800001, false},
+  });
+  ASSERT_THAT(signer, IsOk());
+
+  EXPECT_THAT(
+      (*signer)->Sign(absl::StrCat(HexDecodeOrDie("ff0000007b"), "abcde")),
+      IsOkAndHolds("edcba"));
+  EXPECT_THAT(
+      (*signer)->Sign(absl::StrCat(HexDecodeOrDie("ff000001c8"), "abcde")),
+      IsOkAndHolds(absl::StrCat(HexDecodeOrDie("00000001c8"), "edcba")));
+  EXPECT_THAT(
+      (*signer)->Sign(absl::StrCat(HexDecodeOrDie("fffe800001"), "abcde")),
+      IsOkAndHolds(absl::StrCat(HexDecodeOrDie("01fe800001"), "edcba")));
+  EXPECT_THAT((*signer)->Sign(HexDecodeOrDie("ff00000315")),
+              IsOkAndHolds(HexDecodeOrDie("0100000315")));
+}
+
+TEST(SignPrehashWrapperTest, SignFailsOnInvalidPrefixOrUnknownKeyId) {
+  absl::StatusOr<std::unique_ptr<SignPrehash>> signer = WrapSignPrehashKeys({
+      {OutputPrefixType::TINK, 0x315, true},
+  });
+  ASSERT_THAT(signer, IsOk());
+
+  for (absl::string_view short_hex : {"", "ff", "ff000003"}) {
+    SCOPED_TRACE(short_hex);
+    EXPECT_THAT((*signer)->Sign(HexDecodeOrDie(short_hex)),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  for (absl::string_view bad_prefix_hex :
+       {"0100000315", "0000000315", "fe00000315"}) {
+    SCOPED_TRACE(bad_prefix_hex);
+    EXPECT_THAT(
+        (*signer)->Sign(absl::StrCat(HexDecodeOrDie(bad_prefix_hex), "abcde")),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  for (absl::string_view unknown_id_hex : {"ffdeadbeef", "ff15030000"}) {
+    SCOPED_TRACE(unknown_id_hex);
+    EXPECT_THAT(
+        (*signer)->Sign(absl::StrCat(HexDecodeOrDie(unknown_id_hex), "abcde")),
+        StatusIs(absl::StatusCode::kNotFound));
+  }
+}
 
 using ::testing::TestWithParam;
 using ::testing::Values;

@@ -16,8 +16,8 @@
 
 #include "tink/signature/internal/sign_prehash_wrapper.h"
 
-#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,7 +25,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "tink/internal/endian.h"
+#include "tink/internal/output_prefix_util.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/util.h"
 #include "tink/signature/internal/prehash_format.h"
@@ -79,23 +79,20 @@ absl::StatusOr<std::string> PrehashSignSetWrapper::Sign(
   // regardless of whether the size is 0.
   prehash = internal::EnsureStringNonNull(prehash);
 
-  if (prehash.length() < kPrehashPrefixSize) {
+  std::optional<OutputPrefix> prefix = ParseOutputPrefix(prehash);
+  if (!prefix.has_value()) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Prehash is missing required prefix.");
   }
 
-  if (static_cast<uint8_t>(prehash[0]) != kPrehashStartByte) {
+  if (prefix->prefix_byte != kPrehashStartByte) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Prehash does not start with Prehash prefix byte.");
   }
 
-  // The next four bytes following the start byte should contain the key id.
-  uint32_t prehash_key_id =
-      LoadBigEndian32(reinterpret_cast<const uint8_t*>(&prehash[1]));
-
   PrimitiveSet<SignPrehash>::Entry<SignPrehash>* primitive = nullptr;
   for (const auto& entry : prehash_sign_set_->get_all()) {
-    if (entry->get_key_id() == prehash_key_id) {
+    if (entry->get_key_id() == prefix->key_id) {
       primitive = entry;
       break;
     }

@@ -51,6 +51,7 @@ cc_library(
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -976,6 +977,7 @@ cc_test(
         ":failing_signature",
         ":public_key_verify_wrapper",
         "//proto:tink_cc_proto",
+        "//tink:crypto_format",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
         "//tink:registry",

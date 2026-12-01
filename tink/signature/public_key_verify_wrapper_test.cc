@@ -16,10 +16,12 @@
 
 #include "tink/signature/public_key_verify_wrapper.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -29,6 +31,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
 #include "tink/internal/monitoring_client_mocks.h"
 #include "tink/internal/primitive_set.h"
@@ -64,6 +67,9 @@ using ::testing::NotNull;
 using ::testing::Return;
 using ::testing::StrictMock;
 using ::testing::Test;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 class PublicKeyVerifySetWrapperTest : public ::testing::Test {
  protected:
@@ -154,6 +160,319 @@ KeysetInfo::KeyInfo PopulateKeyInfo(uint32_t key_id,
   key_info.set_key_id(key_id);
   key_info.set_status(status);
   return key_info;
+}
+
+constexpr absl::string_view kData = "some data to sign";
+
+struct TestKey {
+  absl::string_view name;
+  uint32_t key_id;
+  OutputPrefixType prefix_type;
+};
+
+struct PrefixVector {
+  TestKey key;
+  absl::string_view prefix_hex;
+  absl::string_view signed_suffix;
+};
+
+// PrimitiveSet leaves the identifier empty for WITH_ID_REQUIREMENT (no prefix
+// is added to the signature).
+constexpr PrefixVector kWithIdVector = {
+    {"with_id", 0xddeeff00, OutputPrefixType::WITH_ID_REQUIREMENT}, "", ""};
+constexpr PrefixVector kRawVector = {
+    {"raw", 0x01020304, OutputPrefixType::RAW}, "", ""};
+constexpr PrefixVector kTinkVector = {
+    {"tink", 0x11223344, OutputPrefixType::TINK}, "0111223344", ""};
+constexpr PrefixVector kCrunchyVector = {
+    {"crunchy", 0x55667788, OutputPrefixType::CRUNCHY}, "0055667788", ""};
+constexpr PrefixVector kLegacyVector = {
+    {"legacy", 0x99aabbcc, OutputPrefixType::LEGACY},
+    "0099aabbcc",
+    absl::string_view("\0", 1)};
+
+std::string PrefixVectorName(const TestParamInfo<PrefixVector>& info) {
+  return std::string(info.param.key.name);
+}
+
+absl::StatusOr<std::unique_ptr<PublicKeyVerify>> WrapTestKeys(
+    const std::vector<TestKey>& keys) {
+  PrimitiveSet<PublicKeyVerify>::Builder builder;
+  for (size_t i = 0; i < keys.size(); ++i) {
+    KeysetInfo::KeyInfo info = PopulateKeyInfo(
+        keys[i].key_id, keys[i].prefix_type, KeyStatusType::ENABLED);
+    auto primitive = std::make_unique<DummyPublicKeyVerify>(keys[i].name);
+    if (i == 0) {
+      builder.AddPrimaryPrimitive(std::move(primitive), info);
+    } else {
+      builder.AddPrimitive(std::move(primitive), info);
+    }
+  }
+  absl::StatusOr<PrimitiveSet<PublicKeyVerify>> primitive_set =
+      std::move(builder).Build();
+  if (!primitive_set.ok()) {
+    return primitive_set.status();
+  }
+  return PublicKeyVerifyWrapper().Wrap(
+      std::make_unique<PrimitiveSet<PublicKeyVerify>>(
+          *std::move(primitive_set)));
+}
+
+absl::StatusOr<std::string> SignVector(const PrefixVector& vec,
+                                       absl::string_view data) {
+  absl::StatusOr<std::string> raw_sig =
+      DummyPublicKeySign(vec.key.name)
+          .Sign(absl::StrCat(data, vec.signed_suffix));
+  if (!raw_sig.ok()) {
+    return raw_sig.status();
+  }
+  return absl::StrCat(test::HexDecodeOrDie(vec.prefix_hex), *raw_sig);
+}
+
+class AlwaysOkPublicKeyVerify final : public PublicKeyVerify {
+ public:
+  absl::Status Verify(absl::string_view /*signature*/,
+                      absl::string_view /*data*/) const override {
+    return absl::OkStatus();
+  }
+};
+
+absl::StatusOr<std::unique_ptr<PublicKeyVerify>> WrapSingleAlwaysOk(
+    uint32_t key_id, OutputPrefixType prefix_type) {
+  PrimitiveSet<PublicKeyVerify>::Builder builder;
+  builder.AddPrimaryPrimitive(
+      std::make_unique<AlwaysOkPublicKeyVerify>(),
+      PopulateKeyInfo(key_id, prefix_type, KeyStatusType::ENABLED));
+  absl::StatusOr<PrimitiveSet<PublicKeyVerify>> primitive_set =
+      std::move(builder).Build();
+  if (!primitive_set.ok()) {
+    return primitive_set.status();
+  }
+  return PublicKeyVerifyWrapper().Wrap(
+      std::make_unique<PrimitiveSet<PublicKeyVerify>>(
+          *std::move(primitive_set)));
+}
+
+// All 5 output prefix types in a single keyset.
+class PublicKeyVerifyOutputPrefixTest : public TestWithParam<PrefixVector> {
+ protected:
+  void SetUp() override {
+    absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+        WrapTestKeys({kWithIdVector.key, kRawVector.key, kTinkVector.key,
+                      kCrunchyVector.key, kLegacyVector.key});
+    ASSERT_THAT(verifier, IsOk());
+    verifier_ = *std::move(verifier);
+  }
+
+  std::unique_ptr<PublicKeyVerify> verifier_;
+};
+
+TEST_P(PublicKeyVerifyOutputPrefixTest, VerifyValidSignature) {
+  absl::StatusOr<std::string> sig = SignVector(GetParam(), kData);
+  ASSERT_THAT(sig, IsOk());
+  EXPECT_THAT(verifier_->Verify(*sig, kData), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AllPrefixTypes, PublicKeyVerifyOutputPrefixTest,
+    Values(kWithIdVector, kRawVector, kTinkVector, kCrunchyVector,
+           kLegacyVector),
+    PrefixVectorName);
+
+// Negative checks for prefixed keys (TINK, CRUNCHY, LEGACY).
+class PublicKeyVerifyPrefixedKeyTest : public TestWithParam<PrefixVector> {
+ protected:
+  void SetUp() override {
+    absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+        WrapTestKeys({kTinkVector.key, kCrunchyVector.key, kLegacyVector.key});
+    ASSERT_THAT(verifier, IsOk());
+    verifier_ = *std::move(verifier);
+  }
+
+  std::unique_ptr<PublicKeyVerify> verifier_;
+};
+
+TEST_P(PublicKeyVerifyPrefixedKeyTest, RejectsWrongPrefixVersionByte) {
+  absl::StatusOr<std::string> sig = SignVector(GetParam(), kData);
+  ASSERT_THAT(sig, IsOk());
+  ASSERT_THAT(verifier_->Verify(*sig, kData), IsOk());
+
+  std::string swapped_start_byte = *sig;
+  swapped_start_byte[0] ^= 0x01;
+  EXPECT_THAT(verifier_->Verify(swapped_start_byte, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  std::string unknown_start_byte = *sig;
+  unknown_start_byte[0] = 0x02;
+  EXPECT_THAT(verifier_->Verify(unknown_start_byte, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(PublicKeyVerifyPrefixedKeyTest, RejectsWrongKeyId) {
+  absl::StatusOr<std::string> sig = SignVector(GetParam(), kData);
+  ASSERT_THAT(sig, IsOk());
+  ASSERT_THAT(verifier_->Verify(*sig, kData), IsOk());
+
+  std::string wrong_msb_key_id = *sig;
+  wrong_msb_key_id[1] ^= 0x01;
+  EXPECT_THAT(verifier_->Verify(wrong_msb_key_id, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  std::string wrong_lsb_key_id = *sig;
+  wrong_lsb_key_id[4] ^= 0x01;
+  EXPECT_THAT(verifier_->Verify(wrong_lsb_key_id, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(PublicKeyVerifyPrefixedKeyTest, RejectsUnprefixedSignature) {
+  absl::StatusOr<std::string> raw_sig =
+      DummyPublicKeySign(GetParam().key.name).Sign(kData);
+  ASSERT_THAT(raw_sig, IsOk());
+  EXPECT_THAT(verifier_->Verify(*raw_sig, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(PrefixedTypes, PublicKeyVerifyPrefixedKeyTest,
+                         Values(kTinkVector, kCrunchyVector, kLegacyVector),
+                         PrefixVectorName);
+
+// Unprefixed keys (RAW, WITH_ID_REQUIREMENT) must not strip prefixes.
+class PublicKeyVerifyUnprefixedKeyTest : public TestWithParam<PrefixVector> {
+ protected:
+  void SetUp() override {
+    absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+        WrapTestKeys({kRawVector.key, kWithIdVector.key, kTinkVector.key});
+    ASSERT_THAT(verifier, IsOk());
+    verifier_ = *std::move(verifier);
+  }
+
+  std::unique_ptr<PublicKeyVerify> verifier_;
+};
+
+TEST_P(PublicKeyVerifyUnprefixedKeyTest, DoesNotStripPrefix) {
+  const TestKey& key = GetParam().key;
+  absl::StatusOr<std::string> raw_sig = SignVector(GetParam(), kData);
+  ASSERT_THAT(raw_sig, IsOk());
+  ASSERT_THAT(verifier_->Verify(*raw_sig, kData), IsOk());
+
+  absl::StatusOr<std::string> tink_prefix = CryptoFormat::GetOutputPrefix(
+      PopulateKeyInfo(key.key_id, OutputPrefixType::TINK,
+                      KeyStatusType::ENABLED));
+  ASSERT_THAT(tink_prefix, IsOk());
+  EXPECT_THAT(verifier_->Verify(absl::StrCat(*tink_prefix, *raw_sig), kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<std::string> legacy_prefix = CryptoFormat::GetOutputPrefix(
+      PopulateKeyInfo(key.key_id, OutputPrefixType::LEGACY,
+                      KeyStatusType::ENABLED));
+  ASSERT_THAT(legacy_prefix, IsOk());
+  EXPECT_THAT(verifier_->Verify(absl::StrCat(*legacy_prefix, *raw_sig), kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  const std::string zero_prefix(CryptoFormat::kNonRawPrefixSize, '\0');
+  EXPECT_THAT(verifier_->Verify(absl::StrCat(zero_prefix, *raw_sig), kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(UnprefixedTypes, PublicKeyVerifyUnprefixedKeyTest,
+                         Values(kRawVector, kWithIdVector), PrefixVectorName);
+
+TEST_F(PublicKeyVerifySetWrapperTest, VerifyRejectsLegacyWithoutNullByte) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapTestKeys({kLegacyVector.key, kTinkVector.key});
+  ASSERT_THAT(verifier, IsOk());
+
+  absl::StatusOr<std::string> raw_sig =
+      DummyPublicKeySign(kLegacyVector.key.name).Sign(kData);
+  ASSERT_THAT(raw_sig, IsOk());
+  EXPECT_THAT((*verifier)->Verify(
+                  absl::StrCat(test::HexDecodeOrDie(kLegacyVector.prefix_hex),
+                               *raw_sig),
+                  kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(PublicKeyVerifySetWrapperTest,
+       VerifyRejectsUnprefixedLegacyWithNullByte) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapTestKeys({kLegacyVector.key, kTinkVector.key});
+  ASSERT_THAT(verifier, IsOk());
+
+  absl::StatusOr<std::string> legacy_raw_sig =
+      DummyPublicKeySign(kLegacyVector.key.name)
+          .Sign(absl::StrCat(kData, kLegacyVector.signed_suffix));
+  ASSERT_THAT(legacy_raw_sig, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*legacy_raw_sig, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(PublicKeyVerifySetWrapperTest, VerifyRejectsShortRawSignatures) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapSingleAlwaysOk(kRawVector.key.key_id, OutputPrefixType::RAW);
+  ASSERT_THAT(verifier, IsOk());
+
+  EXPECT_THAT((*verifier)->Verify("", kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify("1234", kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify("12345", kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify("123456", kData), IsOk());
+}
+
+TEST_F(PublicKeyVerifySetWrapperTest, VerifyRejectsShortPrefixedSignatures) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapSingleAlwaysOk(kTinkVector.key.key_id, OutputPrefixType::TINK);
+  ASSERT_THAT(verifier, IsOk());
+
+  const std::string tink_prefix = test::HexDecodeOrDie(kTinkVector.prefix_hex);
+  EXPECT_THAT((*verifier)->Verify("", kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify(tink_prefix, kData),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify(absl::StrCat(tink_prefix, "x"), kData),
+              IsOk());
+}
+
+TEST_F(PublicKeyVerifySetWrapperTest, VerifyFallsBackAcrossDuplicatePrefix) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier = WrapTestKeys({
+      {"tink_first", kTinkVector.key.key_id, OutputPrefixType::TINK},
+      {"tink_second", kTinkVector.key.key_id, OutputPrefixType::TINK},
+  });
+  ASSERT_THAT(verifier, IsOk());
+
+  const std::string tink_prefix = test::HexDecodeOrDie(kTinkVector.prefix_hex);
+  absl::StatusOr<std::string> second_sig =
+      DummyPublicKeySign("tink_second").Sign(kData);
+  ASSERT_THAT(second_sig, IsOk());
+  EXPECT_THAT(
+      (*verifier)->Verify(absl::StrCat(tink_prefix, *second_sig), kData),
+      IsOk());
+}
+
+TEST_F(PublicKeyVerifySetWrapperTest, VerifyFallsBackFromPrefixedKeyToRawKey) {
+  PrimitiveSet<PublicKeyVerify>::Builder builder;
+  builder.AddPrimaryPrimitive(
+      std::make_unique<DummyPublicKeyVerify>("tink_first"),
+      PopulateKeyInfo(kTinkVector.key.key_id, OutputPrefixType::TINK,
+                      KeyStatusType::ENABLED));
+  builder.AddPrimitive(
+      std::make_unique<AlwaysOkPublicKeyVerify>(),
+      PopulateKeyInfo(kRawVector.key.key_id, OutputPrefixType::RAW,
+                      KeyStatusType::ENABLED));
+  absl::StatusOr<PrimitiveSet<PublicKeyVerify>> primitive_set =
+      std::move(builder).Build();
+  ASSERT_THAT(primitive_set, IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      PublicKeyVerifyWrapper().Wrap(
+          std::make_unique<PrimitiveSet<PublicKeyVerify>>(
+              *std::move(primitive_set)));
+  ASSERT_THAT(verifier, IsOk());
+
+  const std::string tink_prefix = test::HexDecodeOrDie(kTinkVector.prefix_hex);
+  EXPECT_THAT(
+      (*verifier)->Verify(absl::StrCat(tink_prefix, "raw_fallback"), kData),
+      IsOk());
 }
 
 // Creates a test keyset info object.
@@ -281,6 +600,35 @@ TEST_F(PublicKeyVerifySetWrapperWithMonitoringTest,
   // Check that calling Verify triggers a LogFailure() call.
   EXPECT_CALL(*verify_monitoring_client_, LogFailure());
   EXPECT_THAT((*public_key_verify)->Verify(signature, message),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(PublicKeyVerifySetWrapperWithMonitoringTest,
+       WrapKeysetWithMonitoringVerifyRawKeySuccess) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapTestKeys({kTinkVector.key, kRawVector.key});
+  ASSERT_THAT(verifier, IsOkAndHolds(NotNull()));
+
+  constexpr absl::string_view kMessage = "This is some message!";
+  absl::StatusOr<std::string> sig = SignVector(kRawVector, kMessage);
+  ASSERT_THAT(sig, IsOk());
+
+  EXPECT_CALL(*verify_monitoring_client_,
+              Log(kRawVector.key.key_id, kMessage.size()));
+  EXPECT_THAT((*verifier)->Verify(*sig, kMessage), IsOk());
+}
+
+TEST_F(PublicKeyVerifySetWrapperWithMonitoringTest,
+       WrapKeysetWithMonitoringVerifyPrefixedKeyFailure) {
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      WrapTestKeys({kTinkVector.key, kCrunchyVector.key});
+  ASSERT_THAT(verifier, IsOkAndHolds(NotNull()));
+
+  constexpr absl::string_view kMessage = "This is some message!";
+  const std::string bad_sig =
+      absl::StrCat(test::HexDecodeOrDie(kTinkVector.prefix_hex), "invalid");
+  EXPECT_CALL(*verify_monitoring_client_, LogFailure());
+  EXPECT_THAT((*verifier)->Verify(bad_sig, kMessage),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 

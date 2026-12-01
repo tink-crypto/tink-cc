@@ -35,6 +35,7 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::strings
+    absl::span
     tink::core::crypto_format
     tink::core::primitive_wrapper
     tink::core::public_key_verify
@@ -828,6 +829,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     absl::string_view
+    tink::core::crypto_format
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::registry

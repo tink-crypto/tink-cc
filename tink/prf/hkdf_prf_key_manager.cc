@@ -36,14 +36,14 @@ HkdfPrfKeyManager::StreamingPrfFactory::Create(
     const google::crypto::tink::HkdfPrfKey& key) const {
   return subtle::HkdfStreamingPrf::New(
       crypto::tink::util::Enums::ProtoToSubtle(key.params().hash()),
-      util::SecretDataFromStringView(key.key_value()), key.params().salt());
+      SecretData(key.key_value()), key.params().salt());
 }
 
 absl::StatusOr<std::unique_ptr<Prf>> HkdfPrfKeyManager::PrfSetFactory::Create(
     const google::crypto::tink::HkdfPrfKey& key) const {
   auto hkdf_result = subtle::HkdfStreamingPrf::New(
       crypto::tink::util::Enums::ProtoToSubtle(key.params().hash()),
-      util::SecretDataFromStringView(key.key_value()), key.params().salt());
+      SecretData(key.key_value()), key.params().salt());
   if (!hkdf_result.ok()) {
     return hkdf_result.status();
   }

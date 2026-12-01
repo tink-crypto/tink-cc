@@ -34,7 +34,7 @@ AesCmacPrfKeyManager::PrfSetFactory::Create(
   return subtle::CreatePrfFromStatefulMacFactory(
       std::make_unique<internal::StatefulCmacBoringSslFactory>(
           AesCmacPrfKeyManager::MaxOutputLength(),
-          util::SecretDataFromStringView(key.key_value())));
+          SecretData(key.key_value())));
 }
 
 }  // namespace tink

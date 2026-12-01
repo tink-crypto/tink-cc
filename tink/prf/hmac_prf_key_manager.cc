@@ -61,8 +61,7 @@ absl::StatusOr<std::unique_ptr<Prf>> HmacPrfKeyManager::PrfFactory::Create(
   }
   return subtle::CreatePrfFromStatefulMacFactory(
       std::make_unique<internal::StatefulHmacBoringSslFactory>(
-          hash, *max_output_length,
-          util::SecretDataFromStringView(key.key_value())));
+          hash, *max_output_length, SecretData(key.key_value())));
 }
 
 absl::Status HmacPrfKeyManager::ValidateKey(const HmacPrfKeyProto& key) const {
@@ -110,7 +109,7 @@ absl::StatusOr<HmacPrfKeyProto> HmacPrfKeyManager::DeriveKey(
   HmacPrfKeyProto key;
   key.set_version(get_version());
   *(key.mutable_params()) = hmac_prf_key_format.params();
-  key.set_key_value(util::SecretDataAsStringView(*randomness));
+  key.set_key_value(randomness->AsStringView());
   return key;
 }
 

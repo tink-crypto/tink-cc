@@ -22,7 +22,6 @@
 #include <string>
 #include <utility>
 
-#include "absl/base/attributes.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
@@ -60,14 +59,12 @@
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/secret_data.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 namespace {
 
-using ::crypto::tink::internal::KeyTemplateTP;
 using ::crypto::tink::internal::proto_parsing::BytesField;
 using ::crypto::tink::internal::proto_parsing::EnumField;
 using ::crypto::tink::internal::proto_parsing::Field;
@@ -75,7 +72,10 @@ using ::crypto::tink::internal::proto_parsing::Message;
 using ::crypto::tink::internal::proto_parsing::MessageField;
 using ::crypto::tink::internal::proto_parsing::SecretDataField;
 using ::crypto::tink::internal::proto_parsing::Uint32Field;
-using ::crypto::tink::util::SecretDataAsStringView;
+using ::google::crypto::tink::internal::EcPointFormatTP_IsValid;
+using ::google::crypto::tink::internal::EllipticCurveTypeTP_IsValid;
+using ::google::crypto::tink::internal::HashTypeTP_IsValid;
+using ::google::crypto::tink::internal::KeyTemplateTP;
 
 class ProtoEciesHkdfKemParams : public Message {
  public:
@@ -111,9 +111,9 @@ class ProtoEciesHkdfKemParams : public Message {
   }
 
   EnumField<google::crypto::tink::internal::EllipticCurveTypeTP> curve_type_{
-      1, &EllipticCurveTypeEnumIsValid};
+      1, &EllipticCurveTypeTP_IsValid};
   EnumField<google::crypto::tink::internal::HashTypeTP> hkdf_hash_type_{
-      2, &HashTypeEnumIsValid};
+      2, &HashTypeTP_IsValid};
   BytesField hkdf_salt_{11};
 };
 
@@ -171,7 +171,7 @@ class ProtoEciesAeadHkdfParams : public Message {
   MessageField<ProtoEciesHkdfKemParams> kem_params_{1};
   MessageField<ProtoEciesAeadDemParams> dem_params_{2};
   EnumField<google::crypto::tink::internal::EcPointFormatTP> ec_point_format_{
-      3, &EcPointFormatEnumIsValid};
+      3, &EcPointFormatTP_IsValid};
 };
 
 class ProtoEciesAeadHkdfPublicKey : public Message {
@@ -273,7 +273,7 @@ absl::StatusOr<EciesParameters::Variant> ToVariant(
     google::crypto::tink::internal::OutputPrefixTypeTP output_prefix_type) {
   switch (output_prefix_type) {
     case google::crypto::tink::internal::OutputPrefixTypeTP::kLegacy:
-      ABSL_FALLTHROUGH_INTENDED;  // Parse LEGACY output prefix as CRUNCHY.
+      [[fallthrough]];  // Parse LEGACY output prefix as CRUNCHY.
     case google::crypto::tink::internal::OutputPrefixTypeTP::kCrunchy:
       return EciesParameters::Variant::kCrunchy;
     case google::crypto::tink::internal::OutputPrefixTypeTP::kRaw:
@@ -779,8 +779,8 @@ absl::StatusOr<EciesPrivateKey> ParsePrivateKey(
         "Wrong type URL when parsing EciesAeadHkdfPrivateKey.");
   }
   ProtoEciesAeadHkdfPrivateKey proto_key;
-  if (!proto_key.ParseFromString(SecretDataAsStringView(
-          serialization.SerializedKeyProto().Get(*token)))) {
+  if (!proto_key.ParseFromString(
+          serialization.SerializedKeyProto().Get(*token).AsStringView())) {
     return absl::InvalidArgumentError(
         "Failed to parse EciesAeadHkdfPrivateKey proto");
   }
@@ -817,7 +817,7 @@ absl::StatusOr<EciesPrivateKey> ParsePrivateKey(
   }
 
   absl::StatusOr<SecretData> private_key_exact_bytes =
-      ParseBigIntToFixedLength(SecretDataAsStringView(proto_key.key_value()),
+      ParseBigIntToFixedLength(proto_key.key_value().AsStringView(),
                                parameters->GetPrivateKeyLength());
   if (!private_key_exact_bytes.ok()) {
     return private_key_exact_bytes.status();

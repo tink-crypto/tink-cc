@@ -146,11 +146,8 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
             ciphertext, associated_data);
         if (decrypt_result.ok()) {
           if (monitoring_decryption_client_ != nullptr) {
-            monitoring_decryption_client_->Log(
-                daead_entry->get_key_id(),
-                daead_entry->has_full_primitive()
-                    ? ciphertext.size()
-                    : ciphertext.size() - CryptoFormat::kNonRawPrefixSize);
+            monitoring_decryption_client_->Log(daead_entry->get_key_id(),
+                                               ciphertext.size());
           }
           return std::move(decrypt_result.value());
         }

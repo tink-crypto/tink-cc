@@ -178,11 +178,8 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
             decrypt_primitive.Decrypt(ciphertext, associated_data);
         if (plaintext.ok()) {
           if (monitoring_decryption_client_ != nullptr) {
-            monitoring_decryption_client_->Log(
-                aead_entry->get_key_id(),
-                aead_entry->has_full_primitive()
-                    ? ciphertext.size()
-                    : ciphertext.size() - CryptoFormat::kNonRawPrefixSize);
+            monitoring_decryption_client_->Log(aead_entry->get_key_id(),
+                                               ciphertext.size());
           }
           return plaintext;
         }

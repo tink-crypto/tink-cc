@@ -445,13 +445,37 @@ TEST_P(AeadSetWrapperTestWithMonitoring,
   absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(kPlaintext, kAad);
   ASSERT_THAT(ciphertext, IsOk());
 
-  // In the log expect the size of the full ciphertext when using full
-  // primitives, or without the non-raw prefix otherwise.
-  auto raw_ciphertext =
-      absl::string_view(*ciphertext).substr(CryptoFormat::kNonRawPrefixSize);
+  // In the log expect the size of the full ciphertext, regardless of whether
+  // full primitives are used.
   EXPECT_CALL(*decryption_monitoring_client_ptr_,
-              Log(kPrimaryKeyId, UseFullPrimitives() ? ciphertext->size()
-                                                     : raw_ciphertext.size()));
+              Log(kPrimaryKeyId, ciphertext->size()));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, kAad), IsOk());
+}
+
+TEST_P(AeadSetWrapperTestWithMonitoring,
+       WrapRawKeyWithMonitoringEncryptDecryptSuccess) {
+  KeysetInfo keyset_info;
+  PopulateKeyInfo(keyset_info.add_key_info(), /*key_id=*/7213743,
+                  OutputPrefixType::RAW, KeyStatusType::ENABLED);
+  PrimitiveSet<Aead>::Builder aead_set_builder;
+  AddPrimaryPrimitive("aead0", keyset_info.key_info(0), aead_set_builder);
+  absl::StatusOr<PrimitiveSet<Aead>> aead_set =
+      std::move(aead_set_builder).Build();
+  ASSERT_THAT(aead_set, IsOk());
+
+  const uint32_t kPrimaryKeyId = keyset_info.key_info(0).key_id();
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AeadWrapper().Wrap(
+      std::make_unique<PrimitiveSet<Aead>>(*std::move(aead_set)));
+  ASSERT_THAT(aead, IsOk());
+
+  constexpr absl::string_view kPlaintext = "This is some plaintext!";
+  EXPECT_CALL(*encryption_monitoring_client_ptr_,
+              Log(kPrimaryKeyId, kPlaintext.size()));
+  absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(kPlaintext, kAad);
+  ASSERT_THAT(ciphertext, IsOk());
+
+  EXPECT_CALL(*decryption_monitoring_client_ptr_,
+              Log(kPrimaryKeyId, ciphertext->size()));
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, kAad), IsOk());
 }
 

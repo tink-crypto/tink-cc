@@ -464,13 +464,44 @@ TEST_P(DeterministicAeadSetWrapperWithMonitoringTest,
       (*daead)->EncryptDeterministically(plaintext, associated_data);
   ASSERT_THAT(ciphertext, IsOk());
 
-  // In the log expect the size of the full ciphertext when using full
-  // primitives, or without the non-raw prefix otherwise.
+  // In the log expect the size of the full ciphertext, regardless of whether
+  // full primitives are used.
   EXPECT_CALL(*decryption_monitoring_client_,
-              Log(primary_key_id,
-                  UseFullPrimitives()
-                      ? ciphertext->size()
-                      : ciphertext->size() - CryptoFormat::kNonRawPrefixSize));
+              Log(primary_key_id, ciphertext->size()));
+  EXPECT_THAT(
+      (*daead)->DecryptDeterministically(*ciphertext, associated_data).status(),
+      IsOk());
+}
+
+TEST_P(DeterministicAeadSetWrapperWithMonitoringTest,
+       WrapRawKeyWithMonitoringEncryptDecryptSuccess) {
+  KeysetInfo keyset_info;
+  *keyset_info.add_key_info() = PopulateKeyInfo(
+      /*key_id=*/7213743, OutputPrefixType::RAW, KeyStatusType::ENABLED);
+  PrimitiveSet<DeterministicAead>::Builder daead_set_builder;
+  AddPrimaryPrimitive("daead0", keyset_info.key_info(0), daead_set_builder);
+  absl::StatusOr<PrimitiveSet<DeterministicAead>> daead_primitive_set =
+      std::move(daead_set_builder).Build();
+  ASSERT_THAT(daead_primitive_set, IsOk());
+
+  const uint32_t primary_key_id = keyset_info.key_info(0).key_id();
+  absl::StatusOr<std::unique_ptr<DeterministicAead>> daead =
+      DeterministicAeadWrapper().Wrap(
+          std::make_unique<PrimitiveSet<DeterministicAead>>(
+              *std::move(daead_primitive_set)));
+  ASSERT_THAT(daead, IsOkAndHolds(NotNull()));
+
+  constexpr absl::string_view plaintext = "This is some plaintext!";
+  constexpr absl::string_view associated_data = "Some associated data!";
+
+  EXPECT_CALL(*encryption_monitoring_client_,
+              Log(primary_key_id, plaintext.size()));
+  absl::StatusOr<std::string> ciphertext =
+      (*daead)->EncryptDeterministically(plaintext, associated_data);
+  ASSERT_THAT(ciphertext, IsOk());
+
+  EXPECT_CALL(*decryption_monitoring_client_,
+              Log(primary_key_id, ciphertext->size()));
   EXPECT_THAT(
       (*daead)->DecryptDeterministically(*ciphertext, associated_data).status(),
       IsOk());

@@ -61,7 +61,10 @@ ECHO Configure started at %TIME%
 IF %errorlevel% neq 0 EXIT /B 1
 
 ECHO Build started at %TIME%
-%CMAKE_BIN% --build . --config Release --parallel %NUMBER_OF_PROCESSORS%
+%CMAKE_BIN% --build . --config Release -- ^
+  /m:%NUMBER_OF_PROCESSORS% ^
+  /p:UseMultiToolTask=true ^
+  /p:EnforceProcessCountAcrossBuilds=true
 IF %errorlevel% neq 0 EXIT /B 1
 
 ECHO Tests started at %TIME%

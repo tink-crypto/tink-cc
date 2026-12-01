@@ -21,11 +21,10 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/base/no_destructor.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/strings/str_cat.h"
@@ -38,13 +37,13 @@
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/secret_data.h"
+#include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
 #include "tink/subtle/random.h"
 #include "tink/util/secret_data.h"
-#include "tink/util/test_util.h"
 
 namespace crypto {
 namespace tink {
@@ -180,6 +179,8 @@ TEST(Ed25519SignBoringSslFipsTest, testFipsMode) {
   SecretData dummy_key(64, 'x');
   EXPECT_THAT(Ed25519SignBoringSsl::New(dummy_key).status(),
               StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(Ed25519SignBoringSsl::New(SecretData(32, 'x')).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 using Ed25519SignBoringSSLTestVectorTest =

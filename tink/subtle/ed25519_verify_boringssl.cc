@@ -22,12 +22,11 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_public_key.h"
-#include "tink/signature/internal/ed25519_verify_boringssl.h"
+#include "tink/signature/subtle/create_ed25519_verifier.h"
 
 namespace crypto {
 namespace tink {
@@ -35,13 +34,12 @@ namespace subtle {
 
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>> Ed25519VerifyBoringSsl::New(
     const Ed25519PublicKey& public_key) {
-  return internal::NewEd25519VerifyBoringSsl(public_key);
+  return CreateEd25519PublicKeyVerify(public_key);
 }
 
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>> Ed25519VerifyBoringSsl::New(
     absl::string_view public_key) {
-  ABSL_RETURN_IF_ERROR(
-      internal::CheckFipsCompatibility<Ed25519VerifyBoringSsl>());
+  // CreateEd25519PublicKeyVerify already checks FIPS compatibility.
   ABSL_ASSIGN_OR_RETURN(
       Ed25519Parameters parameters,
       Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix));
@@ -50,7 +48,7 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> Ed25519VerifyBoringSsl::New(
       Ed25519PublicKey::Create(parameters, public_key,
                                /*id_requirement=*/std::nullopt,
                                GetPartialKeyAccess()));
-  return internal::NewEd25519VerifyBoringSsl(key);
+  return CreateEd25519PublicKeyVerify(key);
 }
 
 }  // namespace subtle

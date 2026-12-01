@@ -199,7 +199,7 @@ TEST(Ed25519VerifyBoringSslFipsTest, testFipsMode) {
       Ed25519VerifyBoringSsl::New(test::HexDecodeOrDie(kPublicKey)).status(),
       StatusIs(absl::StatusCode::kInternal));
   EXPECT_THAT(Ed25519VerifyBoringSsl::New("invalid_length_key").status(),
-              StatusIs(absl::StatusCode::kInternal));
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 using Ed25519VerifyBoringSslTestVectorTest =

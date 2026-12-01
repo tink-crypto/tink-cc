@@ -123,7 +123,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
-    tink::signature::internal::ed25519_sign_boringssl
+    tink::signature::subtle::create_ed25519_signer
     tink::util::secret_data
     tink::util::statusor
 )
@@ -142,7 +142,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ed25519_parameters
     tink::signature::ed25519_public_key
-    tink::signature::internal::ed25519_verify_boringssl
+    tink::signature::subtle::create_ed25519_verifier
     tink::util::status
     tink::util::statusor
 )
@@ -1034,7 +1034,7 @@ tink_cc_test(
     tink::subtle::ed25519_verify_boringssl
     tink::subtle::random
     GTest::gmock
-    absl::no_destructor
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::strings
@@ -1046,11 +1046,11 @@ tink_cc_test(
     tink::config::tink_fips
     tink::internal::ec_util
     tink::internal::fips_utils
+    tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
     tink::signature::internal::testing::ed25519_test_vectors
     tink::signature::internal::testing::signature_test_vector
     tink::util::secret_data
-    tink::util::test_util
 )
 
 tink_cc_test(

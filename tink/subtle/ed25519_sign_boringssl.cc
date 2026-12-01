@@ -25,13 +25,12 @@
 #include "absl/strings/str_format.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_util.h"
-#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/restricted_data.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_private_key.h"
-#include "tink/signature/internal/ed25519_sign_boringssl.h"
+#include "tink/signature/subtle/create_ed25519_signer.h"
 #include "tink/util/secret_data.h"
 
 namespace crypto {
@@ -41,8 +40,7 @@ namespace subtle {
 // static
 absl::StatusOr<std::unique_ptr<PublicKeySign>> Ed25519SignBoringSsl::New(
     SecretData private_key) {
-  ABSL_RETURN_IF_ERROR(
-      internal::CheckFipsCompatibility<Ed25519SignBoringSsl>());
+  // CreateEd25519PublicKeySign already checks FIPS compatibility.
   // OpenSSL/BoringSSL consider the ED25519's private key to be: private_key ||
   // public_key.
   const int kSslPrivateKeySize =
@@ -65,12 +63,12 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> Ed25519SignBoringSsl::New(
                              0, internal::Ed25519KeyPrivKeySize()),
                          InsecureSecretKeyAccess::Get()),
           /*id_requirement=*/std::nullopt, GetPartialKeyAccess()));
-  return internal::NewEd25519SignBoringSsl(key);
+  return CreateEd25519PublicKeySign(key);
 }
 
 absl::StatusOr<std::unique_ptr<PublicKeySign>> Ed25519SignBoringSsl::New(
     const Ed25519PrivateKey& key) {
-  return internal::NewEd25519SignBoringSsl(key);
+  return CreateEd25519PublicKeySign(key);
 }
 
 }  // namespace subtle

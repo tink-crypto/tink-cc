@@ -2325,3 +2325,18 @@ tink_cc_test(
     tink::util::secret_data
     tink::proto::tink_cc_tinkpb
 )
+
+tink_cc_test(
+  NAME md_util_benchmark
+  SRCS
+    md_util_benchmark.cc
+  DEPS
+    tink::internal::md_util
+    GTest::gmock
+    absl::absl_check
+    absl::statusor
+    absl::string_view
+    absl::span
+    benchmark::benchmark_main
+    tink::internal::boringssl
+)

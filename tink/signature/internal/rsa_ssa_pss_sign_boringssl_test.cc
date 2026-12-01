@@ -79,6 +79,74 @@ absl::StatusOr<RsaSsaPssPrivateKey> CloneKeyWithSaltLengthAndVariant(
       .Build(GetPartialKeyAccess());
 }
 
+TEST(RsaSsaPssSignBoringSslTest, EncodesPssWithSha384) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Test not run in FIPS-only mode";
+  }
+
+  const auto* sha384_key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      GetRsaSsaPssTestVector(2048, RsaSsaPssParameters::HashType::kSha384,
+                             RsaSsaPssParameters::Variant::kNoPrefix)
+          .signature_private_key.get());
+  ASSERT_THAT(sha384_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      NewRsaSsaPssSignBoringSsl(*sha384_key);
+  ASSERT_THAT(signer, IsOk());
+
+  absl::StatusOr<std::string> signature = (*signer)->Sign("testdata");
+  ASSERT_THAT(signature, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewRsaSsaPssVerifyBoringSsl(sha384_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
+
+  const auto* sha256_key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      GetRsaSsaPssTestVector(2048, RsaSsaPssParameters::HashType::kSha256,
+                             RsaSsaPssParameters::Variant::kNoPrefix)
+          .signature_private_key.get());
+  ASSERT_THAT(sha256_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> sha256_verifier =
+      NewRsaSsaPssVerifyBoringSsl(sha256_key->GetPublicKey());
+  ASSERT_THAT(sha256_verifier, IsOk());
+  EXPECT_THAT((*sha256_verifier)->Verify(*signature, "testdata"), Not(IsOk()));
+}
+
+TEST(RsaSsaPssSignBoringSslTest, EncodesPssWithSha512) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Test not run in FIPS-only mode";
+  }
+
+  const auto* sha512_key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      GetRsaSsaPssTestVector(2048, RsaSsaPssParameters::HashType::kSha512,
+                             RsaSsaPssParameters::Variant::kNoPrefix)
+          .signature_private_key.get());
+  ASSERT_THAT(sha512_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      NewRsaSsaPssSignBoringSsl(*sha512_key);
+  ASSERT_THAT(signer, IsOk());
+
+  absl::StatusOr<std::string> signature = (*signer)->Sign("testdata");
+  ASSERT_THAT(signature, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewRsaSsaPssVerifyBoringSsl(sha512_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
+
+  const auto* sha384_key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      GetRsaSsaPssTestVector(2048, RsaSsaPssParameters::HashType::kSha384,
+                             RsaSsaPssParameters::Variant::kNoPrefix)
+          .signature_private_key.get());
+  ASSERT_THAT(sha384_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> sha384_verifier =
+      NewRsaSsaPssVerifyBoringSsl(sha384_key->GetPublicKey());
+  ASSERT_THAT(sha384_verifier, IsOk());
+  EXPECT_THAT((*sha384_verifier)->Verify(*signature, "testdata"), Not(IsOk()));
+}
+
 TEST(RsaSsaPssSignBoringSslTest, TestFipsFailWithoutBoringCrypto) {
   if (!IsFipsModeEnabled() || IsFipsEnabledInSsl()) {
     GTEST_SKIP()

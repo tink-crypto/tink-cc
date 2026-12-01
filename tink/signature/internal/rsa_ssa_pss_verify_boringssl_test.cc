@@ -209,6 +209,49 @@ TEST(RsaSsaPssVerifyBoringSslTest, Modification) {
   }
 }
 
+TEST(RsaSsaPssVerifyBoringSslTest, VerifyWithSha384) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Test not run in FIPS-only mode";
+  }
+  const SignatureTestVector& test_vector =
+      GetRsaSsaPssTestVector(4096, RsaSsaPssParameters::HashType::kSha384,
+                             RsaSsaPssParameters::Variant::kNoPrefix);
+  const RsaSsaPssPrivateKey* typed_key =
+      dynamic_cast<const RsaSsaPssPrivateKey*>(
+          test_vector.signature_private_key.get());
+  ASSERT_THAT(typed_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewRsaSsaPssVerifyBoringSsl(typed_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
+
+  absl::StatusOr<RsaSsaPssParameters> sha256_params =
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(
+              typed_key->GetParameters().GetModulusSizeInBits())
+          .SetPublicExponent(typed_key->GetParameters().GetPublicExponent())
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(
+              typed_key->GetParameters().GetSaltLengthInBytes())
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(sha256_params, IsOk());
+  absl::StatusOr<RsaSsaPssPublicKey> sha256_key = RsaSsaPssPublicKey::Create(
+      *sha256_params,
+      typed_key->GetPublicKey().GetModulus(GetPartialKeyAccess()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  ASSERT_THAT(sha256_key, IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> sha256_verifier =
+      NewRsaSsaPssVerifyBoringSsl(*sha256_key);
+  ASSERT_THAT(sha256_verifier, IsOk());
+  EXPECT_THAT(
+      (*sha256_verifier)->Verify(test_vector.signature, test_vector.message),
+      Not(IsOk()));
+}
+
 // Wycheproof test vector for RSA-SSA PSS.
 struct RsaSsaPssWycheproofTestVector {
   std::string file_name;

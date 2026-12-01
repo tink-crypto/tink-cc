@@ -574,6 +574,7 @@ tink_cc_library(
   DEPS
     tink::core::template_util
     tink::core::input_stream
+    tink::core::rtti
     absl::status
     absl::statusor
     absl::strings

@@ -593,6 +593,7 @@ cc_library(
     deps = [
         ":core/template_util",
         ":input_stream",
+        ":rtti",
         "//proto:tink_cc_proto",
         "//tink/internal:fips_utils",
         "//tink/util:status",

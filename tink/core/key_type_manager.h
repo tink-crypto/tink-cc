@@ -23,7 +23,6 @@
 #include <string>
 #include <tuple>
 #include <type_traits>
-#include <typeinfo>
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -31,6 +30,7 @@
 #include "tink/core/template_util.h"
 #include "tink/input_stream.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
@@ -39,15 +39,27 @@ namespace crypto {
 namespace tink {
 
 namespace internal {
+
+// Non-templated base class for `KeyTypeManager` to support custom RTTI type
+// identification in `KeyTypeInfoStore`.
+class KeyTypeManagerBase {
+ public:
+  virtual ~KeyTypeManagerBase() = default;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(13);
+};
+
 // InternalKeyFactory should not be used directly: it is an implementation
 // detail. The internal key factory provides the functions which are required
 // if a KeyTypeManager can create new keys: ValidateKeyFormat and
 // CreateKey. The special case where KeyFormatProto = void implies that the
 // functions do not exist.
 template <typename KeyProto, typename KeyFormatProto>
-class InternalKeyFactory {
+class InternalKeyFactory : public KeyTypeManagerBase {
  public:
-  virtual ~InternalKeyFactory() = default;
+  ~InternalKeyFactory() override = default;
 
   // Validates a key format proto.  KeyFormatProtos
   // on which this function returns a non-ok status will not be passed to
@@ -71,9 +83,9 @@ class InternalKeyFactory {
 // Template specialization for when KeyFormatProto = void. The compiler will
 // pick the most specialized template when compiling.
 template <typename KeyProto>
-class InternalKeyFactory<KeyProto, void> {
+class InternalKeyFactory<KeyProto, void> : public KeyTypeManagerBase {
  public:
-  virtual ~InternalKeyFactory() = default;
+  ~InternalKeyFactory() override = default;
 };
 
 }  // namespace internal
@@ -152,7 +164,7 @@ class KeyTypeManager<KeyProtoParam, KeyFormatProtoParam, List<Primitives...>>
     } else {
       return absl::InvalidArgumentError(
           absl::StrCat("No PrimitiveFactory was registered for type ",
-                       typeid(Primitive).name()));
+                       GetStaticTypeIndex<Primitive>().name()));
     }
   }
 

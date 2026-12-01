@@ -969,6 +969,7 @@ tink_cc_test(
     tink::aead::aead_wrapper
     tink::config::global_registry
     tink::internal::key_gen_configuration_impl
+    tink::internal::legacy_annotations
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
     tink::internal::primitive_set

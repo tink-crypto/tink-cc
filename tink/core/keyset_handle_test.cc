@@ -1585,6 +1585,23 @@ TEST_F(KeysetHandleKeyClassTest, GenerateNewFromParametersWithAnnotations) {
   Registry::Reset();
 }
 
+TEST_F(KeysetHandleKeyClassTest, GenerateNewFromParametersWithNoAnnotations) {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
+
+  KeyGenConfiguration config;
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          CreateTestOnlyKey, config),
+      IsOk());
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
+      KeysetHandle::GenerateNewFromParameters(*params, config);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT((*handle)->GetAnnotations<internal::LegacyAnnotations>(),
+              StatusIs(absl::StatusCode::kNotFound));
+}
+
 TEST_F(KeysetHandleKeyClassTest,
        GenerateNewFromParametersWithGlobalRegistryConfigFails) {
   absl::StatusOr<TestOnlyParameters> params =

@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "absl/container/flat_hash_map.h"
 #include "absl/log/absl_check.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
@@ -34,7 +33,6 @@
 #include "absl/types/optional.h"
 #include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/keyset_handle_builder_entry.h"
-#include "tink/internal/legacy_annotations.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -158,14 +156,6 @@ absl::Status KeysetHandleBuilder::CheckIdAssignments() {
     }
   }
   return absl::OkStatus();
-}
-
-KeysetHandleBuilder& KeysetHandleBuilder::SetMonitoringAnnotations(
-    const absl::flat_hash_map<std::string, std::string>&
-        monitoring_annotations) {
-  return AddAnnotations(
-      std::make_unique<crypto::tink::internal::LegacyAnnotations>(
-          monitoring_annotations));
 }
 
 absl::StatusOr<KeysetHandle> KeysetHandleBuilder::Build(

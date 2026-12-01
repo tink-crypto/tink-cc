@@ -37,6 +37,7 @@
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/legacy_annotations.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/legacy_proto_parameters.h"
 #include "tink/internal/primitive_set.h"
@@ -1162,7 +1163,8 @@ TEST_F(KeysetHandleBuilderTest, BuildWithAnnotations) {
           .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableParams(
               *parameters, crypto::tink::KeyStatus::kEnabled,
               /*is_primary=*/true))
-          .SetMonitoringAnnotations(kAnnotations)
+          .AddAnnotations(
+              std::make_unique<internal::LegacyAnnotations>(kAnnotations))
           .Build();
   ASSERT_THAT(keyset_handle, IsOk());
 

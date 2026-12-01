@@ -464,13 +464,6 @@ class KeysetHandleBuilder {
   // Returns entry from keyset builder at `index`.
   KeysetHandleBuilder::Entry& operator[](int index) { return entries_[index]; }
 
-  // Sets MonitoringAnnotations. If not called, then the default value of an
-  // empty map is used. When called multiple times, previous values are
-  // replaced.
-  KeysetHandleBuilder& SetMonitoringAnnotations(
-      const absl::flat_hash_map<std::string, std::string>&
-          monitoring_annotations);
-
   // Adds the given annotations to be included in the built keyset handle.
   // `T` must be a subclass of `Annotations`.
   // Annotations for a given type can only be added once. Otherwise, the next
@@ -562,11 +555,13 @@ KeysetHandle::GenerateNewFromParameters(
                                                    KeyStatus::kEnabled,
                                                    /*is_primary=*/true,
                                                    /*id=*/std::nullopt);
-  absl::StatusOr<KeysetHandle> handle =
-      KeysetHandleBuilder()
-          .AddEntry(std::move(entry))
-          .SetMonitoringAnnotations(monitoring_annotations)
-          .Build(config);
+  KeysetHandleBuilder builder;
+  builder.AddEntry(std::move(entry));
+  if (!monitoring_annotations.empty()) {
+    builder.AddAnnotations(std::make_unique<internal::LegacyAnnotations>(
+        std::move(monitoring_annotations)));
+  }
+  absl::StatusOr<KeysetHandle> handle = builder.Build(config);
   if (!handle.ok()) {
     return handle.status();
   }

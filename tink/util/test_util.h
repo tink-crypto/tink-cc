@@ -244,8 +244,9 @@ class DummyCordAead : public CordAead {
 // The implementation is the same as DummyAead.
 class DummyDeterministicAead : public DeterministicAead {
  public:
-  explicit DummyDeterministicAead(absl::string_view daead_name)
-      : aead_(daead_name) {}
+  explicit DummyDeterministicAead(absl::string_view daead_name,
+                                  absl::string_view output_prefix = "")
+      : aead_(daead_name, output_prefix) {}
 
   absl::StatusOr<std::string> EncryptDeterministically(
       absl::string_view plaintext,

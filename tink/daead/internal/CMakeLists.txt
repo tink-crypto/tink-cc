@@ -270,3 +270,33 @@ tink_cc_test(
     tink::daead::aes_siv_parameters
     tink::internal::key_gen_configuration_impl
 )
+
+tink_cc_library(
+  NAME full_deterministic_aead
+  SRCS
+    full_deterministic_aead.h
+  DEPS
+    absl::nullability
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::deterministic_aead
+)
+
+tink_cc_test(
+  NAME full_deterministic_aead_test
+  SRCS
+    full_deterministic_aead_test.cc
+  DEPS
+    tink::daead::internal::full_deterministic_aead
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::deterministic_aead
+    tink::util::test_util
+)

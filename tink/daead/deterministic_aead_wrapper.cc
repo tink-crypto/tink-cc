@@ -17,6 +17,7 @@
 #include "tink/daead/deterministic_aead_wrapper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,12 +26,13 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
+#include "tink/daead/internal/full_deterministic_aead.h"
 #include "tink/deterministic_aead.h"
 #include "tink/internal/monitoring.h"
 #include "tink/internal/monitoring_util.h"
+#include "tink/internal/primitive_set.h"
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
-#include "tink/internal/primitive_set.h"
 
 namespace crypto {
 namespace tink {
@@ -82,6 +84,20 @@ class  DeterministicAeadSetWrapper : public DeterministicAead {
   std::unique_ptr<internal::MonitoringClient> monitoring_decryption_client_;
 };
 
+const DeterministicAead& GetFullPrimitive(
+    const internal::PrimitiveSet<DeterministicAead>::Entry<DeterministicAead>&
+        daead_entry,
+    std::optional<internal::FullDeterministicAead>* full_daead_storage) {
+  if (daead_entry.has_full_primitive()) {
+    return daead_entry.get_full_primitive();
+  }
+  if (daead_entry.get_identifier().empty()) {
+    return daead_entry.get_primitive();
+  }
+  return full_daead_storage->emplace(&daead_entry.get_primitive(),
+                                     daead_entry.get_identifier());
+}
+
 absl::StatusOr<std::string>
 DeterministicAeadSetWrapper::EncryptDeterministically(
     absl::string_view plaintext, absl::string_view associated_data) const {
@@ -90,9 +106,13 @@ DeterministicAeadSetWrapper::EncryptDeterministically(
   plaintext = internal::EnsureStringNonNull(plaintext);
   associated_data = internal::EnsureStringNonNull(associated_data);
 
-  auto encrypt_result =
-      daead_set_->get_primary()->get_primitive().EncryptDeterministically(
-          plaintext, associated_data);
+  auto* primary = daead_set_->get_primary();
+  std::optional<internal::FullDeterministicAead> full_daead_storage;
+  const DeterministicAead& encrypt_primitive =
+      GetFullPrimitive(*primary, &full_daead_storage);
+
+  absl::StatusOr<std::string> encrypt_result =
+      encrypt_primitive.EncryptDeterministically(plaintext, associated_data);
   if (!encrypt_result.ok()) {
     if (monitoring_encryption_client_ != nullptr) {
       monitoring_encryption_client_->LogFailure();
@@ -100,11 +120,9 @@ DeterministicAeadSetWrapper::EncryptDeterministically(
     return encrypt_result.status();
   }
   if (monitoring_encryption_client_ != nullptr) {
-    monitoring_encryption_client_->Log(daead_set_->get_primary()->get_key_id(),
-                                       plaintext.size());
+    monitoring_encryption_client_->Log(primary->get_key_id(), plaintext.size());
   }
-  const std::string& key_id = daead_set_->get_primary()->get_identifier();
-  return key_id + encrypt_result.value();
+  return encrypt_result;
 }
 
 absl::StatusOr<std::string>
@@ -119,16 +137,20 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
         ciphertext.substr(0, CryptoFormat::kNonRawPrefixSize);
     auto primitives_result = daead_set_->get_primitives(key_id);
     if (primitives_result.ok()) {
-      absl::string_view raw_ciphertext =
-          ciphertext.substr(CryptoFormat::kNonRawPrefixSize);
       for (const auto& daead_entry : *(primitives_result.value())) {
-        DeterministicAead& daead = daead_entry->get_primitive();
-        auto decrypt_result =
-            daead.DecryptDeterministically(raw_ciphertext, associated_data);
+        std::optional<internal::FullDeterministicAead> full_daead_storage;
+        const DeterministicAead& decrypt_primitive =
+            GetFullPrimitive(*daead_entry, &full_daead_storage);
+
+        auto decrypt_result = decrypt_primitive.DecryptDeterministically(
+            ciphertext, associated_data);
         if (decrypt_result.ok()) {
           if (monitoring_decryption_client_ != nullptr) {
-            monitoring_decryption_client_->Log(daead_entry->get_key_id(),
-                                               raw_ciphertext.size());
+            monitoring_decryption_client_->Log(
+                daead_entry->get_key_id(),
+                daead_entry->has_full_primitive()
+                    ? ciphertext.size()
+                    : ciphertext.size() - CryptoFormat::kNonRawPrefixSize);
           }
           return std::move(decrypt_result.value());
         }
@@ -140,9 +162,11 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
   auto raw_primitives_result = daead_set_->get_raw_primitives();
   if (raw_primitives_result.ok()) {
     for (const auto& daead_entry : *(raw_primitives_result.value())) {
-      DeterministicAead& daead = daead_entry->get_primitive();
-      auto decrypt_result =
-          daead.DecryptDeterministically(ciphertext, associated_data);
+      std::optional<internal::FullDeterministicAead> full_daead_storage;
+      const DeterministicAead& decrypt_primitive =
+          GetFullPrimitive(*daead_entry, &full_daead_storage);
+      auto decrypt_result = decrypt_primitive.DecryptDeterministically(
+          ciphertext, associated_data);
       if (decrypt_result.ok()) {
         if (monitoring_decryption_client_ != nullptr) {
           monitoring_decryption_client_->Log(daead_entry->get_key_id(),

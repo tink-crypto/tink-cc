@@ -26,8 +26,10 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "tink/config/global_registry.h"
 #include "tink/config/tink_fips.h"
+#include "tink/crypto_format.h"
 #include "tink/daead/aes_siv_key.h"
 #include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
@@ -40,7 +42,6 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/keyset_handle.h"
 #include "tink/parameters.h"
@@ -50,6 +51,7 @@
 #include "tink/secret_key_access_token.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_siv.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -62,6 +64,7 @@ using ::google::crypto::tink::internal::KeyDataTP;
 using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::StartsWith;
 
 class DeterministicAeadConfigTest : public ::testing::Test {
  protected:
@@ -85,6 +88,60 @@ TEST_F(DeterministicAeadConfigTest, Basic) {
                   AesSivKeyManager().get_key_type())
                   .status(),
               IsOk());
+}
+
+class TestMockDeterministicAead : public DeterministicAead {
+ public:
+  MOCK_METHOD(absl::StatusOr<std::string>, EncryptDeterministically,
+              (absl::string_view plaintext, absl::string_view associated_data),
+              (const, override));
+  MOCK_METHOD(absl::StatusOr<std::string>, DecryptDeterministically,
+              (absl::string_view ciphertext, absl::string_view associated_data),
+              (const, override));
+};
+
+TEST_F(DeterministicAeadConfigTest, WrappersRegisteredWithFullPrimitives) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+
+  ASSERT_THAT(DeterministicAeadConfig::Register(), IsOk());
+
+  google::crypto::tink::KeysetInfo::KeyInfo key_info;
+  key_info.set_status(google::crypto::tink::KeyStatusType::ENABLED);
+  key_info.set_key_id(1234);
+  key_info.set_output_prefix_type(google::crypto::tink::OutputPrefixType::TINK);
+  absl::StatusOr<std::string> output_prefix =
+      CryptoFormat::GetOutputPrefix(key_info);
+  ASSERT_THAT(output_prefix, IsOk());
+  internal::PrimitiveSet<DeterministicAead>::Builder primitive_set_builder;
+  primitive_set_builder.AddPrimaryPrimitive(
+      std::make_unique<testing::StrictMock<TestMockDeterministicAead>>(),
+      std::make_unique<DummyDeterministicAead>("dummy", *output_prefix),
+      key_info);
+  absl::StatusOr<internal::PrimitiveSet<DeterministicAead>> primitive_set =
+      std::move(primitive_set_builder).Build();
+  ASSERT_THAT(primitive_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<DeterministicAead>> registry_wrapped =
+      Registry::Wrap(
+          std::make_unique<internal::PrimitiveSet<DeterministicAead>>(
+              *std::move(primitive_set)));
+  ASSERT_THAT(registry_wrapped, IsOk());
+
+  absl::StatusOr<std::string> ciphertext =
+      (*registry_wrapped)->EncryptDeterministically("secret", "ad");
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext, StartsWith(*output_prefix));
+
+  absl::StatusOr<std::string> plaintext =
+      (*registry_wrapped)->DecryptDeterministically(*ciphertext, "ad");
+  ASSERT_THAT(plaintext, IsOk());
+  EXPECT_THAT(*plaintext, Eq("secret"));
+
+  EXPECT_THAT(
+      (*registry_wrapped)->DecryptDeterministically(*ciphertext, "wrong"),
+      Not(IsOk()));
 }
 
 // Tests that the DeterministicAeadWrapper has been properly registered and we

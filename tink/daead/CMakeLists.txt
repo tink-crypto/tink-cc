@@ -44,6 +44,7 @@ tink_cc_library(
     tink::core::crypto_format
     tink::core::deterministic_aead
     tink::core::primitive_wrapper
+    tink::daead::internal::full_deterministic_aead
     tink::internal::monitoring
     tink::internal::monitoring_util
     tink::internal::primitive_set
@@ -210,13 +211,14 @@ tink_cc_test(
     deterministic_aead_wrapper_test.cc
   DEPS
     tink::daead::deterministic_aead_wrapper
-    tink::daead::failing_daead
     GTest::gmock
     absl::flat_hash_map
+    absl::absl_check
     absl::memory
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::strings
     absl::string_view
     tink::core::crypto_format
     tink::core::deterministic_aead
@@ -244,6 +246,8 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::string_view
+    tink::core::crypto_format
     tink::core::deterministic_aead
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -261,9 +265,9 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::util::test_util
     tink::proto::aes_siv_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

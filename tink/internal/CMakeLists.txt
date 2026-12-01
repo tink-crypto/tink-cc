@@ -435,10 +435,10 @@ tink_cc_library(
     tink::internal::err_util
     tink::internal::ssl_unique_ptr
     tink::internal::util
-    absl::absl_check
+    absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
-    absl::span
     tink::internal::boringssl
     tink::subtle::common_enums
     tink::subtle::subtle_util
@@ -453,7 +453,10 @@ tink_cc_test(
   DEPS
     tink::internal::md_util
     GTest::gmock
+    absl::status
+    absl::status_macros
     absl::status_matchers
+    absl::statusor
     absl::strings
     tink::internal::boringssl
     tink::subtle::common_enums
@@ -2337,7 +2340,6 @@ tink_cc_test(
     absl::absl_check
     absl::statusor
     absl::string_view
-    absl::span
     benchmark::benchmark_main
     tink::internal::boringssl
 )

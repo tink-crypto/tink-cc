@@ -20,7 +20,6 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 #include "openssl/evp.h"
 #include "tink/internal/md_util.h"
 
@@ -35,12 +34,13 @@ void HashBenchmark(benchmark::State& state, const EVP_MD& md,
   const std::string suffix(1, '\0');
   for (auto s : state) {
     benchmark::DoNotOptimize(data);
-    // Both branches use the Span overload, so the only difference is the
-    // number of pieces.
-    absl::StatusOr<std::string> digest =
-        with_suffix
-            ? ComputeHash({data, suffix}, md)
-            : ComputeHash(absl::Span<const absl::string_view>({data}), md);
+    absl::StatusOr<Hasher> hasher = Hasher::Create(md);
+    ABSL_CHECK_OK(hasher);
+    ABSL_CHECK_OK(hasher->Update(data));
+    if (with_suffix) {
+      ABSL_CHECK_OK(hasher->Update(suffix));
+    }
+    absl::StatusOr<absl::string_view> digest = hasher->Finalize();
     ABSL_CHECK_OK(digest);
     benchmark::DoNotOptimize(*digest);
   }

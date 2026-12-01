@@ -79,8 +79,10 @@ class RsaSsaPkcs1SignBoringSslImpl : public PublicKeySign {
 
 absl::StatusOr<std::string> RsaSsaPkcs1SignBoringSslImpl::SignWithoutPrefix(
     absl::string_view data) const {
-  ABSL_ASSIGN_OR_RETURN(std::string digest,
-                        ComputeHash({data, message_suffix_}, *sig_hash_));
+  ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash_));
+  ABSL_RETURN_IF_ERROR(hasher.Update(data));
+  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
 
   std::string signature;
   size_t signature_buffer_size = RSA_size(private_key_.get());

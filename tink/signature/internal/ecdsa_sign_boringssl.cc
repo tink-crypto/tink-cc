@@ -134,14 +134,14 @@ absl::StatusOr<std::string> EcdsaSignBoringSslImpl::SignWithoutPrefix(
   data = internal::EnsureStringNonNull(data);
 
   // Compute the digest.
-  absl::StatusOr<std::string> digest =
-      internal::ComputeHash({data, message_suffix_}, *hash_);
-  if (!digest.ok()) {
-    return digest.status();
-  }
+  ABSL_ASSIGN_OR_RETURN(internal::Hasher hasher,
+                        internal::Hasher::Create(*hash_));
+  ABSL_RETURN_IF_ERROR(hasher.Update(data));
+  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
 
   // Compute the signature.
-  return digest_signer_->SignDigest(*digest);
+  return digest_signer_->SignDigest(digest);
 }
 
 absl::StatusOr<std::string> EcdsaSignBoringSslImpl::Sign(

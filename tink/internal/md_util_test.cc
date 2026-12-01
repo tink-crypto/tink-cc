@@ -15,12 +15,17 @@
 ///////////////////////////////////////////////////////////////////////////////
 #include "tink/internal/md_util.h"
 
+#include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "openssl/evp.h"
 #include "tink/subtle/common_enums.h"
@@ -41,10 +46,12 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::crypto::tink::subtle::HashType;
 using ::testing::Not;
 using ::testing::ResultOf;
 using ::testing::TestWithParam;
+using ::testing::Values;
 using ::testing::ValuesIn;
 
 TEST(MdUtil, EvpHashFromHashType) {
@@ -126,6 +133,17 @@ GetMdUtilComputeHashSamplesTestParams() {
   return params;
 }
 
+// Computes the digest of `pieces` (fed in order to a Hasher) using `md`.
+absl::StatusOr<std::string> ComputeHashWithHasher(
+    const std::vector<absl::string_view>& pieces, const EVP_MD& md) {
+  ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(md));
+  for (absl::string_view piece : pieces) {
+    ABSL_RETURN_IF_ERROR(hasher.Update(piece));
+  }
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+  return std::string(digest);
+}
+
 TEST_P(MdUtilComputeHashSamplesTest, ComputesHash) {
   const MdUtilComputeHashSamplesTestParam& params = GetParam();
   absl::StatusOr<const EVP_MD*> hasher = EvpHashFromHashType(params.hash_type);
@@ -134,19 +152,115 @@ TEST_P(MdUtilComputeHashSamplesTest, ComputesHash) {
   std::string expected_digest =
       test::HexDecodeOrDie(params.expected_digest_hex);
   EXPECT_THAT(ComputeHash(data, **hasher), IsOkAndHolds(expected_digest));
-  EXPECT_THAT(ComputeHash(std::vector<absl::string_view>{data}, **hasher),
+}
+
+TEST_P(MdUtilComputeHashSamplesTest, HasherComputesHash) {
+  const MdUtilComputeHashSamplesTestParam& params = GetParam();
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(params.hash_type);
+  ASSERT_THAT(md, IsOk());
+  std::string data = test::HexDecodeOrDie(params.data_hex);
+  std::string expected_digest =
+      test::HexDecodeOrDie(params.expected_digest_hex);
+  absl::string_view data_view = data;
+
+  EXPECT_THAT(ComputeHashWithHasher({data_view}, **md),
               IsOkAndHolds(expected_digest));
-  EXPECT_THAT(ComputeHash({"", data}, **hasher), IsOkAndHolds(expected_digest));
-  EXPECT_THAT(ComputeHash({data, ""}, **hasher), IsOkAndHolds(expected_digest));
-  EXPECT_THAT(ComputeHash({data.substr(0, data.size() / 2),
-                           data.substr(data.size() / 2)},
-                          **hasher),
+  EXPECT_THAT(ComputeHashWithHasher({"", data_view}, **md),
               IsOkAndHolds(expected_digest));
+  EXPECT_THAT(ComputeHashWithHasher({data_view, ""}, **md),
+              IsOkAndHolds(expected_digest));
+  EXPECT_THAT(ComputeHashWithHasher({data_view.substr(0, data.size() / 2),
+                                     data_view.substr(data.size() / 2)},
+                                    **md),
+              IsOkAndHolds(expected_digest));
+  // Feed the data in many small chunks of 3 bytes.
+  std::vector<absl::string_view> chunks;
+  for (size_t i = 0; i < data_view.size(); i += 3) {
+    chunks.push_back(data_view.substr(i, 3));
+  }
+  EXPECT_THAT(ComputeHashWithHasher(chunks, **md),
+              IsOkAndHolds(expected_digest));
+}
+
+TEST_P(MdUtilComputeHashSamplesTest, HasherUpdateAfterFinalizeFails) {
+  const MdUtilComputeHashSamplesTestParam& params = GetParam();
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(params.hash_type);
+  ASSERT_THAT(md, IsOk());
+  std::string data = test::HexDecodeOrDie(params.data_hex);
+  absl::StatusOr<Hasher> hasher = Hasher::Create(**md);
+  ASSERT_THAT(hasher, IsOk());
+  ASSERT_THAT(hasher->Update(data), IsOk());
+  ASSERT_THAT(hasher->Finalize(), IsOk());
+  EXPECT_THAT(hasher->Update(data),
+              StatusIs(absl::StatusCode::kFailedPrecondition));
+}
+
+TEST_P(MdUtilComputeHashSamplesTest, HasherFinalizeTwiceFails) {
+  const MdUtilComputeHashSamplesTestParam& params = GetParam();
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(params.hash_type);
+  ASSERT_THAT(md, IsOk());
+  std::string data = test::HexDecodeOrDie(params.data_hex);
+  absl::StatusOr<Hasher> hasher = Hasher::Create(**md);
+  ASSERT_THAT(hasher, IsOk());
+  ASSERT_THAT(hasher->Update(data), IsOk());
+  ASSERT_THAT(hasher->Finalize(), IsOk());
+  EXPECT_THAT(hasher->Finalize().status(),
+              StatusIs(absl::StatusCode::kFailedPrecondition));
+}
+
+TEST_P(MdUtilComputeHashSamplesTest, HasherMoveConstructedComputesHash) {
+  const MdUtilComputeHashSamplesTestParam& params = GetParam();
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(params.hash_type);
+  ASSERT_THAT(md, IsOk());
+  std::string data = test::HexDecodeOrDie(params.data_hex);
+  std::string expected_digest =
+      test::HexDecodeOrDie(params.expected_digest_hex);
+  absl::string_view data_view = data;
+  absl::StatusOr<Hasher> hasher = Hasher::Create(**md);
+  ASSERT_THAT(hasher, IsOk());
+  ASSERT_THAT(hasher->Update(data_view.substr(0, data.size() / 2)), IsOk());
+  Hasher moved_hasher = *std::move(hasher);
+  ASSERT_THAT(moved_hasher.Update(data_view.substr(data.size() / 2)), IsOk());
+  EXPECT_THAT(moved_hasher.Finalize(), IsOkAndHolds(expected_digest));
 }
 
 INSTANTIATE_TEST_SUITE_P(MdUtilComputeHashSamplesTests,
                          MdUtilComputeHashSamplesTest,
                          ValuesIn(GetMdUtilComputeHashSamplesTestParams()));
+
+using HasherHashTypeTest = TestWithParam<HashType>;
+
+TEST_P(HasherHashTypeTest, EmptyInputDigestMatchesComputeHash) {
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(GetParam());
+  ASSERT_THAT(md, IsOk());
+  absl::StatusOr<std::string> expected_digest = ComputeHash("", **md);
+  ASSERT_THAT(expected_digest, IsOk());
+
+  absl::StatusOr<Hasher> hasher = Hasher::Create(**md);
+  ASSERT_THAT(hasher, IsOk());
+  EXPECT_THAT(hasher->Finalize(), IsOkAndHolds(*expected_digest));
+
+  absl::StatusOr<Hasher> hasher_with_null = Hasher::Create(**md);
+  ASSERT_THAT(hasher_with_null, IsOk());
+  ASSERT_THAT(hasher_with_null->Update(absl::string_view(nullptr, 0)), IsOk());
+  EXPECT_THAT(hasher_with_null->Finalize(), IsOkAndHolds(*expected_digest));
+}
+
+TEST_P(HasherHashTypeTest, DigestLengthEqualsMdSize) {
+  absl::StatusOr<const EVP_MD*> md = EvpHashFromHashType(GetParam());
+  ASSERT_THAT(md, IsOk());
+  absl::StatusOr<Hasher> hasher = Hasher::Create(**md);
+  ASSERT_THAT(hasher, IsOk());
+  ASSERT_THAT(hasher->Update("abc"), IsOk());
+  absl::StatusOr<absl::string_view> digest = hasher->Finalize();
+  ASSERT_THAT(digest, IsOk());
+  EXPECT_EQ(digest->size(), EVP_MD_size(*md));
+}
+
+INSTANTIATE_TEST_SUITE_P(HasherHashTypeTests, HasherHashTypeTest,
+                         Values(HashType::SHA1, HashType::SHA224,
+                                HashType::SHA256, HashType::SHA384,
+                                HashType::SHA512));
 
 }  // namespace
 }  // namespace internal

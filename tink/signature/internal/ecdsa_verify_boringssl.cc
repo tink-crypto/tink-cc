@@ -128,11 +128,11 @@ absl::Status EcdsaVerifyBoringSslImpl::VerifyWithoutPrefix(
   data = internal::EnsureStringNonNull(data);
 
   // Compute the digest.
-  absl::StatusOr<std::string> digest =
-      internal::ComputeHash({data, message_suffix_}, *hash_);
-  if (!digest.ok()) {
-    return digest.status();
-  }
+  ABSL_ASSIGN_OR_RETURN(internal::Hasher hasher,
+                        internal::Hasher::Create(*hash_));
+  ABSL_RETURN_IF_ERROR(hasher.Update(data));
+  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
 
   std::string derSig(signature);
   if (encoding_ == subtle::EcdsaSignatureEncoding::IEEE_P1363) {
@@ -143,8 +143,8 @@ absl::Status EcdsaVerifyBoringSslImpl::VerifyWithoutPrefix(
 
   // Verify the signature.
   if (1 != ECDSA_verify(
-               0 /* unused */, reinterpret_cast<const uint8_t*>(digest->data()),
-               digest->size(), reinterpret_cast<const uint8_t*>(derSig.data()),
+               0 /* unused */, reinterpret_cast<const uint8_t*>(digest.data()),
+               digest.size(), reinterpret_cast<const uint8_t*>(derSig.data()),
                derSig.size(), key_.get())) {
     // signature is invalid
     return absl::InvalidArgumentError("Signature is not valid.");

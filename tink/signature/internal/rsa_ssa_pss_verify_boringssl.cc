@@ -25,6 +25,7 @@
 
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
@@ -153,12 +154,11 @@ class RsaSsaPssVerifyBoringSslImpl : public PublicKeyVerify {
 
 absl::Status RsaSsaPssVerifyBoringSslImpl::VerifyWithoutPrefix(
     absl::string_view signature, absl::string_view data) const {
-  absl::StatusOr<std::string> digest =
-      ComputeHash({data, message_suffix_}, *sig_hash_);
-  if (!digest.ok()) {
-    return digest.status();
-  }
-  return SslRsaSsaPssVerify(rsa_.get(), signature, *digest, sig_hash_,
+  ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash_));
+  ABSL_RETURN_IF_ERROR(hasher.Update(data));
+  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+  return SslRsaSsaPssVerify(rsa_.get(), signature, digest, sig_hash_,
                             mgf1_hash_, salt_length_);
 }
 

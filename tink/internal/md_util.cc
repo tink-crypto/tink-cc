@@ -17,14 +17,12 @@
 
 #include <stdint.h>
 
-#include <cstddef>
 #include <string>
 
-#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 #include "openssl/evp.h"
 #include "tink/internal/err_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
@@ -90,40 +88,54 @@ absl::StatusOr<std::string> ComputeHash(absl::string_view input,
   return digest;
 }
 
-absl::StatusOr<std::string> ComputeHash(
-    absl::Span<const absl::string_view> pieces, const EVP_MD& hasher) {
-  std::string digest;
-  const size_t digest_size = EVP_MD_size(&hasher);
-  subtle::ResizeStringUninitialized(&digest, digest_size);
+#ifdef OPENSSL_IS_BORINGSSL
+Hasher::Hasher() = default;
+#else
+Hasher::Hasher() : ctx_(EVP_MD_CTX_new()) {}
+#endif
 
-  internal::SslUniquePtr<EVP_MD_CTX> md_ctx(EVP_MD_CTX_new());
-  if (!md_ctx) {
+absl::StatusOr<Hasher> Hasher::Create(const EVP_MD& md) {
+  Hasher hasher;
+#ifndef OPENSSL_IS_BORINGSSL
+  if (hasher.ctx_ == nullptr) {
     return absl::InternalError("Could not create EVP_MD_CTX.");
   }
-  if (1 != EVP_DigestInit_ex(md_ctx.get(), &hasher, /*impl=*/nullptr)) {
+#endif
+  if (EVP_DigestInit_ex(hasher.ctx_.get(), &md, /*impl=*/nullptr) != 1) {
+    return absl::InternalError(
+        absl::StrCat("Openssl internal error initializing digest: ",
+                     internal::GetSslErrors()));
+  }
+  return hasher;
+}
+
+absl::Status Hasher::Update(absl::string_view data) {
+  if (finalized_) {
+    return absl::FailedPreconditionError("Update() called after Finalize().");
+  }
+  if (data.empty()) {
+    return absl::OkStatus();
+  }
+  if (EVP_DigestUpdate(ctx_.get(), data.data(), data.size()) != 1) {
     return absl::InternalError(absl::StrCat(
-        "Openssl internal error initializing digest: ",
-        internal::GetSslErrors()));
+        "Openssl internal error updating digest: ", internal::GetSslErrors()));
   }
-  for (const auto& piece : pieces) {
-    if (piece.empty()) {
-      continue;
-    }
-    if (1 != EVP_DigestUpdate(md_ctx.get(), piece.data(), piece.size())) {
-      return absl::InternalError(
-          absl::StrCat("Openssl internal error updating digest: ",
-                       internal::GetSslErrors()));
-    }
+  return absl::OkStatus();
+}
+
+absl::StatusOr<absl::string_view> Hasher::Finalize() {
+  if (finalized_) {
+    return absl::FailedPreconditionError("Finalize() called twice.");
   }
-  uint32_t output_length = 0;
-  if (1 != EVP_DigestFinal_ex(md_ctx.get(),
-                              reinterpret_cast<uint8_t*>(digest.data()),
-                              &output_length)) {
+  finalized_ = true;
+  unsigned int digest_size = 0;
+  if (EVP_DigestFinal_ex(ctx_.get(), reinterpret_cast<uint8_t*>(digest_.data()),
+                         &digest_size) != 1) {
     return absl::InternalError(absl::StrCat(
         "Openssl internal error computing digest: ", internal::GetSslErrors()));
   }
-  ABSL_DCHECK_EQ(output_length, digest_size);
-  return digest;
+  return absl::string_view(digest_.data(), digest_.size())
+      .substr(0, digest_size);
 }
 
 }  // namespace internal

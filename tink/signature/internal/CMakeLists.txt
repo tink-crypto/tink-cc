@@ -2353,6 +2353,7 @@ tink_cc_library(
   DEPS
     absl::absl_check
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view

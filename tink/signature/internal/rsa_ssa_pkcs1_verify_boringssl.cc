@@ -70,11 +70,12 @@ absl::Status RsaSsaPkcs1Verify(RSA* rsa, const EVP_MD* sig_hash,
   // regardless of whether the size is 0.
   data = EnsureStringNonNull(data);
 
-  ABSL_ASSIGN_OR_RETURN(
-      std::string digest,
-      append_null_byte
-          ? ComputeHash({data, absl::string_view("\0", 1)}, *sig_hash)
-          : ComputeHash(data, *sig_hash));
+  ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash));
+  ABSL_RETURN_IF_ERROR(hasher.Update(data));
+  if (append_null_byte) {
+    ABSL_RETURN_IF_ERROR(hasher.Update(absl::string_view("\0", 1)));
+  }
+  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
 
   if (RSA_verify(EVP_MD_type(sig_hash),
                  /*digest=*/reinterpret_cast<const uint8_t*>(digest.data()),

@@ -16,12 +16,16 @@
 #ifndef TINK_INTERNAL_MD_UTIL_H_
 #define TINK_INTERNAL_MD_UTIL_H_
 
+#include <array>
 #include <string>
 #include <vector>
 
+#include "absl/base/attributes.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 #include "openssl/evp.h"
+#include "tink/internal/ssl_unique_ptr.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
@@ -43,10 +47,46 @@ absl::Status IsHashTypeSafeForSignature(
 absl::StatusOr<std::string> ComputeHash(absl::string_view input,
                                         const EVP_MD &hasher);
 
-// Returns the hash of `pieces` concatenated, using the hash function
-// `hash_type`.
-absl::StatusOr<std::string> ComputeHash(
-    absl::Span<const absl::string_view> pieces, const EVP_MD& hasher);
+// Incremental message digest computation.
+//
+// Not thread-safe; intended to be used as a short-lived stack object. When
+// BoringSSL is used, no heap allocation is needed for the digest context
+// itself. Example:
+//
+//   ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*EVP_sha256()));
+//   ABSL_RETURN_IF_ERROR(hasher.Update(part1));
+//   ABSL_RETURN_IF_ERROR(hasher.Update(part2));
+//   ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+class Hasher {
+ public:
+  // Creates a new Hasher that computes a digest using `md`.
+  static absl::StatusOr<Hasher> Create(const EVP_MD& md);
+
+  // Movable but not copyable. A moved-from Hasher must not be used.
+  Hasher(Hasher&& other) = default;
+  Hasher& operator=(Hasher&& other) = default;
+  Hasher(const Hasher&) = delete;
+  Hasher& operator=(const Hasher&) = delete;
+
+  // Adds `data` to the digest computation. Fails if Finalize() was called.
+  absl::Status Update(absl::string_view data);
+
+  // Finishes the digest computation and returns a view of the digest. The
+  // returned view is valid for the lifetime of `*this`. Update() and
+  // Finalize() must not be called afterwards; they return an error if so.
+  absl::StatusOr<absl::string_view> Finalize() ABSL_ATTRIBUTE_LIFETIME_BOUND;
+
+ private:
+  Hasher();
+
+#ifdef OPENSSL_IS_BORINGSSL
+  bssl::ScopedEVP_MD_CTX ctx_;
+#else
+  SslUniquePtr<EVP_MD_CTX> ctx_;
+#endif
+  bool finalized_ = false;
+  std::array<char, EVP_MAX_MD_SIZE> digest_;
+};
 
 }  // namespace internal
 }  // namespace tink

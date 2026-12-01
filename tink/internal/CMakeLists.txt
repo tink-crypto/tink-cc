@@ -1290,6 +1290,7 @@ tink_cc_library(
     absl::strings
     tink::core::key
     tink::core::primitive_wrapper
+    tink::core::rtti
     tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto

@@ -41,6 +41,7 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 9 //third_party/tink/cc/internal/legacy_proto_parameters.h
 10 //third_party/tink/cc/key_manager.h
 11 //third_party/tink/cc/key_manager.h
+12 //third_party/tink/cc/primitive_wrapper.h
 15 //third_party/tink/cc/internal/legacy_key_manager_impl.h
 50 //third_party/tink/cc/aead.h
 51 //third_party/tink/cc/chunked_mac.h

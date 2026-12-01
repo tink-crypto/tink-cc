@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <type_traits>
-#include <typeindex>
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/functional/any_invocable.h"
@@ -31,6 +30,7 @@
 #include "tink/internal/keyset_wrapper_impl.h"
 #include "tink/key.h"
 #include "tink/primitive_wrapper.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
@@ -82,8 +82,7 @@ class KeysetWrapperStore {
   // Gets the untyped KeysetWrapper that produces the primitive associated with
   // `type_index`. Returns a NOT_FOUND status if no wrapper is registered for
   // the given type.
-  absl::StatusOr<const UntypedKeysetWrapper*> Get(
-      std::type_index type_index) const;
+  absl::StatusOr<const UntypedKeysetWrapper*> Get(TypeIndex type_index) const;
 
   bool IsEmpty() const { return primitive_to_info_.empty(); }
 
@@ -97,8 +96,8 @@ class KeysetWrapperStore {
                       primitive_getter,
                   PrimitiveGetterFn<P, Key> primitive_getter_from_key)
         : is_same_primitive_wrapping_(std::is_same_v<P, Q>),
-          wrapper_type_index_(std::type_index(typeid(*wrapper))),
-          q_type_index_(std::type_index(typeid(Q))),
+          wrapper_type_index_(GetTypeIndex(*wrapper)),
+          q_type_index_(GetStaticTypeIndex<Q>()),
           original_wrapper_(nullptr, +[](void*) {}) {
       auto typed_wrapper = absl::make_unique<KeysetWrapperImpl<P, Q>>(
           wrapper.get(), std::move(primitive_getter),
@@ -112,7 +111,7 @@ class KeysetWrapperStore {
 
     template <typename Q>
     absl::StatusOr<const KeysetWrapper<Q>*> Get() const {
-      if (q_type_index_ != std::type_index(typeid(Q))) {
+      if (q_type_index_ != GetStaticTypeIndex<Q>()) {
         return absl::Status(
             absl::StatusCode::kInternal,
             "RegistryImpl::KeysetWrapper() called with wrong type");
@@ -136,10 +135,11 @@ class KeysetWrapperStore {
         // PrimitiveWrapper<P,Q> with P != Q.
         return absl::Status(
             absl::StatusCode::kFailedPrecondition,
-            absl::StrCat("Cannot use primitive type ", typeid(P).name(),
+            absl::StrCat("Cannot use primitive type ",
+                         GetStaticTypeIndex<P>().name(),
                          " with a custom key manager."));
       }
-      if (q_type_index_ != std::type_index(typeid(P))) {
+      if (q_type_index_ != GetStaticTypeIndex<P>()) {
         return absl::Status(
             absl::StatusCode::kInternal,
             "RegistryImpl::LegacyWrapper() called with wrong type");
@@ -152,16 +152,16 @@ class KeysetWrapperStore {
     // to construct this Info.
     template <typename P, typename Q>
     bool HasSameType(const PrimitiveWrapper<P, Q>& wrapper) {
-      return wrapper_type_index_ == std::type_index(typeid(wrapper));
+      return wrapper_type_index_ == GetTypeIndex(wrapper);
     }
 
    private:
     bool is_same_primitive_wrapping_;
-    // dynamic std::type_index of the actual PrimitiveWrapper<P,Q> class for
+    // Dynamic TypeIndex of the actual PrimitiveWrapper<P,Q> class for
     // which this key was inserted.
-    std::type_index wrapper_type_index_;
-    // dynamic std::type_index of Q, when PrimitiveWrapper<P,Q> was inserted.
-    std::type_index q_type_index_;
+    TypeIndex wrapper_type_index_;
+    // TypeIndex of Q, when PrimitiveWrapper<P,Q> was inserted.
+    TypeIndex q_type_index_;
     // The input primitive wrapper, type-erased with a custom deleter.
     std::unique_ptr<void, void (*)(void*)> original_wrapper_;
     // The keyset_wrapper_.
@@ -169,7 +169,7 @@ class KeysetWrapperStore {
   };
 
   // Map from primitive type_index to Info.
-  absl::flat_hash_map<std::type_index, Info> primitive_to_info_;
+  absl::flat_hash_map<TypeIndex, Info> primitive_to_info_;
 };
 
 template <class P, class Q>
@@ -183,7 +183,7 @@ absl::Status KeysetWrapperStore::Add(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Parameter 'wrapper' must be non-null.");
   }
-  auto it = primitive_to_info_.find(std::type_index(typeid(Q)));
+  auto it = primitive_to_info_.find(GetStaticTypeIndex<Q>());
   if (it != primitive_to_info_.end()) {
     if (!it->second.HasSameType(*wrapper)) {
       return absl::Status(absl::StatusCode::kAlreadyExists,
@@ -192,7 +192,7 @@ absl::Status KeysetWrapperStore::Add(
     return absl::OkStatus();
   }
 
-  primitive_to_info_.try_emplace(std::type_index(typeid(Q)), std::move(wrapper),
+  primitive_to_info_.try_emplace(GetStaticTypeIndex<Q>(), std::move(wrapper),
                                  std::move(primitive_getter),
                                  std::move(primitive_getter_from_key));
 
@@ -202,28 +202,30 @@ absl::Status KeysetWrapperStore::Add(
 template <class P>
 absl::StatusOr<const PrimitiveWrapper<P, P>*>
 KeysetWrapperStore::GetPrimitiveWrapper() const {
-  auto it = primitive_to_info_.find(std::type_index(typeid(P)));
+  auto it = primitive_to_info_.find(GetStaticTypeIndex<P>());
   if (it == primitive_to_info_.end()) {
     return absl::Status(
         absl::StatusCode::kNotFound,
-        absl::StrCat("No wrapper registered for type ", typeid(P).name()));
+        absl::StrCat("No wrapper registered for type ",
+                     GetStaticTypeIndex<P>().name()));
   }
-  return it->second.GetPrimitiveWrapper<P>();
+  return it->second.template GetPrimitiveWrapper<P>();
 }
 
 template <class P>
 absl::StatusOr<const KeysetWrapper<P>*> KeysetWrapperStore::Get() const {
-  auto it = primitive_to_info_.find(std::type_index(typeid(P)));
+  auto it = primitive_to_info_.find(GetStaticTypeIndex<P>());
   if (it == primitive_to_info_.end()) {
     return absl::Status(
         absl::StatusCode::kNotFound,
-        absl::StrCat("No wrapper registered for type ", typeid(P).name()));
+        absl::StrCat("No wrapper registered for type ",
+                     GetStaticTypeIndex<P>().name()));
   }
-  return it->second.Get<P>();
+  return it->second.template Get<P>();
 }
 
 inline absl::StatusOr<const UntypedKeysetWrapper*> KeysetWrapperStore::Get(
-    std::type_index type_index) const {
+    TypeIndex type_index) const {
   auto it = primitive_to_info_.find(type_index);
   if (it == primitive_to_info_.end()) {
     return absl::Status(

@@ -361,6 +361,7 @@ tink_cc_library(
   SRCS
     primitive_wrapper.h
   DEPS
+    tink::core::rtti
     absl::statusor
     tink::internal::primitive_set
 )

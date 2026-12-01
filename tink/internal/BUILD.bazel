@@ -1297,6 +1297,7 @@ cc_library(
         "//proto:tink_cc_proto",
         "//tink:key",
         "//tink:primitive_wrapper",
+        "//tink:rtti",
         "//tink/util:status",
         "//tink/util:statusor",
         "@abseil-cpp//absl/container:flat_hash_map",

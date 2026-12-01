@@ -370,6 +370,7 @@ cc_library(
     name = "primitive_wrapper",
     hdrs = ["primitive_wrapper.h"],
     deps = [
+        ":rtti",
         "//tink/internal:primitive_set",
         "@abseil-cpp//absl/status:statusor",
     ],

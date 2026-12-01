@@ -21,6 +21,7 @@
 
 #include "absl/status/statusor.h"
 #include "tink/internal/primitive_set.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -43,6 +44,10 @@ class PrimitiveWrapper {
   virtual absl::StatusOr<std::unique_ptr<Primitive>> Wrap(
       std::unique_ptr<internal::PrimitiveSet<InputPrimitive>> primitive_set)
       const = 0;
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_BASE();
+  TINK_INTERNAL_RTTI_COMPUTE_TYPE_ID(12, InputPrimitiveParam, PrimitiveParam);
 };
 
 }  // namespace tink

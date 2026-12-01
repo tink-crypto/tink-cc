@@ -473,9 +473,11 @@ absl::StatusOr<std::unique_ptr<Key>> CreateTestOnlyKey(
 
 absl::StatusOr<std::unique_ptr<Aead>> NewTestOnlyAead(
     const TestOnlySymmetricKey& key) {
-  return {std::make_unique<test::DummyAead>(absl::BytesToHexString(
-      key.GetKeyBytes(GetPartialKeyAccess())
-          .GetSecret(GetInsecureSecretKeyAccessInternal())))};
+  return {std::make_unique<test::DummyAead>(
+      absl::BytesToHexString(
+          key.GetKeyBytes(GetPartialKeyAccess())
+              .GetSecret(GetInsecureSecretKeyAccessInternal())),
+      key.GetOutputPrefix())};
 }
 
 }  // namespace internal

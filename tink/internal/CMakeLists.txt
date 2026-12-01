@@ -65,6 +65,7 @@ tink_cc_library(
     tink::internal::key_info
     tink::internal::keyset_wrapper
     tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::tink_proto_structs
@@ -250,6 +251,8 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::keyset_wrapper
     tink::internal::keyset_wrapper_impl
+    tink::internal::primitive_mode
+    tink::internal::primitive_set
     GTest::gmock
     absl::flat_hash_map
     absl::memory
@@ -1160,6 +1163,7 @@ tink_cc_library(
     tink::internal::configuration_helper
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
     absl::core_headers
     absl::status
@@ -1183,6 +1187,7 @@ tink_cc_test(
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper
     tink::internal::keyset_wrapper_store
+    tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1286,6 +1291,7 @@ tink_cc_library(
     tink::internal::configuration_helper
     tink::internal::keyset_wrapper
     tink::internal::keyset_wrapper_impl
+    tink::internal::primitive_mode
     absl::flat_hash_map
     absl::any_invocable
     absl::status
@@ -1306,6 +1312,7 @@ tink_cc_test(
   DEPS
     tink::internal::keyset_wrapper
     tink::internal::keyset_wrapper_store
+    tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::registry_impl
     GTest::gmock
@@ -2342,4 +2349,10 @@ tink_cc_test(
     absl::string_view
     benchmark::benchmark_main
     tink::internal::boringssl
+)
+
+tink_cc_library(
+  NAME primitive_mode
+  SRCS
+    primitive_mode.h
 )

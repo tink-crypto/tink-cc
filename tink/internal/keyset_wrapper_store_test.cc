@@ -32,6 +32,7 @@
 #include "tink/core/template_util.h"
 #include "tink/input_stream.h"
 #include "tink/internal/keyset_wrapper.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/registry_impl.h"
 #include "tink/key.h"
@@ -264,6 +265,62 @@ TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceSucceeds) {
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
                   FakePrimitiveGetterFromKey())),
               IsOk());
+}
+
+TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceWithOfferFullSucceeds) {
+  RegistryImpl registry;
+  absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
+      const KeyData&)>>
+      primitive_getter = PrimitiveGetter(registry);
+  ASSERT_THAT(primitive_getter, IsOk());
+
+  KeysetWrapperStore store;
+  ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+              IsOk());
+  EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+              IsOk());
+}
+
+TEST(KeysetWrapperStoreTest,
+     AddSameWrapperLegacyThenOfferFullReturnsAlreadyExists) {
+  RegistryImpl registry;
+  absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
+      const KeyData&)>>
+      primitive_getter = PrimitiveGetter(registry);
+  ASSERT_THAT(primitive_getter, IsOk());
+
+  KeysetWrapperStore store;
+  ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kLegacyOnly)),
+              IsOk());
+  EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+              StatusIs(absl::StatusCode::kAlreadyExists));
+}
+
+TEST(KeysetWrapperStoreTest,
+     AddSameWrapperOfferFullThenLegacyReturnsAlreadyExists) {
+  RegistryImpl registry;
+  absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
+      const KeyData&)>>
+      primitive_getter = PrimitiveGetter(registry);
+  ASSERT_THAT(primitive_getter, IsOk());
+
+  KeysetWrapperStore store;
+  ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+              IsOk());
+  EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kLegacyOnly)),
+              StatusIs(absl::StatusCode::kAlreadyExists));
 }
 
 TEST(KeysetWrapperStoreTest, AddDifferentWrappersForSamePrimitiveFails) {

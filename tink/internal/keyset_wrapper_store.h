@@ -28,6 +28,7 @@
 #include "tink/internal/configuration_helper.h"
 #include "tink/internal/keyset_wrapper.h"
 #include "tink/internal/keyset_wrapper_impl.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/key.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/rtti.h"
@@ -62,13 +63,16 @@ class KeysetWrapperStore {
   // Adds a crypto::tink::PrimitiveWrapper and two `primitive_getter` functions
   // (one using the legacy KeyData API and one using the key objects) to
   // KeysetWrapperStore. The wrapper would first check the key objects API, and
-  // if that fails, it would fall back to the using KeyData.
+  // if that fails, it would fall back to the using KeyData. `primitive_mode`
+  // controls whether `full_primitive` is also populated in each
+  // `PrimitiveSet::Entry`.
   template <class P, class Q>
   absl::Status Add(std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
                    absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
                        const google::crypto::tink::KeyData& key_data) const>
                        primitive_getter,
-                   PrimitiveGetterFn<P, Key> primitive_getter_from_key);
+                   PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+                   PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly);
 
   // Gets the PrimitiveWrapper that produces primitive P. This is a legacy
   // function.
@@ -94,14 +98,16 @@ class KeysetWrapperStore {
                   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
                       const google::crypto::tink::KeyData& key_data) const>
                       primitive_getter,
-                  PrimitiveGetterFn<P, Key> primitive_getter_from_key)
+                  PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+                  PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
         : is_same_primitive_wrapping_(std::is_same_v<P, Q>),
           wrapper_type_index_(GetTypeIndex(*wrapper)),
           q_type_index_(GetStaticTypeIndex<Q>()),
+          primitive_mode_(primitive_mode),
           original_wrapper_(nullptr, +[](void*) {}) {
       auto typed_wrapper = absl::make_unique<KeysetWrapperImpl<P, Q>>(
           wrapper.get(), std::move(primitive_getter),
-          std::move(primitive_getter_from_key));
+          std::move(primitive_getter_from_key), primitive_mode);
       keyset_wrapper_ = absl::make_unique<UntypedKeysetWrapperImpl<Q>>(
           std::move(typed_wrapper));
       original_wrapper_ = std::unique_ptr<void, void (*)(void*)>(
@@ -151,9 +157,11 @@ class KeysetWrapperStore {
     // Returns true if the PrimitiveWrapper is the same class as the one used
     // to construct this Info.
     template <typename P, typename Q>
-    bool HasSameType(const PrimitiveWrapper<P, Q>& wrapper) {
+    bool HasSameType(const PrimitiveWrapper<P, Q>& wrapper) const {
       return wrapper_type_index_ == GetTypeIndex(wrapper);
     }
+
+    PrimitiveMode primitive_mode() const { return primitive_mode_; }
 
    private:
     bool is_same_primitive_wrapping_;
@@ -162,6 +170,7 @@ class KeysetWrapperStore {
     TypeIndex wrapper_type_index_;
     // TypeIndex of Q, when PrimitiveWrapper<P,Q> was inserted.
     TypeIndex q_type_index_;
+    PrimitiveMode primitive_mode_;
     // The input primitive wrapper, type-erased with a custom deleter.
     std::unique_ptr<void, void (*)(void*)> original_wrapper_;
     // The keyset_wrapper_.
@@ -178,7 +187,8 @@ absl::Status KeysetWrapperStore::Add(
     absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
         const google::crypto::tink::KeyData& key_data) const>
         primitive_getter,
-    PrimitiveGetterFn<P, Key> primitive_getter_from_key) {
+    PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+    PrimitiveMode primitive_mode) {
   if (wrapper == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Parameter 'wrapper' must be non-null.");
@@ -189,12 +199,19 @@ absl::Status KeysetWrapperStore::Add(
       return absl::Status(absl::StatusCode::kAlreadyExists,
                           "A wrapper named for this primitive already exists.");
     }
+    if (it->second.primitive_mode() != primitive_mode) {
+      return absl::Status(
+          absl::StatusCode::kAlreadyExists,
+          "A wrapper for this primitive with a different PrimitiveMode already "
+          "exists.");
+    }
     return absl::OkStatus();
   }
 
   primitive_to_info_.try_emplace(GetStaticTypeIndex<Q>(), std::move(wrapper),
                                  std::move(primitive_getter),
-                                 std::move(primitive_getter_from_key));
+                                 std::move(primitive_getter_from_key),
+                                 primitive_mode);
 
   return absl::OkStatus();
 }

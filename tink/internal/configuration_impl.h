@@ -31,6 +31,7 @@
 #include "tink/internal/configuration_helper.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/key_manager.h"
@@ -48,8 +49,9 @@ constexpr absl::string_view kConfigurationImplErr =
 class ConfigurationImpl {
  public:
   template <class PW>
-  static absl::Status AddPrimitiveWrapper(std::unique_ptr<PW> wrapper,
-                                          crypto::tink::Configuration& config) {
+  static absl::Status AddPrimitiveWrapper(
+      std::unique_ptr<PW> wrapper, crypto::tink::Configuration& config,
+      PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly) {
     if (config.global_registry_mode_) {
       return absl::Status(absl::StatusCode::kFailedPrecondition,
                           kConfigurationImplErr);
@@ -99,7 +101,7 @@ class ConfigurationImpl {
     return config.keyset_wrapper_store_
         .Add<typename PW::InputPrimitive, typename PW::Primitive>(
             std::move(wrapper), std::move(primitive_getter),
-            std::move(primitive_getter_from_key));
+            std::move(primitive_getter_from_key), primitive_mode);
   }
 
   template <class P, class K>

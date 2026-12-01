@@ -18,6 +18,7 @@
 #define TINK_INTERNAL_KEYSET_WRAPPER_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -30,6 +31,7 @@
 #include "tink/internal/key_info.h"
 #include "tink/internal/keyset_wrapper.h"
 #include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/tink_proto_structs.h"
@@ -53,11 +55,12 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
           primitive_getter,
       absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key)
                              const>
-          primitive_getter_from_key)
+          primitive_getter_from_key,
+      PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
       : primitive_getter_(std::move(primitive_getter)),
         primitive_getter_from_key_(std::move(primitive_getter_from_key)),
-
-        transforming_wrapper_(*transforming_wrapper) {}
+        transforming_wrapper_(*transforming_wrapper),
+        primitive_mode_(primitive_mode) {}
 
   absl::StatusOr<std::unique_ptr<Q>> Wrap(
       const google::crypto::tink::Keyset& keyset,
@@ -72,7 +75,50 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
         continue;
       }
 
-      // Get the proto key serialization.
+      absl::StatusOr<std::unique_ptr<P>> full_primitive = nullptr;
+      switch (primitive_mode_) {
+        case PrimitiveMode::kLegacyOnly:
+          break;
+        case PrimitiveMode::kOfferFull: {
+          // TODO: b/570907312 - Eventually make the full primitive required,
+          // and the legacy primitive optional?
+          absl::optional<int> id_requirement = std::nullopt;
+          if (proto_key.output_prefix_type() !=
+              google::crypto::tink::OutputPrefixType::RAW) {
+            id_requirement = proto_key.key_id();
+          }
+          absl::StatusOr<internal::ProtoKeySerialization> full_serialization =
+              internal::ProtoKeySerialization::Create(
+                  proto_key.key_data().type_url(),
+                  RestrictedData(
+                      proto_key.key_data().value(),
+                      internal::GetInsecureSecretKeyAccessInternal()),
+                  static_cast<google::crypto::tink::internal::KeyDataTP::
+                                  KeyMaterialTypeTP>(
+                      proto_key.key_data().key_material_type()),
+                  static_cast<
+                      google::crypto::tink::internal::OutputPrefixTypeTP>(
+                      proto_key.output_prefix_type()),
+                  id_requirement);
+          if (!full_serialization.ok()) {
+            return full_serialization.status();
+          }
+          absl::StatusOr<std::unique_ptr<const Key>> full_key =
+              internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+                  *full_serialization,
+                  internal::GetInsecureSecretKeyAccessInternal());
+          if (!full_key.ok()) {
+            full_primitive = std::move(full_key).status();
+            break;
+          }
+          full_primitive = primitive_getter_from_key_(**full_key);
+          // `full_primitive` is optional in `kOfferFull` mode; if creation
+          // fails, it is left unset below.
+          break;
+        }
+      }
+
+      // Build the mandatory legacy (raw) primitive.
       absl::StatusOr<internal::ProtoKeySerialization> serialization =
           internal::ProtoKeySerialization::Create(
               proto_key.key_data().type_url(),
@@ -86,7 +132,6 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       if (!serialization.ok()) {
         return serialization.status();
       }
-
       absl::StatusOr<std::unique_ptr<const Key>> key =
           internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
               *serialization, internal::GetInsecureSecretKeyAccessInternal());
@@ -94,21 +139,27 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       if (key.ok()) {
         primitive = primitive_getter_from_key_(*key.value());
       }
+
       // Try the legacy way.
       if (!key.ok() ||
           primitive.status().code() == absl::StatusCode::kNotFound) {
         primitive = primitive_getter_(proto_key.key_data());
       }
       if (!primitive.ok()) {
+        // `primitive` is mandatory.
         return primitive.status();
       }
 
-      if (proto_key.key_id() == keyset.primary_key_id()) {
-        primitives_builder.AddPrimaryPrimitive(std::move(primitive.value()),
-                                               KeyInfoFromKey(proto_key));
+      if (keyset.primary_key_id() == proto_key.key_id()) {
+        primitives_builder.AddPrimaryPrimitive(
+            std::move(primitive).value(),
+            full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
+            KeyInfoFromKey(proto_key));
       } else {
-        primitives_builder.AddPrimitive(std::move(primitive.value()),
-                                        KeyInfoFromKey(proto_key));
+        primitives_builder.AddPrimitive(
+            std::move(primitive).value(),
+            full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
+            KeyInfoFromKey(proto_key));
       }
     }
     absl::StatusOr<PrimitiveSet<P>> primitives =
@@ -125,6 +176,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key) const>
       primitive_getter_from_key_;
   const PrimitiveWrapper<P, Q>& transforming_wrapper_;
+  PrimitiveMode primitive_mode_;
 };
 
 }  // namespace internal

@@ -39,6 +39,7 @@
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
@@ -685,6 +686,91 @@ TEST(ConfigurationImplTest, GlobalRegistryModeWithPrimitiveGetterFails) {
   EXPECT_THAT(ConfigurationImpl::SetGlobalRegistryMode(config),
               StatusIs(absl::StatusCode::kFailedPrecondition));
   EXPECT_FALSE(ConfigurationImpl::IsInGlobalRegistryMode(config));
+}
+
+class FakeFullPrimitiveWrapper
+    : public PrimitiveWrapper<FakePrimitive, FakePrimitive> {
+ public:
+  absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
+      std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
+      const override {
+    const auto* primary = primitive_set->get_primary();
+    if (primary->has_full_primitive()) {
+      return std::make_unique<FakePrimitive>(
+          "full:" + primary->get_full_primitive().get());
+    }
+    return std::make_unique<FakePrimitive>("raw:" +
+                                           primary->get_primitive().get());
+  }
+};
+
+TEST(ConfigurationImplTest, AddPrimitiveWrapperDefaultsToLegacyOnly) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  Keyset keyset;
+  AddTestOnlyKeyToKeyset(keyset, /*key_id=*/13, OutputPrefixType::TINK,
+                         KeyStatusType::ENABLED);
+  keyset.set_primary_key_id(13);
+
+  auto getter = [](const TestOnlySymmetricKey& key) {
+    return std::make_unique<FakePrimitive>(key.GetOutputPrefix());
+  };
+
+  Configuration config;
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakeFullPrimitiveWrapper>(), config),
+              IsOk());
+  ASSERT_THAT(
+      (ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                             TestOnlySymmetricKey>(getter,
+                                                                   config)),
+      IsOk());
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+  absl::StatusOr<std::unique_ptr<FakePrimitive>> wrapped =
+      (*wrapper)->Wrap(keyset, /*annotations=*/{});
+  ASSERT_THAT(wrapped, IsOk());
+  EXPECT_EQ((*wrapped)->get(), "raw:");
+}
+
+TEST(ConfigurationImplTest,
+     AddPrimitiveWrapperOfferFullPopulatesFullPrimitive) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  Keyset keyset;
+  AddTestOnlyKeyToKeyset(keyset, /*key_id=*/13, OutputPrefixType::TINK,
+                         KeyStatusType::ENABLED);
+  keyset.set_primary_key_id(13);
+
+  auto getter = [](const TestOnlySymmetricKey& key) {
+    return std::make_unique<FakePrimitive>(key.GetOutputPrefix());
+  };
+
+  Configuration config;
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakeFullPrimitiveWrapper>(), config,
+                  PrimitiveMode::kOfferFull),
+              IsOk());
+  ASSERT_THAT(
+      (ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                             TestOnlySymmetricKey>(getter,
+                                                                   config)),
+      IsOk());
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+  absl::StatusOr<std::unique_ptr<FakePrimitive>> wrapped =
+      (*wrapper)->Wrap(keyset, /*annotations=*/{});
+  ASSERT_THAT(wrapped, IsOk());
+  EXPECT_EQ((*wrapped)->get(),
+            std::string("full:") + std::string("\x01\x00\x00\x00\x0d", 5));
 }
 
 }  // namespace

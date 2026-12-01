@@ -70,6 +70,7 @@ cc_library(
         ":key_info",
         ":keyset_wrapper",
         ":mutable_serialization_registry",
+        ":primitive_mode",
         ":primitive_set",
         ":proto_key_serialization",
         ":tink_proto_structs",
@@ -269,6 +270,8 @@ cc_test(
         ":key_gen_configuration_impl",
         ":keyset_wrapper",
         ":keyset_wrapper_impl",
+        ":primitive_mode",
+        ":primitive_set",
         "//proto:test_only_key_cc_proto",
         "//proto:tink_cc_proto",
         "//tink:aead",
@@ -1169,6 +1172,7 @@ cc_library(
         ":configuration_helper",
         ":key_type_info_store",
         ":keyset_wrapper_store",
+        ":primitive_mode",
         ":serialization_registry",
         "//proto:tink_cc_proto",
         "//tink:configuration",
@@ -1192,6 +1196,7 @@ cc_test(
         ":key_type_info_store",
         ":keyset_wrapper",
         ":keyset_wrapper_store",
+        ":primitive_mode",
         ":primitive_set",
         ":proto_key_serialization",
         ":proto_parameters_serialization",
@@ -1297,6 +1302,7 @@ cc_library(
         ":configuration_helper",
         ":keyset_wrapper",
         ":keyset_wrapper_impl",
+        ":primitive_mode",
         "//proto:tink_cc_proto",
         "//tink:key",
         "//tink:primitive_wrapper",
@@ -1317,6 +1323,7 @@ cc_test(
     deps = [
         ":keyset_wrapper",
         ":keyset_wrapper_store",
+        ":primitive_mode",
         ":primitive_set",
         ":registry_impl",
         "//proto:aes_gcm_cc_proto",
@@ -2363,4 +2370,10 @@ cc_test(
         "@google_benchmark//:benchmark_main",
         "@googletest//:gtest_main",
     ],
+)
+
+cc_library(
+    name = "primitive_mode",
+    hdrs = ["primitive_mode.h"],
+    visibility = ["//visibility:public"],
 )

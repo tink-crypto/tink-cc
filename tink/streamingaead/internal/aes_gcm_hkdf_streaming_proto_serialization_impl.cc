@@ -91,7 +91,7 @@ class AesGcmHkdfStreamingParamsTP : public Message {
   Uint32Field ciphertext_segment_size_{1, ProtoFieldOptions::kImplicit};
   Uint32Field derived_key_size_{2, ProtoFieldOptions::kImplicit};
   EnumField<google::crypto::tink::internal::HashTypeTP> hkdf_hash_type_{
-      3, &HashTypeEnumIsValid};
+      3, &google::crypto::tink::internal::HashTypeTP_IsValid};
 };
 
 class AesGcmHkdfStreamingKeyFormatTP : public Message {
@@ -314,8 +314,7 @@ absl::StatusOr<ProtoKeySerialization> SerializeKey(
   AesGcmHkdfStreamingKeyTP key_proto;
   key_proto.set_version(0);
   *key_proto.mutable_params() = *params;
-  *key_proto.mutable_key_value() =
-      util::SecretDataFromStringView(initial_key_material->GetSecret(*token));
+  *key_proto.mutable_key_value() = initial_key_material->Get(*token);
 
   return ProtoKeySerialization::Create(
       kTypeUrl, RestrictedData(key_proto.SerializeAsSecretData(), *token),

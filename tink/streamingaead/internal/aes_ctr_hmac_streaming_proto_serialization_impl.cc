@@ -82,7 +82,7 @@ class HmacParamsTP : public Message {
   }
 
   EnumField<google::crypto::tink::internal::HashTypeTP> hash_{
-      1, &HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
   Uint32Field tag_size_{2, ProtoFieldOptions::kImplicit};
 };
 
@@ -125,7 +125,7 @@ class AesCtrHmacStreamingParamsTP : public Message {
   Uint32Field ciphertext_segment_size_{1, ProtoFieldOptions::kImplicit};
   Uint32Field derived_key_size_{2, ProtoFieldOptions::kImplicit};
   EnumField<google::crypto::tink::internal::HashTypeTP> hkdf_hash_type_{
-      3, &HashTypeEnumIsValid};
+      3, &google::crypto::tink::internal::HashTypeTP_IsValid};
   MessageField<HmacParamsTP> hmac_params_{4};
 };
 

@@ -113,6 +113,7 @@ TEST(EntryBaseTest, CreationAndAccessorsSuccess) {
   EXPECT_THAT(entry->get_key_type_url(), Eq("type.url/mac"));
   EXPECT_THAT(entry->get_identifier(),
               Eq(*CryptoFormat::GetOutputPrefix(key_info)));
+  EXPECT_TRUE(entry->has_untyped_primitive());
 
   Mac* mac = GetTyped<Mac>(entry.get());
   ASSERT_THAT(mac, NotNull());
@@ -173,8 +174,10 @@ TEST(EntryBaseTest, ReleaseUntypedPrimitive) {
   std::unique_ptr<PrimitiveSetBase::EntryBase> entry =
       std::move(entry_or.value());
 
+  EXPECT_TRUE(entry->has_untyped_primitive());
   void* raw_ptr = entry->ReleaseUntypedPrimitive();
   ASSERT_THAT(raw_ptr, NotNull());
+  EXPECT_FALSE(entry->has_untyped_primitive());
   EXPECT_THAT(entry->get_untyped_primitive(), IsNull());
 
   std::unique_ptr<Mac> mac(static_cast<Mac*>(raw_ptr));

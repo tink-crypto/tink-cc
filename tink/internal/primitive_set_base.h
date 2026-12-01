@@ -63,6 +63,7 @@ class PrimitiveSetBase {
 
     virtual ~EntryBase() = default;
 
+    bool has_untyped_primitive() const { return primitive_ != nullptr; }
     void* get_untyped_primitive() const { return primitive_.get(); }
     bool has_untyped_full_primitive() const {
       return full_primitive_ != nullptr;

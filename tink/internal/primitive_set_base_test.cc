@@ -600,6 +600,7 @@ TEST_F(PrimitiveSetBaseTest, FullPrimitivesAndReleaseAllEntries) {
 
   const PrimitiveSetBase::EntryBase* primary = pset->get_primary();
   ASSERT_THAT(primary, NotNull());
+  EXPECT_TRUE(primary->has_untyped_primitive());
   ASSERT_TRUE(primary->has_untyped_full_primitive());
   EXPECT_THAT(GetTyped<Mac>(primary)->ComputeMac("data"),
               Eq(DummyMac("RAW3").ComputeMac("data")));
@@ -609,9 +610,12 @@ TEST_F(PrimitiveSetBaseTest, FullPrimitivesAndReleaseAllEntries) {
   std::vector<PrimitiveSetBase::EntryBase*> ordered =
       pset->get_all_in_keyset_order();
   ASSERT_THAT(ordered, SizeIs(3));
+  EXPECT_TRUE(ordered[0]->has_untyped_primitive());
   EXPECT_TRUE(ordered[0]->has_untyped_full_primitive());
+  EXPECT_TRUE(ordered[1]->has_untyped_primitive());
   EXPECT_FALSE(ordered[1]->has_untyped_full_primitive());
   EXPECT_THAT(GetTypedFull<Mac>(ordered[1]), IsNull());
+  EXPECT_TRUE(ordered[2]->has_untyped_primitive());
   EXPECT_TRUE(ordered[2]->has_untyped_full_primitive());
 
   std::vector<std::unique_ptr<PrimitiveSetBase::EntryBase>> released =

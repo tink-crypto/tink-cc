@@ -545,16 +545,20 @@ TEST_F(PrimitiveSetTest, EntryWithoutFullPrimitive) {
       entry_2arg = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
           std::make_unique<DummyMac>("MAC1"), key_info);
   ASSERT_THAT(entry_2arg, IsOk());
+  EXPECT_TRUE((*entry_2arg)->has_primitive());
   EXPECT_FALSE((*entry_2arg)->has_full_primitive());
   EXPECT_THAT((*entry_2arg)->get_primitive().ComputeMac("data"),
               Eq(DummyMac("MAC1").ComputeMac("data")));
   EXPECT_THAT((*entry_2arg)->ReleaseFullPrimitive(), IsNull());
+  EXPECT_THAT((*entry_2arg)->ReleasePrimitive(), NotNull());
+  EXPECT_FALSE((*entry_2arg)->has_primitive());
 
   absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
       entry_null_full = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
           std::make_unique<DummyMac>("MAC2"), /*full_primitive=*/nullptr,
           key_info);
   ASSERT_THAT(entry_null_full, IsOk());
+  EXPECT_TRUE((*entry_null_full)->has_primitive());
   EXPECT_FALSE((*entry_null_full)->has_full_primitive());
   EXPECT_THAT((*entry_null_full)->ReleaseFullPrimitive(), IsNull());
 }
@@ -568,6 +572,7 @@ TEST_F(PrimitiveSetTest, EntryWithFullPrimitive) {
           std::make_unique<DummyMac>("RAW_MAC"),
           std::make_unique<DummyMac>("FULL_MAC"), key_info);
   ASSERT_THAT(entry, IsOk());
+  ASSERT_TRUE((*entry)->has_primitive());
   ASSERT_TRUE((*entry)->has_full_primitive());
   EXPECT_THAT((*entry)->get_primitive().ComputeMac("data"),
               Eq(DummyMac("RAW_MAC").ComputeMac("data")));
@@ -577,6 +582,7 @@ TEST_F(PrimitiveSetTest, EntryWithFullPrimitive) {
   std::unique_ptr<Mac> released_full = (*entry)->ReleaseFullPrimitive();
   ASSERT_THAT(released_full, NotNull());
   EXPECT_FALSE((*entry)->has_full_primitive());
+  EXPECT_TRUE((*entry)->has_primitive());
   EXPECT_THAT(released_full->ComputeMac("data"),
               Eq(DummyMac("FULL_MAC").ComputeMac("data")));
   // The non-full primitive remains intact.

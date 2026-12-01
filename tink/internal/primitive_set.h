@@ -98,6 +98,8 @@ class PrimitiveSet {
                     key_info.output_prefix_type(), key_info.type_url()));
     }
 
+    bool has_primitive() const { return primitive_ != nullptr; }
+
     P2& get_primitive() const { return *primitive_; }
 
     bool has_full_primitive() const { return full_primitive_ != nullptr; }

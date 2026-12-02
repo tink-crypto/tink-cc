@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <typeindex>
 #include <utility>
@@ -51,6 +52,7 @@
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
+#include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/tink_proto_structs.h"
@@ -61,6 +63,7 @@
 #include "tink/key_status.h"
 #include "tink/keyset_reader.h"
 #include "tink/keyset_writer.h"
+#include "tink/parameters.h"
 #include "tink/private_key.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
@@ -262,6 +265,61 @@ absl::StatusOr<SecretProto<Keyset::Key>> CreateKeysetKey(
                         GetProtoKeySerialization(key, config));
 
   return CreateKeysetKeyFromProtoKeySerialization(serialization, id, status);
+}
+
+// Attempts to create a `Keyset::Key` from `key_template` using `config`'s
+// `SerializationRegistry` and `AddKeyCreator` registrations.
+//
+// Returns `std::nullopt` if `config` has no parameters parser or no key creator
+// registered for `key_template`, so the caller can fall back to
+// `KeyTypeInfoStore`. Returns an error status if parsing, key creation, or key
+// serialization fails.
+absl::StatusOr<absl::optional<SecretProto<Keyset::Key>>>
+TryCreateKeysetKeyWithConfig(const KeyTemplate& key_template,
+                             const Keyset& keyset,
+                             const KeyGenConfiguration& config) {
+  ABSL_ASSIGN_OR_RETURN(
+      const internal::SerializationRegistry* registry,
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
+  ABSL_ASSIGN_OR_RETURN(
+      internal::ProtoParametersSerialization parameters_serialization,
+      internal::ProtoParametersSerialization::Create(key_template));
+  absl::StatusOr<std::unique_ptr<Parameters>> parameters =
+      registry->ParseParameters(parameters_serialization);
+  if (!parameters.ok()) {
+    if (parameters.status().code() == absl::StatusCode::kNotFound) {
+      return std::nullopt;
+    }
+    return parameters.status();
+  }
+
+  uint32_t key_id = 0;
+  while (key_id == 0) {
+    key_id = GenerateUnusedKeyId(keyset);
+  }
+  absl::optional<int> id_requirement = std::nullopt;
+  if ((*parameters)->HasIdRequirement()) {
+    id_requirement = static_cast<int>(key_id);
+  }
+  absl::StatusOr<std::unique_ptr<Key>> created_key =
+      internal::KeyGenConfigurationImpl::CreateKey(**parameters, id_requirement,
+                                                   config);
+  if (!created_key.ok()) {
+    if (created_key.status().code() == absl::StatusCode::kUnimplemented) {
+      return std::nullopt;
+    }
+    return created_key.status();
+  }
+
+  ABSL_ASSIGN_OR_RETURN(
+      std::unique_ptr<internal::ProtoKeySerialization> key_serialization,
+      registry->SerializeKey<internal::ProtoKeySerialization>(
+          **created_key, InsecureSecretKeyAccess::Get()));
+  ABSL_ASSIGN_OR_RETURN(SecretProto<Keyset::Key> keyset_key,
+                        CreateKeysetKeyFromProtoKeySerialization(
+                            *key_serialization, static_cast<int>(key_id),
+                            KeyStatusType::ENABLED));
+  return absl::optional<SecretProto<Keyset::Key>>(std::move(keyset_key));
 }
 
 }  // anonymous namespace
@@ -647,6 +705,22 @@ absl::StatusOr<uint32_t> KeysetHandle::AddToKeyset(
       google::crypto::tink::OutputPrefixType::WITH_ID_REQUIREMENT) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "key template has WITH_ID_REQUIREMENT prefix");
+  }
+
+  if (!internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+    ABSL_ASSIGN_OR_RETURN(
+        absl::optional<SecretProto<Keyset::Key>> keyset_key,
+        TryCreateKeysetKeyWithConfig(key_template, *keyset, config));
+    if (keyset_key.has_value()) {
+      const SecretProto<Keyset::Key>& new_key = *keyset_key;
+      uint32_t key_id = new_key->key_id();
+      internal::CallWithCoreDumpProtection(
+          [&]() { *keyset->add_key() = *new_key; });
+      if (as_primary) {
+        keyset->set_primary_key_id(key_id);
+      }
+      return key_id;
+    }
   }
 
   // Generate new key data.

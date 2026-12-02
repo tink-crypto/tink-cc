@@ -2279,6 +2279,7 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::keyset_handle_access
     tink::internal::legacy_annotations
+    tink::internal::serialization_registry
     GTest::gmock
     absl::flat_hash_map
     absl::absl_check
@@ -2287,6 +2288,7 @@ tink_cc_test(
     tink::core::annotations
     tink::core::key_gen_configuration
     tink::core::keyset_handle
+    tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::secret_proto
     tink::proto::tink_cc_proto

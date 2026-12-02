@@ -32,6 +32,8 @@
 #include "tink/annotations.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/legacy_annotations.h"
+#include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
@@ -46,6 +48,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::google::crypto::tink::Keyset;
 using ::testing::Eq;
+using ::testing::Not;
 using ::testing::Pair;
 using ::testing::SizeIs;
 using ::testing::UnorderedElementsAre;
@@ -75,6 +78,46 @@ TEST(KeysetHandleAccessTest, AddToKeyset) {
   ASSERT_THAT(keyset.key(), SizeIs(1));
   EXPECT_THAT(keyset.key(0).key_id(), Eq(key_id));
   EXPECT_THAT(keyset.primary_key_id(), Eq(key_id));
+}
+
+TEST(KeysetHandleAccessTest, AddToKeysetWithKeyCreator) {
+  KeyGenConfiguration key_gen_config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      KeyGenConfigurationImpl::GetSerializationRegistry(key_gen_config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, key_gen_config),
+              IsOk());
+
+  Keyset keyset;
+  absl::StatusOr<uint32_t> primary_id = KeysetHandleAccess::AddToKeyset(
+      TestOnlyKeyTemplate(), /*as_primary=*/true, key_gen_config, &keyset);
+  ASSERT_THAT(primary_id, IsOk());
+  EXPECT_THAT(*primary_id, Not(Eq(0)));
+  ASSERT_THAT(keyset.key(), SizeIs(1));
+  EXPECT_THAT(keyset.key(0).key_id(), Eq(*primary_id));
+  EXPECT_THAT(keyset.primary_key_id(), Eq(*primary_id));
+
+  absl::StatusOr<uint32_t> secondary_id = KeysetHandleAccess::AddToKeyset(
+      TestOnlyKeyTemplate(), /*as_primary=*/false, key_gen_config, &keyset);
+  ASSERT_THAT(secondary_id, IsOk());
+  EXPECT_THAT(*secondary_id, Not(Eq(0)));
+  EXPECT_THAT(*secondary_id, Not(Eq(*primary_id)));
+  ASSERT_THAT(keyset.key(), SizeIs(2));
+  EXPECT_THAT(keyset.key(1).key_id(), Eq(*secondary_id));
+  EXPECT_THAT(keyset.primary_key_id(), Eq(*primary_id));
+
+  absl::StatusOr<uint32_t> new_primary_id = KeysetHandleAccess::AddToKeyset(
+      TestOnlyKeyTemplate(), /*as_primary=*/true, key_gen_config, &keyset);
+  ASSERT_THAT(new_primary_id, IsOk());
+  EXPECT_THAT(*new_primary_id, Not(Eq(0)));
+  EXPECT_THAT(*new_primary_id, Not(Eq(*primary_id)));
+  EXPECT_THAT(*new_primary_id, Not(Eq(*secondary_id)));
+  ASSERT_THAT(keyset.key(), SizeIs(3));
+  EXPECT_THAT(keyset.key(2).key_id(), Eq(*new_primary_id));
+  EXPECT_THAT(keyset.primary_key_id(), Eq(*new_primary_id));
 }
 
 TEST(KeysetHandleAccessTest, CreateAndGetKeyset) {

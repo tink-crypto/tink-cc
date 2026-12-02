@@ -443,6 +443,7 @@ tink_cc_library(
     tink::internal::legacy_proto_key
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
+    tink::internal::proto_parameters_serialization
     tink::internal::registry_impl
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
@@ -932,6 +933,7 @@ tink_cc_test(
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
+    tink::internal::parameters_parser
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization

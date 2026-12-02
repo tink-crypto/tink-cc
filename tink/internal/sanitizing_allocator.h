@@ -14,8 +14,8 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef TINK_INTERNAL_SANITIZING_ALLOCATOR_H_
-#define TINK_INTERNAL_SANITIZING_ALLOCATOR_H_
+#ifndef TINK_INTERNAL_SANITIZING_ALLOCATOR_OSS_H_
+#define TINK_INTERNAL_SANITIZING_ALLOCATOR_OSS_H_
 
 #include <cstddef>
 #include <cstdlib>
@@ -108,4 +108,4 @@ struct SanitizingAllocator {
 }  // namespace tink
 }  // namespace crypto
 
-#endif  // TINK_INTERNAL_SANITIZING_ALLOCATOR_H_
+#endif  // TINK_INTERNAL_SANITIZING_ALLOCATOR_OSS_H_

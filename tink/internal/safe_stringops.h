@@ -14,8 +14,8 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef TINK_INTERNAL_SAFE_STRINGOPS_H_
-#define TINK_INTERNAL_SAFE_STRINGOPS_H_
+#ifndef TINK_INTERNAL_SAFE_STRINGOPS_OSS_H_
+#define TINK_INTERNAL_SAFE_STRINGOPS_OSS_H_
 
 #include <cstddef>
 #include <cstring>
@@ -49,4 +49,4 @@ bool SafeCryptoMemEquals(const void* s1, const void* s2, size_t n);
 }  // namespace tink
 }  // namespace crypto
 
-#endif  // TINK_INTERNAL_SAFE_STRINGOPS_H_
+#endif  // TINK_INTERNAL_SAFE_STRINGOPS_OSS_H_

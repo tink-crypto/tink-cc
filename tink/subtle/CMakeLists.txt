@@ -171,27 +171,6 @@ tink_cc_library(
 )
 
 tink_cc_library(
-  NAME aes_cmac_boringssl
-  SRCS
-    aes_cmac_boringssl.cc
-    aes_cmac_boringssl.h
-  DEPS
-    absl::status
-    absl::status_macros
-    absl::statusor
-    absl::string_view
-    tink::core::insecure_secret_key_access
-    tink::core::mac
-    tink::core::partial_key_access
-    tink::core::restricted_data
-    tink::core::secret_data
-    tink::internal::fips_utils
-    tink::mac::aes_cmac_key
-    tink::mac::aes_cmac_parameters
-    tink::mac::subtle::create_aes_cmac_mac
-)
-
-tink_cc_library(
   NAME hmac_boringssl
   SRCS
     hmac_boringssl.cc
@@ -730,34 +709,6 @@ tink_cc_test(
     tink::util::status
     tink::util::statusor
     tink::util::test_matchers
-    tink::util::test_util
-)
-
-tink_cc_test(
-  NAME aes_cmac_boringssl_test
-  SRCS
-    aes_cmac_boringssl_test.cc
-  DEPS
-    tink::subtle::aes_cmac_boringssl
-    GTest::gmock
-    absl::absl_check
-    absl::status
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    benchmark::benchmark_main
-    tink::core::insecure_secret_key_access_testonly
-    tink::core::mac
-    tink::core::partial_key_access
-    tink::core::partial_key_access_token
-    tink::core::restricted_data
-    tink::core::secret_data
-    tink::core::secret_key_access_token
-    tink::config::tink_fips
-    tink::mac::aes_cmac_key
-    tink::mac::aes_cmac_parameters
-    tink::mac::internal::aes_cmac_test_vectors
-    tink::util::secret_data
     tink::util::test_util
 )
 

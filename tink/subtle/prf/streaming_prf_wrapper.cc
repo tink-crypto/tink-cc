@@ -69,6 +69,11 @@ absl::StatusOr<std::unique_ptr<StreamingPrf>> StreamingPrfWrapper::Wrap(
                      entries.size(), " keys."));
   }
   auto* entry = entries[0];
+  if (!entry->has_primitive()) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "StreamingPrfWrapper requires entry to have a "
+                        "primitive.");
+  }
   if (streaming_prf_set->get_primary() != entry) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "StreamingPrfWrapper can only create StreamingPrf "

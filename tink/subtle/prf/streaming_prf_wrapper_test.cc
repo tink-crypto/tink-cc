@@ -170,6 +170,26 @@ TEST(KeysetDeriverWrapperTest, WrapMultiple) {
                        HasSubstr("given set has 2 keys")));
 }
 
+TEST(StreamingPrfWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  PrimitiveSet<StreamingPrf>::Builder prf_set_builder;
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1234);
+  key_info.set_status(KeyStatusType::ENABLED);
+  key_info.set_output_prefix_type(OutputPrefixType::RAW);
+
+  prf_set_builder.AddPrimaryPrimitive(
+      std::make_unique<DummyStreamingPrf>("single_key"), key_info);
+  absl::StatusOr<PrimitiveSet<StreamingPrf>> built_set =
+      std::move(prf_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prf_set =
+      std::make_unique<PrimitiveSet<StreamingPrf>>(*std::move(built_set));
+  prf_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(StreamingPrfWrapper().Wrap(std::move(prf_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 
 }  // namespace
 }  // namespace tink

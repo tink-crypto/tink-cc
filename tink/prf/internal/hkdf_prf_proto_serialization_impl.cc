@@ -80,7 +80,7 @@ class HkdfPrfParamsTP : public Message {
     return std::array<const Field*, 2>{&hash_, &salt_}[i];
   }
   EnumField<google::crypto::tink::internal::HashTypeTP> hash_{
-      1, &HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
   BytesField salt_{2};
 };
 

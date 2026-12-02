@@ -75,7 +75,7 @@ class HmacPrfParamsTP : public Message {
     return std::array<const Field*, 1>{&hash_}[i];
   }
   EnumField<google::crypto::tink::internal::HashTypeTP> hash_{
-      1, &HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
 };
 
 class HmacPrfKeyTP : public Message {

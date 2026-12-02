@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -28,14 +29,22 @@
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
+#include "tink/aead/aes_gcm_key.h"
+#include "tink/aead/aes_gcm_parameters.h"
+#include "tink/aead/xchacha20_poly1305_key.h"
+#include "tink/aead/xchacha20_poly1305_parameters.h"
+#include "tink/daead/aes_siv_key.h"
+#include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/subtle/aead_or_daead.h"
 #include "tink/deterministic_aead.h"
+#include "tink/insecure_secret_key_access.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/aes_gcm_boringssl.h"
 #include "tink/subtle/aes_siv_boringssl.h"
 #include "tink/subtle/xchacha20_poly1305_boringssl.h"
 #include "tink/util/errors.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/validation.h"
 #include "proto/aes_ctr.pb.h"
 #include "proto/aes_ctr_hmac_aead.pb.h"
@@ -161,29 +170,69 @@ EciesAeadHkdfDemHelper::GetAeadOrDaead(
                         "Wrong length of symmetric key.");
   }
   switch (key_params_.key_type) {
-    case AES_GCM_KEY:
-      return Wrap(subtle::AesGcmBoringSsl::New(symmetric_key_value));
+    case AES_GCM_KEY: {
+      absl::StatusOr<AesGcmParameters> parameters =
+          AesGcmParameters::Builder()
+              .SetKeySizeInBytes(static_cast<int>(symmetric_key_value.size()))
+              .SetIvSizeInBytes(12)
+              .SetTagSizeInBytes(16)
+              .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+              .Build();
+      if (!parameters.ok()) {
+        return parameters.status();
+      }
+      absl::StatusOr<AesGcmKey> key = AesGcmKey::Create(
+          *parameters,
+          RestrictedData(symmetric_key_value, InsecureSecretKeyAccess::Get()),
+          /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      if (!key.ok()) {
+        return key.status();
+      }
+      return Wrap(subtle::AesGcmBoringSsl::New(*key));
+    }
     case AES_CTR_HMAC_AEAD_KEY: {
       AesCtrHmacAeadKeyProto key;
       auto aes_ctr_key = key.mutable_aes_ctr_key();
       aes_ctr_key->mutable_params()->set_iv_size(
           key_params_.aes_ctr_key_iv_size_in_bytes);
       aes_ctr_key->set_key_value(
-          util::SecretDataAsStringView(symmetric_key_value)
-              .substr(0, key_params_.aes_ctr_key_size_in_bytes));
+          symmetric_key_value.AsStringView().substr(
+              0, key_params_.aes_ctr_key_size_in_bytes));
       auto hmac_key = key.mutable_hmac_key();
       hmac_key->mutable_params()->set_tag_size(
           key_params_.hmac_key_tag_size_in_bytes);
       hmac_key->mutable_params()->set_hash(key_params_.hmac_key_hash);
       hmac_key->set_key_value(
-          util::SecretDataAsStringView(symmetric_key_value)
-              .substr(key_params_.aes_ctr_key_size_in_bytes));
+          symmetric_key_value.AsStringView().substr(
+              key_params_.aes_ctr_key_size_in_bytes));
       return Wrap(AesCtrHmacAeadKeyManager().GetPrimitive<Aead>(key));
     }
-    case XCHACHA20_POLY1305_KEY:
-      return Wrap(subtle::XChacha20Poly1305BoringSsl::New(symmetric_key_value));
-    case AES_SIV_KEY:
-      return Wrap(subtle::AesSivBoringSsl::New(symmetric_key_value));
+    case XCHACHA20_POLY1305_KEY: {
+      absl::StatusOr<XChaCha20Poly1305Key> key = XChaCha20Poly1305Key::Create(
+          XChaCha20Poly1305Parameters::Variant::kNoPrefix,
+          RestrictedData(symmetric_key_value, InsecureSecretKeyAccess::Get()),
+          /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      if (!key.ok()) {
+        return key.status();
+      }
+      return Wrap(subtle::XChacha20Poly1305BoringSsl::New(*key));
+    }
+    case AES_SIV_KEY: {
+      absl::StatusOr<AesSivParameters> parameters = AesSivParameters::Create(
+          static_cast<int>(symmetric_key_value.size()),
+          AesSivParameters::Variant::kNoPrefix);
+      if (!parameters.ok()) {
+        return parameters.status();
+      }
+      absl::StatusOr<AesSivKey> key = AesSivKey::Create(
+          *parameters,
+          RestrictedData(symmetric_key_value, InsecureSecretKeyAccess::Get()),
+          /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      if (!key.ok()) {
+        return key.status();
+      }
+      return Wrap(subtle::AesSivBoringSsl::New(*key));
+    }
     default:
       return absl::Status(absl::StatusCode::kInternal,
                           "GetAeadOrDaead: Unsupported key type.");

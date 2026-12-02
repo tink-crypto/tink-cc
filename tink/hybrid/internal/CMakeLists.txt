@@ -410,14 +410,22 @@ tink_cc_library(
     absl::string_view
     tink::core::aead
     tink::core::deterministic_aead
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::core::secret_data
     tink::aead::aes_ctr_hmac_aead_key_manager
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
+    tink::aead::xchacha20_poly1305_key
+    tink::aead::xchacha20_poly1305_parameters
+    tink::daead::aes_siv_key
+    tink::daead::aes_siv_parameters
     tink::daead::subtle::aead_or_daead
     tink::subtle::aes_gcm_boringssl
     tink::subtle::aes_siv_boringssl
     tink::subtle::xchacha20_poly1305_boringssl
     tink::util::errors
-    tink::util::secret_data
     tink::util::validation
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto

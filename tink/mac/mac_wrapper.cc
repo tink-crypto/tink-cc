@@ -80,6 +80,12 @@ absl::Status Validate(internal::PrimitiveSet<Mac>* mac_set) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "mac_set has no primary");
   }
+  for (const auto* entry : mac_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "mac_set contains an entry without a primitive");
+    }
+  }
   return absl::OkStatus();
 }
 

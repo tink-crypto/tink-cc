@@ -283,6 +283,22 @@ TEST_P(ChunkedMacWrapperOutputPrefixTest, ComputeVerifyMac) {
   ASSERT_THAT((*mac_verification)->VerifyMac(), IsOk());
 }
 
+TEST(ChunkedMacWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> built_set =
+      PrimitiveSet<ChunkedMac>::Builder()
+          .AddPrimaryPrimitive(
+              CreateFakeChunkedMac("chunkedmac:"),
+              CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK))
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto mac_set =
+      std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(built_set));
+  mac_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(ChunkedMacWrapper().Wrap(std::move(mac_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

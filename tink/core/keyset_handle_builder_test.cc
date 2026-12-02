@@ -1262,6 +1262,37 @@ TEST_F(KeysetHandleBuilderTest, AddAnnotationsFailsIfAlreadyAdded) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST_F(KeysetHandleBuilderTest, AddAnnotationsNullFails) {
+  absl::StatusOr<TestOnlyParameters> parameters =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(parameters, IsOk());
+
+  KeysetHandleBuilder builder;
+  builder
+      .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableParams(
+          *parameters, crypto::tink::KeyStatus::kEnabled,
+          /*is_primary=*/true))
+      .AddAnnotations<FakeAnnotations>(nullptr);
+
+  EXPECT_THAT(builder.Build(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(KeysetHandleBuilderTest, AddAnnotationsNullThenValidFails) {
+  absl::StatusOr<TestOnlyParameters> parameters =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(parameters, IsOk());
+
+  KeysetHandleBuilder builder;
+  builder
+      .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableParams(
+          *parameters, crypto::tink::KeyStatus::kEnabled,
+          /*is_primary=*/true))
+      .AddAnnotations<FakeAnnotations>(nullptr)
+      .AddAnnotations(std::make_unique<FakeAnnotations>());
+
+  EXPECT_THAT(builder.Build(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

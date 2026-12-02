@@ -500,6 +500,26 @@ TEST_F(KeysetHandleTest, CopyCtorAndAssignment) {
   EXPECT_EQ(fake_annotations3->value(), 1);
 }
 
+TEST_F(KeysetHandleTest, SelfAssignmentPreservesAnnotations) {
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
+      KeysetHandle::ReadNoSecret(GetPublicTestKeyset().SerializeAsString());
+  ASSERT_THAT(keyset_handle, IsOk());
+  ASSERT_THAT(*keyset_handle, NotNull());
+  keyset_handle = AddAnnotations(std::move(*keyset_handle), FakeAnnotations(1));
+  ASSERT_THAT(keyset_handle, IsOk());
+  ASSERT_THAT(*keyset_handle, NotNull());
+
+  KeysetHandle& self_ref = **keyset_handle;
+  **keyset_handle = self_ref;
+  EXPECT_THAT((*keyset_handle)->Validate(), IsOk());
+  EXPECT_EQ((*keyset_handle)->size(), 2);
+  EXPECT_THAT((*keyset_handle)->GetPrimary().GetId(), Eq(42));
+  absl::StatusOr<const FakeAnnotations&> fake_annotations =
+      (*keyset_handle)->GetAnnotations<FakeAnnotations>();
+  ASSERT_THAT(fake_annotations, IsOk());
+  EXPECT_EQ(fake_annotations->value(), 1);
+}
+
 TEST_F(KeysetHandleTest, MoveCtorAndAssignment) {
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
       KeysetHandle::ReadNoSecret(GetPublicTestKeyset().SerializeAsString());

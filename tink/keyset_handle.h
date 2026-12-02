@@ -121,6 +121,9 @@ class KeysetHandle {
   }
   KeysetHandle(KeysetHandle&&) = default;
   KeysetHandle& operator=(const KeysetHandle& other) {
+    if (this == &other) {
+      return *this;
+    }
     keyset_ = other.keyset_;
     entries_ = other.entries_;
     annotations_.clear();
@@ -473,8 +476,8 @@ class KeysetHandleBuilder {
 
   // Adds the given annotations to be included in the built keyset handle.
   // `T` must be a subclass of `Annotations`.
-  // Annotations for a given type can only be added once. Otherwise, the next
-  // call to `Build` will return an error.
+  // `annotations` must not be null, and annotations for a given type can only
+  // be added once. Otherwise, the next call to `Build` will return an error.
   template <typename T>
   KeysetHandleBuilder& AddAnnotations(std::unique_ptr<T> annotations) {
     static_assert(std::is_convertible_v<T*, Annotations*>,
@@ -482,7 +485,10 @@ class KeysetHandleBuilder {
     static_assert(!std::is_same_v<T, Annotations>,
                   "T must be a subclass of Annotations.");
 
-    if (annotations_.contains(typeid(T))) {
+    if (annotations == nullptr) {
+      annotations_status_ =
+          absl::InvalidArgumentError("Annotations cannot be null.");
+    } else if (annotations_.contains(typeid(T))) {
       annotations_status_ = absl::InvalidArgumentError(
           absl::StrCat("Annotations for type ", typeid(T).name(),
                        " have already been added."));

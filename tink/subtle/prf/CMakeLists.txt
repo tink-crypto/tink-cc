@@ -11,24 +11,6 @@ tink_cc_library(
 )
 
 tink_cc_library(
-  NAME streaming_prf_wrapper
-  SRCS
-    streaming_prf_wrapper.cc
-    streaming_prf_wrapper.h
-  DEPS
-    tink::subtle::prf::streaming_prf
-    absl::memory
-    absl::status
-    absl::strings
-    tink::core::input_stream
-    tink::core::primitive_wrapper
-    tink::internal::primitive_set
-    tink::util::status
-    tink::util::statusor
-    tink::proto::tink_cc_proto
-)
-
-tink_cc_library(
   NAME hkdf_streaming_prf
   SRCS
     hkdf_streaming_prf.cc
@@ -94,27 +76,6 @@ tink_cc_test(
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util
-)
-
-tink_cc_test(
-  NAME streaming_prf_wrapper_test
-  SRCS
-    streaming_prf_wrapper_test.cc
-  DEPS
-    tink::subtle::prf::streaming_prf
-    tink::subtle::prf::streaming_prf_wrapper
-    GTest::gmock
-    absl::memory
-    absl::status
-    absl::status_matchers
-    absl::strings
-    tink::core::input_stream
-    tink::internal::primitive_set
-    tink::util::input_stream_util
-    tink::util::istream_input_stream
-    tink::util::test_matchers
-    tink::util::test_util
-    tink::proto::tink_cc_proto
 )
 
 tink_cc_test(

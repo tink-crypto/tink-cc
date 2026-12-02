@@ -592,12 +592,14 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     absl::string_view
+    tink::core::insecure_secret_key_access_testonly
     tink::core::mac
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::fips_utils
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
+    tink::util::test_util
 )
 
 tink_cc_library(

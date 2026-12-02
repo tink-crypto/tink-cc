@@ -615,8 +615,8 @@ KeysetHandle::GetPublicKeysetHandle(const KeyGenConfiguration& config) const {
       if (!public_key_result.ok()) {
         return public_key_result.status();
       }
-      absl::StatusOr<const Entry> entry =
-          CreateEntry(*public_key_result.value(), keyset_->primary_key_id());
+      absl::StatusOr<const Entry> entry = CreateEntry(
+          *public_key_result.value(), keyset_->primary_key_id(), config);
       if (!entry.ok()) {
         return entry.status();
       }

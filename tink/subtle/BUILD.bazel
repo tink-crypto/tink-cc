@@ -99,19 +99,6 @@ cc_library(
 )
 
 cc_library(
-    name = "ec_util",
-    srcs = ["ec_util.cc"],
-    hdrs = ["ec_util.h"],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":common_enums",
-        "//tink/internal:ec_util",
-        "@abseil-cpp//absl/base:core_headers",
-        "@abseil-cpp//absl/status:statusor",
-    ],
-)
-
-cc_library(
     name = "ed25519_sign_boringssl",
     srcs = ["ed25519_sign_boringssl.cc"],
     hdrs = ["ed25519_sign_boringssl.h"],

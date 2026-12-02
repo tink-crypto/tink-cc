@@ -92,18 +92,6 @@ tink_cc_library(
 )
 
 tink_cc_library(
-  NAME ec_util
-  SRCS
-    ec_util.cc
-    ec_util.h
-  DEPS
-    tink::subtle::common_enums
-    absl::core_headers
-    absl::statusor
-    tink::internal::ec_util
-)
-
-tink_cc_library(
   NAME ed25519_sign_boringssl
   SRCS
     ed25519_sign_boringssl.cc

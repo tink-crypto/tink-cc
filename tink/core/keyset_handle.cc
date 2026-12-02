@@ -36,6 +36,7 @@
 #include "absl/types/optional.h"
 #include "tink/aead.h"
 #include "tink/annotations.h"
+#include "tink/config/global_registry.h"
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/call_with_core_dump_protection.h"
@@ -141,6 +142,31 @@ absl::StatusOr<internal::ProtoKeySerialization> ToProtoKeySerialization(
       static_cast<google::crypto::tink::internal::OutputPrefixTypeTP>(
           key.output_prefix_type()),
       id_requirement);
+}
+
+absl::StatusOr<std::unique_ptr<Key>> ParseKey(
+    const internal::ProtoKeySerialization& serialization,
+    const KeyGenConfiguration& config) {
+  if (!internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+    absl::StatusOr<const internal::SerializationRegistry*> registry =
+        internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+    if (!registry.ok()) {
+      return registry.status();
+    }
+    absl::StatusOr<std::unique_ptr<Key>> key =
+        (*registry)->ParseKey(serialization, InsecureSecretKeyAccess::Get());
+    // TODO(b/582254954): Remove the fallback to
+    // `MutableSerializationRegistry::GlobalInstance()` once all non-global
+    // `KeyGenConfiguration`s register their own parsers.
+    // TODO(b/359489205): Make sure that this excludes kNotFound error
+    // potentially returned by registered classes.
+    if (key.ok() || key.status().code() != absl::StatusCode::kNotFound) {
+      return key;
+    }
+  }
+  return internal::MutableSerializationRegistry::GlobalInstance()
+      .ParseKeyWithLegacyFallback(serialization,
+                                  InsecureSecretKeyAccess::Get());
 }
 
 // Tries to serialize a LegacyProtoKey. Fails if the key is not a legacy type.
@@ -341,6 +367,12 @@ KeysetHandle::Entry KeysetHandle::CreateEntryAt(int index) const {
 
 absl::StatusOr<KeysetHandle::Entry> KeysetHandle::CreateEntry(
     const Keyset::Key& proto_key, uint32_t primary_key_id) {
+  return CreateEntry(proto_key, primary_key_id, KeyGenConfigGlobalRegistry());
+}
+
+absl::StatusOr<KeysetHandle::Entry> KeysetHandle::CreateEntry(
+    const Keyset::Key& proto_key, uint32_t primary_key_id,
+    const KeyGenConfiguration& config) {
   absl::StatusOr<internal::ProtoKeySerialization> serialization =
       ToProtoKeySerialization(proto_key);
   if (!serialization.ok()) {
@@ -348,9 +380,7 @@ absl::StatusOr<KeysetHandle::Entry> KeysetHandle::CreateEntry(
   }
 
   absl::StatusOr<std::shared_ptr<const Key>> key =
-      internal::MutableSerializationRegistry::GlobalInstance()
-          .ParseKeyWithLegacyFallback(*serialization,
-                                      InsecureSecretKeyAccess::Get());
+      ParseKey(*serialization, config);
   if (!key.ok()) {
     return key.status();
   }
@@ -663,7 +693,7 @@ absl::StatusOr<uint32_t> KeysetHandle::AddKey(
     return id.status();
   }
   absl::StatusOr<const Entry> entry = CreateEntry(
-      keyset_->key(keyset_->key_size() - 1), keyset_->primary_key_id());
+      keyset_->key(keyset_->key_size() - 1), keyset_->primary_key_id(), config);
   if (!entry.ok()) {
     return entry.status();
   }

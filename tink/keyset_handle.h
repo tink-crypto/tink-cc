@@ -332,6 +332,13 @@ class KeysetHandle {
   static absl::StatusOr<Entry> CreateEntry(
       const google::crypto::tink::Keyset::Key& key, uint32_t primary_key_id);
 
+  // Creates KeysetHandle::Entry for `key`, using `config`'s
+  // `SerializationRegistry` before falling back to the global serialization
+  // registry.
+  static absl::StatusOr<Entry> CreateEntry(
+      const google::crypto::tink::Keyset::Key& key, uint32_t primary_key_id,
+      const crypto::tink::KeyGenConfiguration& config);
+
   // Generates a key from `key_template` and adds it to the keyset handle.
   absl::StatusOr<uint32_t> AddKey(
       const google::crypto::tink::KeyTemplate& key_template, bool as_primary,

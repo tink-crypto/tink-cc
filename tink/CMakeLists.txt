@@ -926,6 +926,7 @@ tink_cc_test(
     tink::internal::configuration_impl
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::key_parser
     tink::internal::key_serializer
     tink::internal::legacy_annotations
     tink::internal::legacy_proto_key

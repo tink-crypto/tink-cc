@@ -49,6 +49,7 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/key_parser.h"
 #include "tink/internal/key_serializer.h"
 #include "tink/internal/legacy_annotations.h"
 #include "tink/internal/legacy_proto_key.h"
@@ -1950,6 +1951,52 @@ TEST_F(KeysetHandleLegacyTest, GenerateNewWithBespokeConfig) {
               IsOk());
   EXPECT_THAT(KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
               IsOkAndHolds(HasOnlyLegacyProtoKeys()));
+}
+
+TEST_F(KeysetHandleLegacyTest, GenerateNewUsesConfigSerializationRegistry) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(
+      internal::RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+      IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
+      KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(dynamic_cast<const TestOnlySymmetricKey*>(
+                  (*handle)->GetPrimary().GetKey().get()),
+              NotNull());
+}
+
+TEST_F(KeysetHandleLegacyTest, GenerateNewPropagatesConfigKeyParserError) {
+  ASSERT_THAT(internal::RegisterTestOnlyProtoSerialization(), IsOk());
+
+  internal::KeyParserImpl<internal::ProtoKeySerialization, TestOnlySymmetricKey>
+      failing_parser(
+          kTestOnlyKeyTypeUrl,
+          +[](const internal::ProtoKeySerialization&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<TestOnlySymmetricKey> {
+            return absl::Status(absl::StatusCode::kInternal,
+                                "config key parser failure");
+          });
+  KeyGenConfiguration config;
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeyParser(&failing_parser), IsOk());
+
+  EXPECT_THAT(
+      KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
+      StatusIs(absl::StatusCode::kInternal, "config key parser failure"));
 }
 
 TEST_F(KeysetHandleLegacyTest, GenerateNewWithGlobalRegistryConfig) {

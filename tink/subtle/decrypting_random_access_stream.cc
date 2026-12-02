@@ -17,19 +17,21 @@
 #include "tink/subtle/decrypting_random_access_stream.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/base/thread_annotations.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/synchronization/mutex.h"
+#include "absl/types/span.h"
 #include "tink/random_access_stream.h"
 #include "tink/subtle/stream_segment_decrypter.h"
 #include "tink/util/buffer.h"
@@ -42,6 +44,22 @@ namespace subtle {
 using crypto::tink::RandomAccessStream;
 using crypto::tink::ToStatusF;
 using crypto::tink::util::Buffer;
+
+namespace {
+
+// Returns the bytes currently held by `buffer`, i.e. its first size() bytes.
+absl::Span<const uint8_t> BufferContents(const Buffer& buffer) {
+  return absl::MakeConstSpan(
+      reinterpret_cast<const uint8_t*>(buffer.get_mem_block()), buffer.size());
+}
+
+// Returns the whole memory block of `buffer`, i.e. allocated_size() bytes.
+absl::Span<uint8_t> BufferMemory(Buffer& buffer) {
+  return absl::MakeSpan(reinterpret_cast<uint8_t*>(buffer.get_mem_block()),
+                        buffer.allocated_size());
+}
+
+}  // namespace
 
 // static
 absl::StatusOr<std::unique_ptr<RandomAccessStream>>
@@ -145,8 +163,14 @@ void DecryptingRandomAccessStream::InitializeIfNeeded()
     }
     return;
   }
-  status_ = segment_decrypter_->Init(std::vector<uint8_t>(
-      buf->get_mem_block(), buf->get_mem_block() + header_size_));
+  absl::Span<const uint8_t> header = BufferContents(*buf);
+  if (header.size() != static_cast<size_t>(header_size_)) {
+    status_ = absl::Status(absl::StatusCode::kInvalidArgument,
+                           "could not read header");
+    return;
+  }
+  status_ = segment_decrypter_->Init(
+      std::vector<uint8_t>(header.begin(), header.end()));
   if (!status_.ok()) return;
   ct_segment_size_ = segment_decrypter_->get_ciphertext_segment_size();
   pt_segment_size_ = segment_decrypter_->get_plaintext_segment_size();
@@ -220,24 +244,34 @@ absl::Status DecryptingRandomAccessStream::ReadAndDecryptSegment(
     ct_position = ct_offset_ + header_size_;
     segment_size = ct_segment_size_ - ct_position;
   }
+  pt_segment->clear();
+  if (segment_nr >= segment_count_) {
+    // The read starts at the end of the plaintext, after a full last segment.
+    return absl::Status(absl::StatusCode::kOutOfRange, "EOF");
+  }
   bool is_last_segment = (segment_nr == segment_count_ - 1);
   auto pread_status = ct_source_->PRead(ct_position, segment_size, ct_buffer);
-  if (pread_status.ok() ||
-      (is_last_segment && ct_buffer->size() > 0 &&
-       pread_status.code() == absl::StatusCode::kOutOfRange)) {
-    // some bytes were read
-    auto dec_status = segment_decrypter_->DecryptSegment(
-        std::vector<uint8_t>(ct_buffer->get_mem_block(),
-                             ct_buffer->get_mem_block() + ct_buffer->size()),
-        segment_nr, is_last_segment, pt_segment);
-    if (dec_status.ok()) {
-      return is_last_segment
-                 ? absl::Status(absl::StatusCode::kOutOfRange, "EOF")
-                 : absl::OkStatus();
+  if (!pread_status.ok()) {
+    if (pread_status.code() != absl::StatusCode::kOutOfRange) {
+      return pread_status;
     }
-    return dec_status;
+    // Only the last segment may be shorter than a full segment, and it must
+    // not be empty. Anything else means the ciphertext is shorter than the
+    // size it reported when this stream was initialized.
+    if (!is_last_segment || ct_buffer->size() == 0) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          absl::StrCat("ciphertext stream is truncated at segment ",
+                       segment_nr));
+    }
   }
-  return pread_status;
+  absl::Span<const uint8_t> ct_segment = BufferContents(*ct_buffer);
+  auto dec_status = segment_decrypter_->DecryptSegment(
+      std::vector<uint8_t>(ct_segment.begin(), ct_segment.end()), segment_nr,
+      is_last_segment, pt_segment);
+  if (!dec_status.ok()) return dec_status;
+  return is_last_segment ? absl::Status(absl::StatusCode::kOutOfRange, "EOF")
+                         : absl::OkStatus();
 }
 
 absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
@@ -279,17 +313,25 @@ absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
     auto status =
         ReadAndDecryptSegment(segment_nr, ct_buffer.get(), &pt_segment);
     if (status.ok() || status.code() == absl::StatusCode::kOutOfRange) {
-      int pt_count = pt_segment.size() - pt_offset;
-      int to_copy_count = std::min(pt_count, remaining);
-      auto s = dest_buffer->set_size(read_count + to_copy_count);
+      if (static_cast<size_t>(pt_offset) > pt_segment.size()) {
+        return absl::Status(absl::StatusCode::kInvalidArgument,
+                            "decrypted segment is shorter than expected");
+      }
+      absl::Span<const uint8_t> available =
+          absl::MakeConstSpan(pt_segment).subspan(pt_offset);
+      absl::Span<const uint8_t> to_copy =
+          available.first(std::min(available.size(),
+                                   static_cast<size_t>(remaining)));
+      auto s = dest_buffer->set_size(read_count +
+                                      static_cast<int>(to_copy.size()));
       if (!s.ok()) return s;
-      std::memcpy(dest_buffer->get_mem_block() + read_count,
-                  pt_segment.data() + pt_offset, to_copy_count);
+      absl::c_copy(to_copy,
+                   BufferMemory(*dest_buffer).subspan(read_count).begin());
       pt_offset = 0;
       if (status.code() == absl::StatusCode::kOutOfRange &&
-          to_copy_count == pt_count)
+          to_copy.size() == available.size())
         return status;
-      read_count += to_copy_count;
+      read_count += static_cast<int>(to_copy.size());
       remaining = count - dest_buffer->size();
     } else {  // some other error happened
       return status;

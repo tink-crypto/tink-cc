@@ -80,6 +80,26 @@ class DummyRandomAccessStream : public RandomAccessStream {
   int ct_offset_;
 };
 
+// A RandomAccessStream whose size() reports `reported_size`, while PRead()
+// serves `content`. This models a ciphertext that is truncated after the
+// decrypting stream has read its size.
+class ShrunkRandomAccessStream : public RandomAccessStream {
+ public:
+  ShrunkRandomAccessStream(std::string content, int64_t reported_size)
+      : stream_(std::move(content)), reported_size_(reported_size) {}
+
+  absl::Status PRead(int64_t position, int count,
+                     crypto::tink::util::Buffer* dest_buffer) override {
+    return stream_.PRead(position, count, dest_buffer);
+  }
+
+  absl::StatusOr<int64_t> size() override { return reported_size_; }
+
+ private:
+  TestRandomAccessStream stream_;
+  int64_t reported_size_;
+};
+
 // Returns a ciphertext resulting from encryption of 'pt' with 'aad' as
 // associated data, using 'saead'.
 std::string GetCiphertext(StreamingAead* saead, absl::string_view pt,
@@ -367,6 +387,75 @@ TEST(DecryptingRandomAccessStreamTest, WrongCiphertext) {
     auto buffer = std::move(util::Buffer::New(chunk_size).value());
     auto status = dec_stream->PRead(position, chunk_size, buffer.get());
     EXPECT_THAT(status, StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
+TEST(DecryptingRandomAccessStreamTest, CiphertextTruncatedAfterInitialization) {
+  const int pt_size = 1000;
+  const int pt_segment_size = 100;
+  const int header_size = 10;
+  const int ct_offset = 0;
+  std::string plaintext = subtle::Random::GetRandomBytes(pt_size);
+  DummyStreamingAead saead(pt_segment_size, header_size, ct_offset);
+  std::string ct = GetCiphertext(&saead, plaintext, "some aad", ct_offset);
+  int ct_segment_size =
+      DummyStreamSegmentDecrypter(pt_segment_size, header_size, ct_offset)
+          .get_ciphertext_segment_size();
+  // Cut the ciphertext inside a segment that is not the last one, and at the
+  // boundary right after a segment that is not the last one.
+  for (int trunc_ct_size : {3 * ct_segment_size + 7, 3 * ct_segment_size,
+                            ct_segment_size}) {
+    for (int position : {0, 1, pt_segment_size, 2 * pt_segment_size + 5}) {
+      SCOPED_TRACE(absl::StrCat("trunc_ct_size = ", trunc_ct_size,
+                                ", position = ", position));
+      auto dec_stream_result = DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              pt_segment_size, header_size, ct_offset),
+          std::make_unique<ShrunkRandomAccessStream>(
+              ct.substr(0, trunc_ct_size), ct.size()));
+      ASSERT_THAT(dec_stream_result, IsOk());
+      auto dec_stream = std::move(dec_stream_result.value());
+      ASSERT_EQ(dec_stream->size().value(), pt_size);
+      int count = pt_size - position;
+      auto buffer = std::move(util::Buffer::New(count).value());
+      absl::Status status = dec_stream->PRead(position, count, buffer.get());
+      // A truncated ciphertext must be reported as an error, and whatever was
+      // written to the buffer must be the plaintext at that position.
+      EXPECT_THAT(status, StatusIs(absl::StatusCode::kInvalidArgument));
+      ASSERT_LE(buffer->size(), count);
+      EXPECT_EQ(absl::string_view(buffer->get_mem_block(), buffer->size()),
+                absl::string_view(plaintext).substr(position, buffer->size()));
+    }
+  }
+}
+
+TEST(DecryptingRandomAccessStreamTest, ReadAtEndAfterFullLastSegment) {
+  const int pt_segment_size = 100;
+  const int header_size = 10;
+  for (int ct_offset : {0, 5}) {
+    // The plaintext exactly fills the last segment.
+    for (int pt_size : {pt_segment_size - header_size - ct_offset,
+                        3 * pt_segment_size - header_size - ct_offset}) {
+      SCOPED_TRACE(absl::StrCat("ct_offset = ", ct_offset,
+                                ", pt_size = ", pt_size));
+      std::string plaintext = subtle::Random::GetRandomBytes(pt_size);
+      DummyStreamingAead saead(pt_segment_size, header_size, ct_offset);
+      auto dec_stream_result = DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              pt_segment_size, header_size, ct_offset),
+          GetCiphertextSource(&saead, plaintext, "some aad", ct_offset));
+      ASSERT_THAT(dec_stream_result, IsOk());
+      auto dec_stream = std::move(dec_stream_result.value());
+      ASSERT_EQ(dec_stream->size().value(), pt_size);
+      auto buffer = std::move(util::Buffer::New(10).value());
+      EXPECT_THAT(dec_stream->PRead(pt_size, 10, buffer.get()),
+                  StatusIs(absl::StatusCode::kOutOfRange));
+      EXPECT_EQ(buffer->size(), 0);
+      EXPECT_THAT(dec_stream->PRead(pt_size - 1, 10, buffer.get()),
+                  StatusIs(absl::StatusCode::kOutOfRange));
+      ASSERT_EQ(buffer->size(), 1);
+      EXPECT_EQ(buffer->get_mem_block()[0], plaintext.back());
+    }
   }
 }
 

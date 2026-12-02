@@ -56,7 +56,7 @@ if [[ "${IS_KOKORO}" == "true" ]]; then
   # multi-GB build outputs are not transferred back.
   trap cleanup EXIT
   source kokoro/testutils/cc_test_container_images.sh
-  CONTAINER_IMAGE="${TINK_CC_CMAKE_IMAGE}"
+  CONTAINER_IMAGE="${TINK_CC_CMAKE_WITH_INSTALLED_DEPS_IMAGE}"
   RUN_COMMAND_ARGS+=( -k "${TINK_GCR_SERVICE_KEY}" )
 fi
 readonly CONTAINER_IMAGE
@@ -92,7 +92,6 @@ set -euo pipefail
 export CCACHE_DIR="\$(pwd)/ccache"
 export CCACHE_NOREADONLY=true
 set -x
-./kokoro/testutils/install_cmake_deps.sh /usr/local
 
 rm -rf out out_install out_examples
 mkdir -p out out_install out_examples

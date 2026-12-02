@@ -64,16 +64,22 @@ tink_cc_library(
     aes_cmac_key_manager.cc
     aes_cmac_key_manager.h
   DEPS
+    tink::mac::aes_cmac_key
+    tink::mac::aes_cmac_parameters
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     tink::core::chunked_mac
     tink::core::key_type_manager
     tink::core::template_util
+    tink::core::insecure_secret_key_access
     tink::core::mac
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::mac::internal::aes_cmac_boringssl
     tink::mac::internal::chunked_mac_impl
-    tink::subtle::aes_cmac_boringssl
     tink::subtle::random
     tink::util::constants
     tink::util::secret_data
@@ -362,16 +368,18 @@ tink_cc_test(
   SRCS
     aes_cmac_key_manager_test.cc
   DEPS
+    tink::mac::aes_cmac_key
     tink::mac::aes_cmac_key_manager
+    tink::mac::aes_cmac_parameters
     GTest::gmock
     absl::status_matchers
+    absl::statusor
     tink::core::chunked_mac
+    tink::core::insecure_secret_key_access_testonly
     tink::core::mac
-    tink::subtle::aes_cmac_boringssl
-    tink::util::secret_data
-    tink::util::status
-    tink::util::statusor
-    tink::util::test_matchers
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::mac::internal::aes_cmac_boringssl
     tink::proto::aes_cmac_cc_proto
     tink::proto::tink_cc_proto
 )

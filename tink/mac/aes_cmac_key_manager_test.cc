@@ -15,19 +15,25 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "tink/mac/aes_cmac_key_manager.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "tink/chunked_mac.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/mac.h"
-#include "tink/subtle/aes_cmac_boringssl.h"
-#include "tink/util/secret_data.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
-#include "tink/util/test_matchers.h"
+#include "tink/mac/aes_cmac_key.h"
+#include "tink/mac/aes_cmac_parameters.h"
+#include "tink/mac/internal/aes_cmac_boringssl.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "proto/aes_cmac.pb.h"
 #include "proto/tink.pb.h"
 
@@ -43,6 +49,9 @@ using ::google::crypto::tink::AesCmacParams;
 using ::testing::Eq;
 using ::testing::Not;
 using ::testing::SizeIs;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 TEST(AesCmacKeyManagerTest, Basics) {
   EXPECT_THAT(AesCmacKeyManager().get_version(), Eq(0));
@@ -189,12 +198,19 @@ TEST(AesCmacKeyManagerTest, GetMacPrimitive) {
   auto mac_value_or = manager_mac_or.value()->ComputeMac("some plaintext");
   ASSERT_THAT(mac_value_or, IsOk());
 
-  auto direct_mac_or = subtle::AesCmacBoringSsl::New(
-      util::SecretDataFromStringView(key.key_value()), key.params().tag_size());
-  ASSERT_THAT(direct_mac_or, IsOk());
-  EXPECT_THAT(
-      direct_mac_or.value()->VerifyMac(mac_value_or.value(), "some plaintext"),
-      IsOk());
+  absl::StatusOr<AesCmacParameters> params =
+      AesCmacParameters::Create(key.key_value().size(), key.params().tag_size(),
+                                AesCmacParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<AesCmacKey> aes_cmac_key = AesCmacKey::Create(
+      *params, RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  ASSERT_THAT(aes_cmac_key, IsOk());
+  absl::StatusOr<std::unique_ptr<Mac>> direct_mac =
+      internal::NewAesCmacBoringSsl(*aes_cmac_key);
+  ASSERT_THAT(direct_mac, IsOk());
+  EXPECT_THAT((*direct_mac)->VerifyMac(mac_value_or.value(), "some plaintext"),
+              IsOk());
 }
 
 TEST(AesCmacKeyManagerTest, GetChunkedMacPrimitive) {
@@ -257,6 +273,68 @@ TEST(AesCmacKeyManagerTest, MixPrimitives) {
   ASSERT_THAT((*verification)->Update("abc"), IsOk());
   ASSERT_THAT((*verification)->Update("xyz"), IsOk());
   EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+}
+
+using AesCmacKeyManagerValidTagSizeTest = TestWithParam<uint32_t>;
+
+INSTANTIATE_TEST_SUITE_P(AesCmacKeyManagerValidTagSizeTestSuite,
+                         AesCmacKeyManagerValidTagSizeTest,
+                         Values(10, 11, 12, 13, 14, 15, 16),
+                         [](const TestParamInfo<uint32_t>& info) {
+                           return "TagSize" + std::to_string(info.param);
+                         });
+
+TEST_P(AesCmacKeyManagerValidTagSizeTest, GetMacPrimitive) {
+  const uint32_t tag_size = GetParam();
+  AesCmacKeyFormat format = ValidKeyFormat();
+  format.mutable_params()->set_tag_size(tag_size);
+  absl::StatusOr<AesCmacKeyProto> key = AesCmacKeyManager().CreateKey(format);
+  ASSERT_THAT(key, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      AesCmacKeyManager().GetPrimitive<Mac>(*key);
+  ASSERT_THAT(mac, IsOk());
+  absl::StatusOr<std::string> tag = (*mac)->ComputeMac("some plaintext");
+  ASSERT_THAT(tag, IsOk());
+  EXPECT_THAT(*tag, SizeIs(tag_size));
+  EXPECT_THAT((*mac)->VerifyMac(*tag, "some plaintext"), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      AesCmacKeyManager().GetPrimitive<ChunkedMac>(*key);
+  ASSERT_THAT(chunked_mac, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("some plaintext"), IsOk());
+  absl::StatusOr<std::string> chunked_tag = (*computation)->ComputeMac();
+  ASSERT_THAT(chunked_tag, IsOk());
+  EXPECT_THAT(*tag, Eq(*chunked_tag));
+}
+
+TEST(AesCmacKeyManagerTest, GetMacPrimitiveInvalidTagSize) {
+  AesCmacKeyFormat format = ValidKeyFormat();
+  absl::StatusOr<AesCmacKeyProto> valid_key =
+      AesCmacKeyManager().CreateKey(format);
+  ASSERT_THAT(valid_key, IsOk());
+
+  for (uint32_t invalid_tag_size :
+       {0u, 9u, 17u, 32u, 0x80000000u, std::numeric_limits<uint32_t>::max()}) {
+    AesCmacKeyProto key = *valid_key;
+    key.mutable_params()->set_tag_size(invalid_tag_size);
+    EXPECT_THAT(AesCmacKeyManager().GetPrimitive<Mac>(key), Not(IsOk()))
+        << "tag_size=" << invalid_tag_size;
+  }
+}
+
+TEST(AesCmacKeyManagerTest, GetMacPrimitiveInvalidKeySize) {
+  for (size_t invalid_key_size : {0, 15, 17, 31, 33}) {
+    AesCmacKeyProto key;
+    key.set_version(0);
+    key.set_key_value(std::string(invalid_key_size, 'a'));
+    *key.mutable_params() = ValidParams();
+    EXPECT_THAT(AesCmacKeyManager().GetPrimitive<Mac>(key), Not(IsOk()))
+        << "key_size=" << invalid_key_size;
+  }
 }
 
 }  // namespace

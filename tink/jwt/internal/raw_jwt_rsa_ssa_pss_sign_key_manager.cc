@@ -40,10 +40,10 @@
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/sig_util.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/util/validation.h"
 #include "proto/jwt_rsa_ssa_pss.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -138,12 +138,12 @@ RawJwtRsaSsaPssSignKeyManager::PublicKeySignFactory::Create(
   const RsaSsaPssPrivateKey& rsa_private_key =
       parsed_key.GetRsaSsaPssPrivateKey(GetPartialKeyAccess());
   ABSL_ASSIGN_OR_RETURN(std::unique_ptr<PublicKeySign> signer,
-                        subtle::RsaSsaPssSignBoringSsl::New(rsa_private_key));
+                        internal::NewRsaSsaPssSignBoringSsl(rsa_private_key));
   // To check that the key is correct, we sign a test message with private key
   // and verify with public key.
   ABSL_ASSIGN_OR_RETURN(
       std::unique_ptr<PublicKeyVerify> verifier,
-      subtle::RsaSsaPssVerifyBoringSsl::New(rsa_private_key.GetPublicKey()));
+      internal::NewRsaSsaPssVerifyBoringSsl(rsa_private_key.GetPublicKey()));
   absl::Status sign_verify_result = SignAndVerify(signer.get(), verifier.get());
   if (!sign_verify_result.ok()) {
     return absl::Status(absl::StatusCode::kInternal,

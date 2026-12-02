@@ -27,12 +27,12 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/util/test_util.h"
 #include "proto/common.pb.h"
 #include "proto/rsa_ssa_pss.pb.h"
@@ -161,7 +161,7 @@ TEST(RsaSsaPssVerifyKeyManagerTest, Create) {
       ToRsaSsaPssPublicKeyProto(private_key.GetPublicKey());
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> direct_signer_or =
-      subtle::RsaSsaPssSignBoringSsl::New(private_key);
+      internal::NewRsaSsaPssSignBoringSsl(private_key);
   ASSERT_THAT(direct_signer_or, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier_or =

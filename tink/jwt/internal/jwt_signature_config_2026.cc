@@ -73,6 +73,8 @@
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
@@ -82,8 +84,6 @@
 #include "tink/subtle/ecdsa_sign_boringssl.h"
 #include "tink/subtle/ecdsa_verify_boringssl.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 
 namespace crypto {
 namespace tink {
@@ -488,7 +488,7 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> NewRsaSsaPssSigner(
   if (!raw_rsa_ssa_pss_private_key.ok()) {
     return raw_rsa_ssa_pss_private_key.status();
   }
-  return subtle::RsaSsaPssSignBoringSsl::New(*raw_rsa_ssa_pss_private_key);
+  return internal::NewRsaSsaPssSignBoringSsl(*raw_rsa_ssa_pss_private_key);
 }
 
 absl::StatusOr<RsaSsaPssParameters> RawRsaSsaPssParamsFromJwtRsaSsaPssParams(
@@ -618,7 +618,7 @@ NewJwtRsaSsaPssVerifyInternal(
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>>
       rsa_ssa_pss_verify_boringssl =
-          subtle::RsaSsaPssVerifyBoringSsl::New(*rsa_ssa_pss_public_key);
+          internal::NewRsaSsaPssVerifyBoringSsl(*rsa_ssa_pss_public_key);
   if (!rsa_ssa_pss_verify_boringssl.ok()) {
     return rsa_ssa_pss_verify_boringssl.status();
   }

@@ -30,7 +30,7 @@
 #include "tink/jwt/raw_jwt.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 
 namespace crypto {
 namespace tink {
@@ -71,7 +71,7 @@ class JwtRsaSsaPssSignImpl : public JwtPublicKeySign {
 absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> NewJwtRsaSsaPssSign(
     const JwtRsaSsaPssPrivateKey& key) {
   absl::StatusOr<std::unique_ptr<PublicKeySign>> raw_signer =
-      subtle::RsaSsaPssSignBoringSsl::New(
+      internal::NewRsaSsaPssSignBoringSsl(
           key.GetRsaSsaPssPrivateKey(GetPartialKeyAccess()));
   if (!raw_signer.ok()) {
     return raw_signer.status();

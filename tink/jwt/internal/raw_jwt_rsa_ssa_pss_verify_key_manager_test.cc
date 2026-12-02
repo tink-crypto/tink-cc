@@ -32,7 +32,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/util/test_util.h"
 #include "proto/jwt_rsa_ssa_pss.pb.h"
 #include "proto/tink.pb.h"
@@ -140,7 +140,7 @@ TEST_P(RawJwtRsaSsaPssVerifyKeyManagerTestVectorTest, Create) {
       ToJwtRsaSsaPssPublicKeyProto(private_key.GetPublicKey());
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> direct_signer =
-      subtle::RsaSsaPssSignBoringSsl::New(
+      internal::NewRsaSsaPssSignBoringSsl(
           private_key.GetRsaSsaPssPrivateKey(GetPartialKeyAccess()));
   ASSERT_THAT(direct_signer, IsOk());
 

@@ -32,7 +32,7 @@
 #include "tink/jwt/verified_jwt.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 
 namespace crypto {
 namespace tink {
@@ -73,7 +73,7 @@ class JwtRsaSsaPssVerifyImpl : public JwtPublicKeyVerify {
 absl::StatusOr<std::unique_ptr<JwtPublicKeyVerify>> NewJwtRsaSsaPssVerify(
     const JwtRsaSsaPssPublicKey& key) {
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> raw_verifier =
-      subtle::RsaSsaPssVerifyBoringSsl::New(
+      internal::NewRsaSsaPssVerifyBoringSsl(
           key.GetRsaSsaPssPublicKey(GetPartialKeyAccess()));
   if (!raw_verifier.ok()) {
     return raw_verifier.status();

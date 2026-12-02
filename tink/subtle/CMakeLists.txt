@@ -251,37 +251,6 @@ tink_cc_library(
 )
 
 tink_cc_library(
-  NAME rsa_ssa_pss_verify_boringssl
-  SRCS
-    rsa_ssa_pss_verify_boringssl.h
-  DEPS
-    tink::subtle::common_enums
-    absl::statusor
-    absl::string_view
-    tink::core::public_key_verify
-    tink::internal::fips_utils
-    tink::signature::rsa_ssa_pss_public_key
-    tink::signature::internal::rsa_ssa_pss_verify_boringssl
-    tink::util::status
-    tink::util::statusor
-)
-
-tink_cc_library(
-  NAME rsa_ssa_pss_sign_boringssl
-  SRCS
-    rsa_ssa_pss_sign_boringssl.h
-  DEPS
-    tink::subtle::common_enums
-    absl::statusor
-    absl::string_view
-    tink::core::public_key_sign
-    tink::internal::fips_utils
-    tink::signature::rsa_ssa_pss_private_key
-    tink::signature::internal::rsa_ssa_pss_sign_boringssl
-    tink::util::statusor
-)
-
-tink_cc_library(
   NAME rsa_ssa_pkcs1_sign_boringssl
   SRCS
     rsa_ssa_pkcs1_sign_boringssl.h
@@ -1076,58 +1045,6 @@ tink_cc_test(
 )
 
 tink_cc_test(
-  NAME rsa_ssa_pss_verify_boringssl_test
-  SRCS
-    rsa_ssa_pss_verify_boringssl_test.cc
-  DATA
-    wycheproof::testvectors_v1
-  DEPS
-    tink::subtle::common_enums
-    tink::subtle::rsa_ssa_pss_verify_boringssl
-    GTest::gmock
-    absl::absl_check
-    absl::status
-    absl::status_macros
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    tink::core::big_integer
-    tink::core::partial_key_access
-    tink::core::public_key_verify
-    tink::internal::err_util
-    tink::internal::fips_utils
-    tink::internal::rsa_util
-    tink::internal::testing::wycheproof_util
-    tink::signature::rsa_ssa_pss_parameters
-    tink::signature::rsa_ssa_pss_private_key
-    tink::signature::rsa_ssa_pss_public_key
-    tink::signature::internal::testing::rsa_ssa_pss_test_vectors
-    tink::signature::internal::testing::signature_test_vector
-    tink::util::test_util
-)
-
-tink_cc_test(
-  NAME rsa_ssa_pss_sign_boringssl_test
-  SRCS
-    rsa_ssa_pss_sign_boringssl_test.cc
-  DEPS
-    tink::subtle::rsa_ssa_pss_sign_boringssl
-    tink::subtle::rsa_ssa_pss_verify_boringssl
-    GTest::gmock
-    absl::status
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    tink::core::public_key_sign
-    tink::core::public_key_verify
-    tink::internal::fips_utils
-    tink::signature::rsa_ssa_pss_parameters
-    tink::signature::rsa_ssa_pss_private_key
-    tink::signature::internal::testing::rsa_ssa_pss_test_vectors
-    tink::signature::internal::testing::signature_test_vector
-)
-
-tink_cc_test(
   NAME rsa_ssa_pkcs1_sign_boringssl_test
   SRCS
     rsa_ssa_pkcs1_sign_boringssl_test.cc
@@ -1399,10 +1316,8 @@ tink_cc_test(
     absl::statusor
     benchmark::benchmark_main
     tink::core::ec_point
-    tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_verify
-    tink::core::restricted_data
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
@@ -1456,7 +1371,6 @@ tink_cc_test(
   SRCS
     rsa_ssa_pss_sign_boringssl_benchmark.cc
   DEPS
-    tink::subtle::rsa_ssa_pss_sign_boringssl
     GTest::gmock
     absl::absl_check
     absl::statusor
@@ -1467,6 +1381,7 @@ tink_cc_test(
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector
+    tink::signature::subtle::create_rsa_ssa_pss_signer
 )
 
 tink_cc_test(
@@ -1474,8 +1389,6 @@ tink_cc_test(
   SRCS
     rsa_ssa_pss_verify_boringssl_benchmark.cc
   DEPS
-    tink::subtle::rsa_ssa_pss_sign_boringssl
-    tink::subtle::rsa_ssa_pss_verify_boringssl
     GTest::gmock
     absl::absl_check
     absl::status
@@ -1488,4 +1401,6 @@ tink_cc_test(
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector
+    tink::signature::subtle::create_rsa_ssa_pss_signer
+    tink::signature::subtle::create_rsa_ssa_pss_verifier
 )

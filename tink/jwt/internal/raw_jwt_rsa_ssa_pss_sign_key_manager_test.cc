@@ -38,7 +38,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "proto/jwt_rsa_ssa_pss.pb.h"
 #include "proto/tink.pb.h"
 
@@ -286,7 +286,7 @@ TEST_P(RawJwtRsaSsaPssSignKeyManagerTestVectorTest, Create) {
   ASSERT_THAT(signer, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier =
-      subtle::RsaSsaPssVerifyBoringSsl::New(
+      internal::NewRsaSsaPssVerifyBoringSsl(
           private_key.GetPublicKey().GetRsaSsaPssPublicKey(
               GetPartialKeyAccess()));
   ASSERT_THAT(direct_verifier, IsOk());
@@ -317,7 +317,7 @@ TEST(RawJwtRsaSsaPssSignKeyManagerTest, CreateWrongKey) {
           JwtRsaSsaPssParameters::Algorithm::kPs384)
           .key;
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier =
-      subtle::RsaSsaPssVerifyBoringSsl::New(
+      internal::NewRsaSsaPssVerifyBoringSsl(
           second_key.GetPublicKey().GetRsaSsaPssPublicKey(
               GetPartialKeyAccess()));
   ASSERT_THAT(direct_verifier, IsOk());

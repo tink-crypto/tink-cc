@@ -37,7 +37,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/util/validation.h"
 #include "proto/jwt_rsa_ssa_pss.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -86,7 +86,7 @@ RawJwtRsaSsaPssVerifyKeyManager::PublicKeyVerifyFactory::Create(
     const JwtRsaSsaPssPublicKeyProto& rsa_ssa_pss_public_key) const {
   ABSL_ASSIGN_OR_RETURN(JwtRsaSsaPssPublicKey public_key,
                         ParseJwtRsaSsaPssPublicKey(rsa_ssa_pss_public_key));
-  return subtle::RsaSsaPssVerifyBoringSsl::New(
+  return internal::NewRsaSsaPssVerifyBoringSsl(
       public_key.GetRsaSsaPssPublicKey(GetPartialKeyAccess()));
 }
 

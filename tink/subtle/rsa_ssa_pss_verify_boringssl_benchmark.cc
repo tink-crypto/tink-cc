@@ -29,8 +29,8 @@
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
+#include "tink/signature/subtle/create_rsa_ssa_pss_signer.h"
+#include "tink/signature/subtle/create_rsa_ssa_pss_verifier.h"
 
 namespace crypto {
 namespace tink {
@@ -57,10 +57,10 @@ void RsaSsaPssVerifyBenchmark(benchmark::State& state,
   }
   const RsaSsaPssPrivateKey& private_key = GetPrivateKey(variant);
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
-      RsaSsaPssSignBoringSsl::New(private_key);
+      CreateRsaSsaPssPublicKeySign(private_key);
   ABSL_CHECK_OK(signer.status());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      RsaSsaPssVerifyBoringSsl::New(private_key.GetPublicKey());
+      CreateRsaSsaPssPublicKeyVerify(private_key.GetPublicKey());
   ABSL_CHECK_OK(verifier.status());
 
   std::string data(state.range(0), 'x');

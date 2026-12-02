@@ -38,10 +38,10 @@
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pss_proto_serialization_impl.h"
+#include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 #include "tink/signature/sig_util.h"
-#include "tink/subtle/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/util/validation.h"
 #include "proto/rsa_ssa_pss.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -132,7 +132,7 @@ RsaSsaPssSignKeyManager::PublicKeySignFactory::Create(
   ABSL_ASSIGN_OR_RETURN(RsaSsaPssPrivateKey key,
                         ParseRsaSsaPssPrivateKeyWithNoPrefix(private_key));
   ABSL_ASSIGN_OR_RETURN(std::unique_ptr<PublicKeySign> signer,
-                        subtle::RsaSsaPssSignBoringSsl::New(key));
+                        internal::NewRsaSsaPssSignBoringSsl(key));
   // To check that the key is correct, we sign a test message with private key
   // and verify with public key.
   ABSL_ASSIGN_OR_RETURN(

@@ -351,7 +351,7 @@ tink_cc_library(
     tink::internal::serialization_registry
     tink::internal::ssl_unique_ptr
     tink::signature::internal::rsa_ssa_pss_proto_serialization_impl
-    tink::subtle::rsa_ssa_pss_sign_boringssl
+    tink::signature::internal::rsa_ssa_pss_sign_boringssl
     tink::util::constants
     tink::util::errors
     tink::util::protobuf_helper
@@ -394,7 +394,7 @@ tink_cc_library(
     tink::internal::serialization_registry
     tink::internal::ssl_unique_ptr
     tink::signature::internal::rsa_ssa_pss_proto_serialization_impl
-    tink::subtle::rsa_ssa_pss_verify_boringssl
+    tink::signature::internal::rsa_ssa_pss_verify_boringssl
     tink::util::constants
     tink::util::enums
     tink::util::errors
@@ -963,9 +963,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::signature::internal::rsa_ssa_pss_sign_boringssl
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector
-    tink::subtle::rsa_ssa_pss_sign_boringssl
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pss_cc_proto
@@ -1103,9 +1103,9 @@ tink_cc_test(
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
     tink::internal::ssl_unique_ptr
+    tink::signature::internal::rsa_ssa_pss_verify_boringssl
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector
-    tink::subtle::rsa_ssa_pss_verify_boringssl
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pss_cc_proto
     tink::proto::tink_cc_proto

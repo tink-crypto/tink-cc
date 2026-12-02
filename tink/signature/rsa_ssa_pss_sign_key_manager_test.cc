@@ -41,6 +41,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/public_key_sign_wrapper.h"
@@ -50,7 +51,6 @@
 #include "tink/signature/rsa_ssa_pss_proto_serialization.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
-#include "tink/subtle/rsa_ssa_pss_verify_boringssl.h"
 #include "proto/common.pb.h"
 #include "proto/rsa_ssa_pss.pb.h"
 #include "proto/tink.pb.h"
@@ -337,7 +337,7 @@ TEST(RsaSsaPssSignKeyManagerTest, Create) {
   const auto& private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
       *test_vector.signature_private_key);
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      subtle::RsaSsaPssVerifyBoringSsl::New(private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(private_key.GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 
@@ -357,7 +357,7 @@ TEST(RsaSsaPssSignKeyManagerTest, CreateWrongKey) {
   const auto& second_private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
       *internal::CreateWycheproof3072BitTestVector().signature_private_key);
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      subtle::RsaSsaPssVerifyBoringSsl::New(second_private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(second_private_key.GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 

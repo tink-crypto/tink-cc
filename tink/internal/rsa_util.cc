@@ -114,6 +114,13 @@ const BigInteger& GetRsaDefaultPublicExponent() {
 absl::Status NewRsaKeyPair(int modulus_size_in_bits, const BIGNUM* e,
                            RsaPrivateKey* private_key,
                            RsaPublicKey* public_key) {
+  if (modulus_size_in_bits < 0) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Modulus size must be non-negative, got ", modulus_size_in_bits));
+  }
+  ABSL_RETURN_IF_ERROR(
+      ValidateRsaModulusSize(static_cast<size_t>(modulus_size_in_bits)));
+
   internal::SslUniquePtr<RSA> rsa(RSA_new());
   if (rsa == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,

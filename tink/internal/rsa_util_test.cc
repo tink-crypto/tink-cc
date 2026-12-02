@@ -54,6 +54,9 @@ using ::testing::Ge;
 using ::testing::IsEmpty;
 using ::testing::Ne;
 using ::testing::Not;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 constexpr int kSslSuccess = 1;
 
@@ -158,6 +161,63 @@ TEST(RsaUtilTest, FailsOnLargeE) {
   EXPECT_THAT(NewRsaKeyPair(/*modulus_size_in_bits=*/2048, e.get(),
                             &private_key, &public_key),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+struct InvalidModulusSizeTestCase {
+  std::string test_name;
+  int modulus_size_in_bits;
+};
+
+class NewRsaKeyPairInvalidModulusSizeTest
+    : public TestWithParam<InvalidModulusSizeTestCase> {};
+
+TEST_P(NewRsaKeyPairInvalidModulusSizeTest, RejectsInvalidModulusSize) {
+  RsaPublicKey public_key;
+  RsaPrivateKey private_key;
+  internal::SslUniquePtr<BIGNUM> e(BN_new());
+  ASSERT_EQ(BN_set_word(e.get(), RSA_F4), kSslSuccess);
+
+  EXPECT_THAT(NewRsaKeyPair(GetParam().modulus_size_in_bits, e.get(),
+                            &private_key, &public_key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    InvalidModulusSizes, NewRsaKeyPairInvalidModulusSizeTest,
+    Values(InvalidModulusSizeTestCase{"Negative", -1},
+           InvalidModulusSizeTestCase{"TooSmall1024", 1024},
+           InvalidModulusSizeTestCase{"TooSmall2047", 2047}),
+    [](const TestParamInfo<InvalidModulusSizeTestCase>& info) {
+      return info.param.test_name;
+    });
+
+class ScopedFipsRestriction {
+ public:
+  ScopedFipsRestriction() : was_fips_enabled_(IsFipsModeEnabled()) {
+    SetFipsRestricted();
+  }
+  ScopedFipsRestriction(const ScopedFipsRestriction&) = delete;
+  ScopedFipsRestriction& operator=(const ScopedFipsRestriction&) = delete;
+  ~ScopedFipsRestriction() {
+    if (!was_fips_enabled_) {
+      UnSetFipsRestricted();
+    }
+  }
+
+ private:
+  const bool was_fips_enabled_;
+};
+
+TEST(RsaUtilTest, NewRsaKeyPairRejectsNonFipsModulusSizeInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  RsaPublicKey public_key;
+  RsaPrivateKey private_key;
+  internal::SslUniquePtr<BIGNUM> e(BN_new());
+  ASSERT_EQ(BN_set_word(e.get(), RSA_F4), kSslSuccess);
+
+  EXPECT_THAT(NewRsaKeyPair(/*modulus_size_in_bits=*/2560, e.get(),
+                            &private_key, &public_key),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 TEST(RsaUtilTest, KeyIsWellFormed) {

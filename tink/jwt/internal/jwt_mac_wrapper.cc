@@ -89,6 +89,10 @@ absl::Status Validate(PrimitiveSet<JwtMacInternal>* jwt_mac_set) {
                         "jwt_mac_set has no primary");
   }
   for (const auto* entry : jwt_mac_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "jwt_mac_set contains an entry without a primitive");
+    }
     if ((entry->get_output_prefix_type() != OutputPrefixType::RAW) &&
         (entry->get_output_prefix_type() != OutputPrefixType::TINK)) {
       return absl::Status(absl::StatusCode::kInvalidArgument,

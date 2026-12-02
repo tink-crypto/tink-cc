@@ -629,6 +629,23 @@ TEST_F(JwtMacSetWrapperWithMonitoringTest,
               Not(IsOk()));
 }
 
+TEST_F(JwtMacWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  PrimitiveSet<JwtMacInternal>::Builder mac_set_builder;
+  mac_set_builder.AddPrimaryPrimitive(
+      JwtMacImpl::Raw(std::make_unique<DummyMac>("mac0"), "jwtmac0"),
+      keyset_info.key_info(0));
+  absl::StatusOr<PrimitiveSet<JwtMacInternal>> built_set =
+      std::move(mac_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto mac_set =
+      std::make_unique<PrimitiveSet<JwtMacInternal>>(*std::move(built_set));
+  mac_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(JwtMacWrapper().Wrap(std::move(mac_set)).status(),
+              ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace jwt_internal
 }  // namespace tink

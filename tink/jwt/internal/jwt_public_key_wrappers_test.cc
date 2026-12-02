@@ -773,6 +773,45 @@ TEST_F(JwtPublicKeySetWrapperWithMonitoringTest,
               Not(IsOk()));
 }
 
+TEST_F(JwtPublicKeyWrappersTest, SignWrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  internal::PrimitiveSet<JwtPublicKeySignInternal>::Builder sign_set_builder;
+  sign_set_builder.AddPrimaryPrimitive(
+      JwtPublicKeySignImpl::Raw(std::make_unique<DummyPublicKeySign>("sign0"),
+                                "jwtsign0"),
+      keyset_info.key_info(0));
+  absl::StatusOr<internal::PrimitiveSet<JwtPublicKeySignInternal>> built_set =
+      std::move(sign_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto sign_set =
+      std::make_unique<internal::PrimitiveSet<JwtPublicKeySignInternal>>(
+          *std::move(built_set));
+  sign_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(JwtPublicKeySignWrapper().Wrap(std::move(sign_set)).status(),
+              ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(JwtPublicKeyWrappersTest, VerifyWrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  internal::PrimitiveSet<JwtPublicKeyVerifyInternal>::Builder
+      verify_set_builder;
+  verify_set_builder.AddPrimaryPrimitive(
+      JwtPublicKeyVerifyImpl::Raw(
+          std::make_unique<DummyPublicKeyVerify>("verify0"), "jwtverify0"),
+      keyset_info.key_info(0));
+  absl::StatusOr<internal::PrimitiveSet<JwtPublicKeyVerifyInternal>> built_set =
+      std::move(verify_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto verify_set =
+      std::make_unique<internal::PrimitiveSet<JwtPublicKeyVerifyInternal>>(
+          *std::move(built_set));
+  verify_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(JwtPublicKeyVerifyWrapper().Wrap(std::move(verify_set)).status(),
+              ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace jwt_internal
 }  // namespace tink

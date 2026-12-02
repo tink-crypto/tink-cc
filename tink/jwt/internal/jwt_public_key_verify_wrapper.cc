@@ -76,6 +76,11 @@ absl::Status Validate(
                         "jwt_verify_set must be non-NULL");
   }
   for (const auto* entry : jwt_verify_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "jwt_verify_set contains an entry without a primitive");
+    }
     if ((entry->get_output_prefix_type() != OutputPrefixType::RAW) &&
         (entry->get_output_prefix_type() != OutputPrefixType::TINK)) {
       return absl::Status(absl::StatusCode::kInvalidArgument,

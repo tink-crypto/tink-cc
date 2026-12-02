@@ -57,6 +57,8 @@ using ::absl_testing::StatusIs;
 using ::google::crypto::tink::AesGcmKey;
 using ::google::crypto::tink::AesGcmKeyFormat;
 using ::google::crypto::tink::KeyData;
+using ::testing::AllOf;
+using ::testing::HasSubstr;
 
 // A KeyTypeManager for AES-GCM key protos that returns fake Aead and CordAead
 // primitives, so that these tests do not depend on an AEAD implementation.
@@ -275,6 +277,44 @@ TEST(KeyTypeInfoStoreTest, AddAsymmetricKeyTypeManagersAlreadyExists) {
                     /*new_key_allowed=*/true),
                 IsOk());
   }
+}
+
+class OtherTestOnlyPublicKeyTypeManager : public TestOnlyPublicKeyTypeManager {
+ public:
+  const std::string& get_key_type() const override { return key_type_; }
+
+ private:
+  const std::string key_type_ =
+      "type.googleapis.com/google.crypto.tink.OtherTestOnlyPublicKey";
+};
+
+TEST(KeyTypeInfoStoreTest,
+     AddAsymmetricKeyTypeManagersWithDifferentPublicManagerFails) {
+  KeyTypeInfoStore store;
+  ASSERT_THAT(store.AddAsymmetricKeyTypeManagers(
+                  std::make_unique<TestOnlyPrivateKeyTypeManager>(),
+                  std::make_unique<TestOnlyPublicKeyTypeManager>(),
+                  /*new_key_allowed=*/true),
+              IsOk());
+  ASSERT_THAT(store.AddKeyTypeManager(
+                  std::make_unique<OtherTestOnlyPublicKeyTypeManager>(),
+                  /*new_key_allowed=*/true),
+              IsOk());
+
+  EXPECT_THAT(
+      store.AddAsymmetricKeyTypeManagers(
+          std::make_unique<TestOnlyPrivateKeyTypeManager>(),
+          std::make_unique<OtherTestOnlyPublicKeyTypeManager>(),
+          /*new_key_allowed=*/false),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               AllOf(HasSubstr("is already registered with"),
+                     HasSubstr("cannot be re-registered with"))));
+
+  // Verify the failed re-registration did not change `new_key_allowed`.
+  absl::StatusOr<KeyTypeInfoStore::Info*> private_info =
+      store.Get(TestOnlyPrivateKeyTypeManager().get_key_type());
+  ASSERT_THAT(private_info, IsOk());
+  EXPECT_EQ((*private_info)->new_key_allowed(), true);
 }
 
 TEST(KeyTypeInfoStoreTest, AddAsymmetricKeyTypeManagersAndChangeNewKeyAllowed) {

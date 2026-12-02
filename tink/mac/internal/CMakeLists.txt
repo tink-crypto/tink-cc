@@ -683,3 +683,22 @@ tink_cc_test(
     tink::mac::hmac_key
     tink::mac::hmac_parameters
 )
+
+tink_cc_test(
+  NAME aes_cmac_boringssl_benchmark
+  SRCS
+    aes_cmac_boringssl_benchmark.cc
+  DEPS
+    tink::mac::internal::aes_cmac_boringssl
+    GTest::gmock
+    absl::absl_check
+    absl::status
+    absl::statusor
+    benchmark::benchmark_main
+    tink::core::mac
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::internal::fips_utils
+    tink::mac::aes_cmac_key
+    tink::mac::aes_cmac_parameters
+)

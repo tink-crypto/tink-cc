@@ -416,6 +416,7 @@ tink_cc_library(
     tink::core::private_key
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     absl::core_headers
     absl::no_destructor
@@ -479,6 +480,7 @@ tink_cc_library(
     tink::core::keyset_handle
     tink::core::keyset_reader
     tink::core::keyset_writer
+    tink::core::rtti
     absl::flat_hash_map
     absl::absl_check
     absl::memory
@@ -751,6 +753,7 @@ tink_cc_library(
   DEPS
     tink::core::key
     tink::core::parameters
+    tink::core::rtti
     absl::flat_hash_map
     absl::any_invocable
     absl::statusor

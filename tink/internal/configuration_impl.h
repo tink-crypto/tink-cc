@@ -35,6 +35,7 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/key_manager.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
@@ -75,9 +76,9 @@ class ConfigurationImpl {
         primitive_getter_from_key = [&config](const Key& key)
         -> absl::StatusOr<std::unique_ptr<typename PW::InputPrimitive>> {
       auto it = config.primitive_getter_fn_map_.find(
-          std::tuple<std::type_index, std::type_index>(
-              std::type_index(typeid(typename PW::InputPrimitive)),
-              std::type_index(typeid(key))));
+          std::tuple<TypeIndex, TypeIndex>(
+              GetStaticTypeIndex<typename PW::InputPrimitive>(),
+              GetTypeIndex(key)));
       if (it != config.primitive_getter_fn_map_.end()) {
         const TypeErasedPrimitiveGetterFn& fn = it->second;
         absl::StatusOr<void*> value = fn(reinterpret_cast<const void*>(&key));
@@ -92,9 +93,10 @@ class ConfigurationImpl {
         // No matching primitive getter is found.
         return absl::Status(
             absl::StatusCode::kNotFound,
-            absl::StrCat("Primitive getter for (",
-                         typeid(typename PW::InputPrimitive).name(), ",",
-                         typeid(key).name(), ") not found."));
+            absl::StrCat(
+                "Primitive getter for (",
+                GetStaticTypeIndex<typename PW::InputPrimitive>().name(), ",",
+                GetTypeIndex(key).name(), ") not found."));
       }
     };
 
@@ -114,12 +116,13 @@ class ConfigurationImpl {
     }
 
     auto it = config.primitive_getter_fn_map_.find(
-        std::tuple<std::type_index, std::type_index>(
-            std::type_index(typeid(P)), std::type_index(typeid(K))));
+        std::tuple<TypeIndex, TypeIndex>(GetStaticTypeIndex<P>(),
+                                         GetStaticTypeIndex<K>()));
     if (it != config.primitive_getter_fn_map_.end()) {
       return absl::Status(absl::StatusCode::kAlreadyExists,
                           absl::StrCat("Primitive getter for ",
-                                       typeid(P).name(), " already exists."));
+                                       GetStaticTypeIndex<P>().name(),
+                                       " already exists."));
     }
 
     TypeErasedPrimitiveGetterFn wrapper_fn =
@@ -136,10 +139,9 @@ class ConfigurationImpl {
     };
 
     // Creates a pair to be inserted in the map.
-    std::pair<std::tuple<std::type_index, std::type_index>,
-              TypeErasedPrimitiveGetterFn>
-        map_entry{std::tuple<std::type_index, std::type_index>(
-                      std::type_index(typeid(P)), std::type_index(typeid(K))),
+    std::pair<std::tuple<TypeIndex, TypeIndex>, TypeErasedPrimitiveGetterFn>
+        map_entry{std::tuple<TypeIndex, TypeIndex>(GetStaticTypeIndex<P>(),
+                                                   GetStaticTypeIndex<K>()),
                   std::move(wrapper_fn)};
 
     config.primitive_getter_fn_map_.insert(std::move(map_entry));

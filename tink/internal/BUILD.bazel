@@ -942,6 +942,7 @@ cc_library(
         "//tink:parameters",
         "//tink:registry",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink:secret_key_access_token",
         "//tink/util:secret_proto",
         "//tink/util:statusor",
@@ -1179,6 +1180,7 @@ cc_library(
         "//tink:configuration",
         "//tink:key",
         "//tink:key_manager",
+        "//tink:rtti",
         "//tink/util:status",
         "//tink/util:statusor",
         "@abseil-cpp//absl/base:core_headers",
@@ -1355,6 +1357,7 @@ cc_library(
         "//tink:key_gen_configuration",
         "//tink:key_manager",
         "//tink:parameters",
+        "//tink:rtti",
         "//tink/util:status",
         "//tink/util:statusor",
         "@abseil-cpp//absl/base:core_headers",
@@ -1585,6 +1588,7 @@ cc_library(
     name = "configuration_helper",
     hdrs = ["configuration_helper.h"],
     deps = [
+        "//tink:rtti",
         "//tink/util:statusor",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/functional:any_invocable",
@@ -2093,6 +2097,7 @@ cc_library(
     hdrs = ["legacy_annotations.h"],
     deps = [
         "//tink:annotations",
+        "//tink:rtti",
         "@abseil-cpp//absl/container:flat_hash_map",
     ],
 )
@@ -2275,6 +2280,7 @@ cc_library(
         "//tink:annotations",
         "//tink:key_gen_configuration",
         "//tink:keyset_handle",
+        "//tink:rtti",
         "//tink/util:secret_proto",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/status:statusor",

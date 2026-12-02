@@ -28,6 +28,7 @@
 #include "tink/annotations.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
+#include "tink/rtti.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
 
@@ -78,7 +79,7 @@ class KeysetHandleAccess {
   static KeysetHandle Create(
       util::SecretProto<google::crypto::tink::Keyset> keyset,
       std::vector<std::shared_ptr<const KeysetHandle::Entry>> entries,
-      absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
+      absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>>
           annotations) {
     return KeysetHandle(std::move(keyset), std::move(entries),
                         std::move(annotations));

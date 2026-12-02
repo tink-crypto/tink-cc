@@ -43,6 +43,7 @@
 #include "tink/parameters.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
@@ -82,7 +83,7 @@ absl::StatusOr<ProtoParametersSerialization> ToProtoParametersSerialization(
   ABSL_RETURN_IF_ERROR(serialization.status());
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   if (proto_serialization == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
                         "Failed to serialize proto parameters.");
@@ -94,7 +95,7 @@ absl::StatusOr<ProtoParametersSerialization> ToProtoParametersSerialization(
 absl::StatusOr<ProtoParametersSerialization> SerializeLegacyParameters(
     const Parameters* params) {
   const LegacyProtoParameters* proto_params =
-      dynamic_cast<const LegacyProtoParameters*>(params);
+      DynamicCast<const LegacyProtoParameters*>(params);
   if (proto_params == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Failed to serialize legacy proto parameters.");
@@ -196,7 +197,7 @@ absl::StatusOr<SecretProto<Keyset::Key>> CreateKeysetKeyFromParameters(
 }
 
 absl::StatusOr<ProtoKeySerialization> SerializeLegacyKey(const Key* key) {
-  const LegacyProtoKey* proto_key = dynamic_cast<const LegacyProtoKey*>(key);
+  const LegacyProtoKey* proto_key = DynamicCast<const LegacyProtoKey*>(key);
   if (proto_key == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Failed to serialize legacy proto key.");

@@ -937,6 +937,7 @@ tink_cc_library(
     tink::core::parameters
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::util::secret_proto
     tink::util::statusor
@@ -1174,6 +1175,7 @@ tink_cc_library(
     tink::core::configuration
     tink::core::key
     tink::core::key_manager
+    tink::core::rtti
     tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto
@@ -1349,6 +1351,7 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::core::key_manager
     tink::core::parameters
+    tink::core::rtti
     tink::util::status
     tink::util::statusor
 )
@@ -1584,6 +1587,7 @@ tink_cc_library(
     absl::flat_hash_map
     absl::any_invocable
     absl::statusor
+    tink::core::rtti
     tink::util::statusor
 )
 
@@ -2087,6 +2091,7 @@ tink_cc_library(
   DEPS
     absl::flat_hash_map
     tink::core::annotations
+    tink::core::rtti
 )
 
 tink_cc_test(
@@ -2267,6 +2272,7 @@ tink_cc_library(
     tink::core::annotations
     tink::core::key_gen_configuration
     tink::core::keyset_handle
+    tink::core::rtti
     tink::util::secret_proto
     tink::proto::tink_cc_proto
 )

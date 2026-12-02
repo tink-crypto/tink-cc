@@ -51,6 +51,7 @@
 #include "tink/keyset_writer.h"
 #include "tink/legacy_get_keyset_info.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
@@ -265,7 +266,7 @@ class KeysetHandle {
   // annotations of type `T` are present.
   template <typename T>
   absl::StatusOr<const T&> GetAnnotations() const {
-    auto it = annotations_.find(typeid(T));
+    auto it = annotations_.find(GetStaticTypeIndex<T>());
     if (it == annotations_.end()) {
       return absl::NotFoundError("Annotations not found.");
     }
@@ -290,7 +291,7 @@ class KeysetHandle {
   // primitive corresponding to `type_index`. The caller takes ownership of the
   // returned object.
   absl::StatusOr<void*> GetPrimitiveVoid(const Configuration& config,
-                                         std::type_index type_index) const;
+                                         TypeIndex type_index) const;
 
   // Creates a handle that contains the given keyset.
   explicit KeysetHandle(util::SecretProto<google::crypto::tink::Keyset> keyset)
@@ -303,16 +304,14 @@ class KeysetHandle {
   // `annotations`.
   KeysetHandle(
       util::SecretProto<google::crypto::tink::Keyset> keyset,
-      absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-          annotations)
+      absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations)
       : keyset_(std::move(keyset)), annotations_(std::move(annotations)) {}
   // Creates a handle that contains the given `keyset`, `entries`, and
   // `annotations`.
   KeysetHandle(
       util::SecretProto<google::crypto::tink::Keyset> keyset,
       std::vector<std::shared_ptr<const Entry>> entries,
-      absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-          annotations)
+      absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations)
       : keyset_(std::move(keyset)),
         entries_(std::move(entries)),
         annotations_(std::move(annotations)) {}
@@ -369,8 +368,7 @@ class KeysetHandle {
   // If `entries_` is not empty, then it should contain exactly one key entry
   // for each key proto in `keyset_`.
   std::vector<std::shared_ptr<const Entry>> entries_;
-  absl::flat_hash_map<std::type_index,
-                      /*absl_nonnull - not yet supported*/ std::unique_ptr<Annotations>>
+  absl::flat_hash_map<TypeIndex, /*absl_nonnull - not yet supported*/ std::unique_ptr<Annotations>>
       annotations_;
 };
 
@@ -495,12 +493,12 @@ class KeysetHandleBuilder {
     if (annotations == nullptr) {
       annotations_status_ =
           absl::InvalidArgumentError("Annotations cannot be null.");
-    } else if (annotations_.contains(typeid(T))) {
+    } else if (annotations_.contains(GetStaticTypeIndex<T>())) {
       annotations_status_ = absl::InvalidArgumentError(
-          absl::StrCat("Annotations for type ", typeid(T).name(),
+          absl::StrCat("Annotations for type ", GetStaticTypeIndex<T>().name(),
                        " have already been added."));
     } else {
-      annotations_[typeid(T)] = std::move(annotations);
+      annotations_[GetStaticTypeIndex<T>()] = std::move(annotations);
     }
 
     return *this;
@@ -536,8 +534,7 @@ class KeysetHandleBuilder {
   absl::Status CheckIdAssignments();
 
   std::vector<KeysetHandleBuilder::Entry> entries_;
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations_;
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations_;
   absl::Status annotations_status_ = absl::OkStatus();
   bool build_called_ = false;
 };
@@ -549,7 +546,7 @@ template <class P>
 absl::StatusOr<std::unique_ptr<P>> KeysetHandle::GetPrimitive(
     const Configuration& config) const {
   absl::StatusOr<void*> primitive =
-      GetPrimitiveVoid(config, std::type_index(typeid(P)));
+      GetPrimitiveVoid(config, GetStaticTypeIndex<P>());
   if (!primitive.ok()) {
     return primitive.status();
   }

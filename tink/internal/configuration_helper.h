@@ -24,6 +24,7 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/functional/any_invocable.h"
 #include "absl/status/statusor.h"
+#include "tink/rtti.h"
 #include "tink/util/statusor.h"
 
 namespace crypto {
@@ -41,7 +42,7 @@ using TypeErasedPrimitiveGetterFn =
 
 // Stores a TypeErasedPrimitiveGetterFn for each given (Primitive, Key) pair.
 using PrimitiveGetterFnMap =
-    absl::flat_hash_map<std::tuple<std::type_index, std::type_index>,
+    absl::flat_hash_map<std::tuple<TypeIndex, TypeIndex>,
                         TypeErasedPrimitiveGetterFn>;
 
 }  // namespace internal

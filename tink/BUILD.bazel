@@ -434,6 +434,7 @@ cc_library(
         ":private_key",
         ":registry",
         ":restricted_data",
+        ":rtti",
         ":secret_key_access_token",
         "//proto:tink_cc_proto",
         "//tink/config:global_registry",
@@ -498,6 +499,7 @@ cc_library(
         ":keyset_handle",
         ":keyset_reader",
         ":keyset_writer",
+        ":rtti",
         "//proto:tink_cc_proto",
         "//tink/internal:keyset_handle_access",
         "//tink/util:errors",
@@ -753,6 +755,7 @@ cc_library(
     deps = [
         ":key",
         ":parameters",
+        ":rtti",
         "//tink/internal:key_type_info_store",
         "//tink/internal:serialization_registry",
         "@abseil-cpp//absl/container:flat_hash_map",

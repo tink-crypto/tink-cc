@@ -283,6 +283,49 @@ TEST_F(HybridEncryptSetWrapperWithMonitoringTest,
               StatusIs(absl::StatusCode::kInternal));
 }
 
+TEST_F(HybridEncryptSetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info = PopulateKeyInfo(
+      /*key_id=*/1234543, OutputPrefixType::TINK, KeyStatusType::ENABLED);
+  absl::StatusOr<PrimitiveSet<HybridEncrypt>> built_set =
+      PrimitiveSet<HybridEncrypt>::Builder()
+          .AddPrimaryPrimitive(std::make_unique<DummyHybridEncrypt>("hybrid0"),
+                               key_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto hybrid_encrypt_set =
+      std::make_unique<PrimitiveSet<HybridEncrypt>>(*std::move(built_set));
+  hybrid_encrypt_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(HybridEncryptWrapper().Wrap(std::move(hybrid_encrypt_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(HybridEncryptSetWrapperTest,
+       WrapFailsWhenNonPrimaryEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo primary_key_info = PopulateKeyInfo(
+      /*key_id=*/1234543, OutputPrefixType::TINK, KeyStatusType::ENABLED);
+  KeysetInfo::KeyInfo non_primary_key_info = PopulateKeyInfo(
+      /*key_id=*/726329, OutputPrefixType::TINK, KeyStatusType::ENABLED);
+  absl::StatusOr<PrimitiveSet<HybridEncrypt>> built_set =
+      PrimitiveSet<HybridEncrypt>::Builder()
+          .AddPrimaryPrimitive(std::make_unique<DummyHybridEncrypt>("hybrid0"),
+                               primary_key_info)
+          .AddPrimitive(std::make_unique<DummyHybridEncrypt>("hybrid1"),
+                        non_primary_key_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto hybrid_encrypt_set =
+      std::make_unique<PrimitiveSet<HybridEncrypt>>(*std::move(built_set));
+  for (auto* entry : hybrid_encrypt_set->get_all()) {
+    if (entry->get_key_id() == non_primary_key_info.key_id()) {
+      entry->ReleasePrimitive();
+    }
+  }
+
+  EXPECT_THAT(HybridEncryptWrapper().Wrap(std::move(hybrid_encrypt_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

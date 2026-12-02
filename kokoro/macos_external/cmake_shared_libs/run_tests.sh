@@ -69,6 +69,20 @@ if ! command -v ccache &> /dev/null; then
   brew install ccache
 fi
 
+# Install pkg-config and autotools if not available
+if ! command -v pkg-config &> /dev/null; then
+  brew install pkg-config
+fi
+if ! command -v autoreconf &> /dev/null; then
+  brew install autoconf
+fi
+if ! command -v automake &> /dev/null; then
+  brew install automake
+fi
+if ! brew list autoconf-archive &> /dev/null; then
+  brew install autoconf-archive
+fi
+
 export CCACHE_DIR="$(pwd)/ccache"
 mkdir -p "${CCACHE_DIR}"
 
@@ -105,3 +119,28 @@ EXAMPLES_EXTRA_CMAKE_ARGS=(
   -DTINK_USE_INSTALLED_TINK=ON
 )
 ./kokoro/testutils/run_cmake_tests.sh -o out_examples "${EXAMPLES_TMP_DIR}/examples" "${EXAMPLES_EXTRA_CMAKE_ARGS[@]}"
+
+EXAMPLES_PKG_CONFIG_PATH="$(pwd)/out_install/lib64/pkgconfig:$(pwd)/out_install/lib/pkgconfig:${DEPS_PREFIX}/lib64/pkgconfig:${DEPS_PREFIX}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+EXAMPLES_DYLD_LIBRARY_PATH="$(pwd)/out_install/lib64:$(pwd)/out_install/lib:${DEPS_PREFIX}/lib64:${DEPS_PREFIX}/lib${DYLD_LIBRARY_PATH:+:${DYLD_LIBRARY_PATH}}"
+mkdir -p "${EXAMPLES_TMP_DIR}/test_tmp"
+
+# Build and test the "bare Makefile" example.
+PKG_CONFIG_PATH="${EXAMPLES_PKG_CONFIG_PATH}" \
+  make -C "${EXAMPLES_TMP_DIR}/examples/mac" -j"$(sysctl -n hw.ncpu)"
+TEST_TMPDIR="${EXAMPLES_TMP_DIR}/test_tmp" DYLD_LIBRARY_PATH="${EXAMPLES_DYLD_LIBRARY_PATH}" \
+  "${EXAMPLES_TMP_DIR}/examples/mac/mac_cli_test.sh" \
+  "${EXAMPLES_TMP_DIR}/examples/mac/mac_cli" \
+  "${EXAMPLES_TMP_DIR}/examples/mac/mac_test_keyset.json"
+make -C "${EXAMPLES_TMP_DIR}/examples/mac" -j"$(sysctl -n hw.ncpu)" clean
+
+# Build and test the Autotools example.
+(
+  cd "${EXAMPLES_TMP_DIR}/examples/aead"
+  autoreconf -fi
+  PKG_CONFIG_PATH="${EXAMPLES_PKG_CONFIG_PATH}" \
+    ./configure
+  make -j"$(sysctl -n hw.ncpu)"
+  TEST_TMPDIR="${EXAMPLES_TMP_DIR}/test_tmp" DYLD_LIBRARY_PATH="${EXAMPLES_DYLD_LIBRARY_PATH}" \
+    ./aead_cli_test.sh ./aead_cli ./aead_test_keyset.json
+  make clean
+)

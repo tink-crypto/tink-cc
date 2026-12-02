@@ -82,7 +82,8 @@ readonly EXTRA_CMAKE_ARGS
 # 1. Sets up the ccache environment variables.
 # 2. Compiles and installs GoogleTest, Abseil, and Protobuf into /usr/local.
 # 3. Runs the main Tink C++ CMake tests and verifies installation.
-# 4. Runs the examples CMake tests against the installed Tink.
+# 4. Runs the examples CMake tests and standalone Makefile/Autotools builds
+#    against the installed Tink.
 # Both test suites are run in the same container instance to preserve the ccache
 # environment and installed dependencies, avoiding the overhead of starting a
 # second container.
@@ -91,17 +92,6 @@ set -euo pipefail
 export CCACHE_DIR="\$(pwd)/ccache"
 export CCACHE_NOREADONLY=true
 set -x
-if ! command -v pkg-config &> /dev/null; then
-  if [[ "\$(id -u)" -ne 0 ]]; then
-    echo "ERROR: pkg-config is required. Install pkg-config or set CONTAINER_IMAGE." >&2
-    exit 1
-  fi
-  # TODO(b/570488948): Remove once TINK_CC_CMAKE_IMAGE_HASH is updated to an
-  # image containing pkg-config.
-  apt-get update -o Acquire::Retries=3
-  DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    -o Acquire::Retries=3 pkg-config
-fi
 ./kokoro/testutils/install_cmake_deps.sh /usr/local
 
 rm -rf out out_install out_examples
@@ -129,6 +119,31 @@ EXAMPLES_EXTRA_CMAKE_ARGS=(
   -DTINK_USE_INSTALLED_TINK=ON
 )
 ./kokoro/testutils/run_cmake_tests.sh -o out_examples "\${EXAMPLES_TMP_DIR}/examples" "\${EXAMPLES_EXTRA_CMAKE_ARGS[@]}"
+
+EXAMPLES_PKG_CONFIG_PATH="\$(pwd)/out_install/lib64/pkgconfig:\$(pwd)/out_install/lib/pkgconfig:/usr/local/lib64/pkgconfig:/usr/local/lib/pkgconfig\${PKG_CONFIG_PATH:+:\${PKG_CONFIG_PATH}}"
+EXAMPLES_LD_LIBRARY_PATH="\$(pwd)/out_install/lib64:\$(pwd)/out_install/lib:/usr/local/lib64:/usr/local/lib\${LD_LIBRARY_PATH:+:\${LD_LIBRARY_PATH}}"
+mkdir -p "\${EXAMPLES_TMP_DIR}/test_tmp"
+
+# Build and test the "bare Makefile" example.
+PKG_CONFIG_PATH="\${EXAMPLES_PKG_CONFIG_PATH}" \\
+  make -C "\${EXAMPLES_TMP_DIR}/examples/mac" -j"\$(nproc)"
+TEST_TMPDIR="\${EXAMPLES_TMP_DIR}/test_tmp" LD_LIBRARY_PATH="\${EXAMPLES_LD_LIBRARY_PATH}" \\
+  "\${EXAMPLES_TMP_DIR}/examples/mac/mac_cli_test.sh" \\
+  "\${EXAMPLES_TMP_DIR}/examples/mac/mac_cli" \\
+  "\${EXAMPLES_TMP_DIR}/examples/mac/mac_test_keyset.json"
+make -C "\${EXAMPLES_TMP_DIR}/examples/mac" -j"\$(nproc)" clean
+
+# Build and test the Autotools example.
+(
+  cd "\${EXAMPLES_TMP_DIR}/examples/aead"
+  autoreconf -fi
+  PKG_CONFIG_PATH="\${EXAMPLES_PKG_CONFIG_PATH}" \\
+    ./configure
+  make -j"\$(nproc)"
+  TEST_TMPDIR="\${EXAMPLES_TMP_DIR}/test_tmp" LD_LIBRARY_PATH="\${EXAMPLES_LD_LIBRARY_PATH}" \\
+    ./aead_cli_test.sh ./aead_cli ./aead_test_keyset.json
+  make clean
+)
 EOF
 
 readonly RUN_COMMAND_ARGS

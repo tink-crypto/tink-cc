@@ -69,13 +69,19 @@ test_libraries() {
       *.so)
         local deps
         deps=$(
-          LD_LIBRARY_PATH="${ldpath}" ldd "${library}"
+          LD_LIBRARY_PATH="${ldpath}" ldd "${library}" | tee /dev/stderr
         )
-        if echo "${deps}" | grep 'not found'; then
-          return 1
-        fi
+        case "${deps}" in
+          *'not found'*)
+            echo "Missing dependency found in ${library}."
+            return 1
+            ;;
+          *)
+            ;;
+        esac
         ;;
       *.dylib)
+        DYLD_LIBRARY_PATH="${ldpath}" otool -L "${library}"
         # `otool -L` does not check for missing dependencies.
         #
         # For now, let's skip this check for .dylib, and just rely on the

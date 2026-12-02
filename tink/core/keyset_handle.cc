@@ -777,10 +777,16 @@ absl::StatusOr<uint32_t> KeysetHandle::AddKey(
 
 absl::StatusOr<std::vector<std::shared_ptr<const KeysetHandle::Entry>>>
 KeysetHandle::GetEntriesFromKeyset(const Keyset& keyset) {
+  return GetEntriesFromKeyset(keyset, KeyGenConfigGlobalRegistry());
+}
+
+absl::StatusOr<std::vector<std::shared_ptr<const KeysetHandle::Entry>>>
+KeysetHandle::GetEntriesFromKeyset(const Keyset& keyset,
+                                   const KeyGenConfiguration& config) {
   std::vector<std::shared_ptr<const Entry>> entries;
   for (const Keyset::Key& key : keyset.key()) {
     absl::StatusOr<const Entry> entry =
-        CreateEntry(key, keyset.primary_key_id());
+        CreateEntry(key, keyset.primary_key_id(), config);
     if (!entry.ok()) {
       return entry.status();
     }

@@ -962,6 +962,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::registry
     tink::core::restricted_data
+    tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
     absl::memory
@@ -973,12 +974,15 @@ tink_cc_test(
     tink::aead::aead_wrapper
     tink::config::global_registry
     tink::internal::key_gen_configuration_impl
+    tink::internal::key_parser
     tink::internal::legacy_annotations
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
+    tink::internal::mutable_serialization_registry
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
+    tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers

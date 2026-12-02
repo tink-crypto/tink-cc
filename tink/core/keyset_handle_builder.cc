@@ -211,7 +211,7 @@ absl::StatusOr<KeysetHandle> KeysetHandleBuilder::Build(
   }
   keyset->set_primary_key_id(*primary_id);
   absl::StatusOr<std::vector<std::shared_ptr<const KeysetHandle::Entry>>>
-      entries = KeysetHandle::GetEntriesFromKeyset(*keyset);
+      entries = KeysetHandle::GetEntriesFromKeyset(*keyset, config);
   if (!entries.ok()) {
     return entries.status();
   }

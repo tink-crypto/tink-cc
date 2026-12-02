@@ -37,12 +37,15 @@
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/key_parser.h"
 #include "tink/internal/legacy_annotations.h"
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/legacy_proto_parameters.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
+#include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_asymmetric_parameters.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
@@ -54,6 +57,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_key_access_token.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -93,6 +97,7 @@ using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 using ::testing::Test;
 using ::testing::TestWithParam;
@@ -1291,6 +1296,92 @@ TEST_F(KeysetHandleBuilderTest, AddAnnotationsNullThenValidFails) {
       .AddAnnotations(std::make_unique<FakeAnnotations>());
 
   EXPECT_THAT(builder.Build(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+absl::StatusOr<internal::LegacyProtoKey> CreateTestOnlyLegacyProtoKey() {
+  TestOnlyKey key_proto;
+  key_proto.set_version(0);
+  key_proto.set_key_value(std::string(kTestOnlyKeySizeInBytes, 'a'));
+  absl::StatusOr<internal::ProtoKeySerialization> serialization =
+      internal::ProtoKeySerialization::Create(
+          kTestOnlyKeyTypeUrl,
+          RestrictedData(key_proto.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
+          /*id_requirement=*/123);
+  if (!serialization.ok()) {
+    return serialization.status();
+  }
+  return internal::LegacyProtoKey::Create(*serialization,
+                                          InsecureSecretKeyAccess::Get());
+}
+
+class KeysetHandleBuilderConfigSerializationTest : public Test {
+ protected:
+  void SetUp() override {
+    internal::MutableSerializationRegistry::GlobalInstance().Reset();
+  }
+  void TearDown() override {
+    internal::MutableSerializationRegistry::GlobalInstance().Reset();
+    ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+  }
+};
+
+TEST_F(KeysetHandleBuilderConfigSerializationTest,
+       BuildUsesConfigSerializationRegistryForEntries) {
+  absl::StatusOr<internal::LegacyProtoKey> legacy_key =
+      CreateTestOnlyLegacyProtoKey();
+  ASSERT_THAT(legacy_key, IsOk());
+
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(
+      internal::RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+      IsOk());
+
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+              *legacy_key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build(config);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(dynamic_cast<const TestOnlySymmetricKey*>(
+                  handle->GetPrimary().GetKey().get()),
+              NotNull());
+}
+
+TEST_F(KeysetHandleBuilderConfigSerializationTest,
+       BuildPropagatesConfigKeyParserError) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  absl::StatusOr<internal::LegacyProtoKey> legacy_key =
+      CreateTestOnlyLegacyProtoKey();
+  ASSERT_THAT(legacy_key, IsOk());
+
+  internal::KeyParserImpl<internal::ProtoKeySerialization, TestOnlySymmetricKey>
+      failing_parser(
+          kTestOnlyKeyTypeUrl,
+          +[](const internal::ProtoKeySerialization&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<TestOnlySymmetricKey> {
+            return absl::Status(absl::StatusCode::kInternal,
+                                "config key parser failure");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeyParser(&failing_parser), IsOk());
+
+  EXPECT_THAT(
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+              *legacy_key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build(config)
+          .status(),
+      StatusIs(absl::StatusCode::kInternal, "config key parser failure"));
 }
 
 }  // namespace

@@ -330,6 +330,13 @@ class KeysetHandle {
   static absl::StatusOr<std::vector<std::shared_ptr<const Entry>>>
   GetEntriesFromKeyset(const google::crypto::tink::Keyset& keyset);
 
+  // Creates list of KeysetHandle::Entry entries derived from `keyset` in order,
+  // using `config`'s `SerializationRegistry` before falling back to the global
+  // serialization registry.
+  static absl::StatusOr<std::vector<std::shared_ptr<const Entry>>>
+  GetEntriesFromKeyset(const google::crypto::tink::Keyset& keyset,
+                       const crypto::tink::KeyGenConfiguration& config);
+
   // Creates KeysetHandle::Entry for `key`, which will be set to primary if
   // its key id equals `primary_key_id`.
   static absl::StatusOr<Entry> CreateEntry(

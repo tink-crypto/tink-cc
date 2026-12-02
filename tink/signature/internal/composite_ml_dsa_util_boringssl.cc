@@ -101,7 +101,10 @@ std::string ComputeCompositeMlDsaMessagePrime(absl::string_view label,
     // classical algorithms use `SHA512` as the pre-hash.
     md = EVP_sha512();
   }
-  absl::StatusOr<std::string> prehash = ComputeHash(message, *md);
+  absl::StatusOr<internal::Hasher> hasher = internal::Hasher::Create(*md);
+  ABSL_CHECK_OK(hasher);
+  ABSL_CHECK_OK(hasher->Update(message));
+  absl::StatusOr<absl::string_view> prehash = hasher->Finalize();
   ABSL_CHECK_OK(prehash);
   // Here len(ctx) is a single byte containing the length of the context.
   // Since we use an empty context, we set it to '\x00'.

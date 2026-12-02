@@ -163,6 +163,8 @@ absl::Status AddSignature(Configuration& config) {
 const Configuration& ConfigFips140_2() {
   static const Configuration* instance = [] {
     internal::SetFipsRestricted();
+    ABSL_CHECK_OK(internal::ChecksFipsCompatibility(
+        internal::FipsCompatibility::kRequiresBoringCrypto));
 
     static Configuration* config = new Configuration();
     ABSL_CHECK_OK(AddMac(*config));

@@ -155,6 +155,8 @@ absl::Status AddSignature(KeyGenConfiguration& config) {
 const KeyGenConfiguration& KeyGenConfigFips140_2() {
   static const KeyGenConfiguration* instance = [] {
     internal::SetFipsRestricted();
+    ABSL_CHECK_OK(internal::ChecksFipsCompatibility(
+        internal::FipsCompatibility::kRequiresBoringCrypto));
 
     static KeyGenConfiguration* config = new KeyGenConfiguration();
     ABSL_CHECK_OK(AddMac(*config));

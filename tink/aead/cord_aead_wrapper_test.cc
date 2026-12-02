@@ -224,6 +224,51 @@ TEST(AeadSetWrapperTest, WrapperEncryptBadDecrypt) {
                        testing::HasSubstr("decryption failed")));
 }
 
+TEST(AeadSetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info_0;
+  key_info_0.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info_0.set_key_id(1234543);
+  key_info_0.set_status(KeyStatusType::ENABLED);
+  KeysetInfo::KeyInfo key_info_1;
+  key_info_1.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info_1.set_key_id(42);
+  key_info_1.set_status(KeyStatusType::ENABLED);
+
+  {
+    auto builder = PrimitiveSet<CordAead>::Builder();
+    builder.AddPrimaryPrimitive(std::make_unique<DummyCordAead>("aead0"),
+                                key_info_0);
+    absl::StatusOr<PrimitiveSet<CordAead>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto aead_set =
+        std::make_unique<PrimitiveSet<CordAead>>(*std::move(built_set));
+    aead_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(CordAeadWrapper().Wrap(std::move(aead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    auto builder = PrimitiveSet<CordAead>::Builder();
+    builder.AddPrimaryPrimitive(std::make_unique<DummyCordAead>("aead0"),
+                                key_info_0);
+    builder.AddPrimitive(std::make_unique<DummyCordAead>("aead1"), key_info_1);
+    absl::StatusOr<PrimitiveSet<CordAead>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto aead_set =
+        std::make_unique<PrimitiveSet<CordAead>>(*std::move(built_set));
+    for (auto* entry : aead_set->get_all()) {
+      if (entry->get_key_id() == 42) {
+        entry->ReleasePrimitive();
+      }
+    }
+
+    EXPECT_THAT(CordAeadWrapper().Wrap(std::move(aead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

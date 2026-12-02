@@ -281,6 +281,51 @@ TEST(ZeroCopyAeadWrapperTest, EncryptBadDecrypt) {
   EXPECT_EQ(plaintext.status().code(), absl::StatusCode::kInvalidArgument);
 }
 
+TEST(ZeroCopyAeadWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info_0;
+  key_info_0.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info_0.set_key_id(1234543);
+  key_info_0.set_status(KeyStatusType::ENABLED);
+  KeysetInfo::KeyInfo key_info_1;
+  key_info_1.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info_1.set_key_id(42);
+  key_info_1.set_status(KeyStatusType::ENABLED);
+
+  {
+    PrimitiveSet<ZeroCopyAead>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<MockZeroCopyAead>(),
+                                key_info_0);
+    absl::StatusOr<PrimitiveSet<ZeroCopyAead>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto aead_set =
+        std::make_unique<PrimitiveSet<ZeroCopyAead>>(*std::move(built_set));
+    aead_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(ZeroCopyAeadWrapper().Wrap(std::move(aead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<ZeroCopyAead>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<MockZeroCopyAead>(),
+                                key_info_0);
+    builder.AddPrimitive(std::make_unique<MockZeroCopyAead>(), key_info_1);
+    absl::StatusOr<PrimitiveSet<ZeroCopyAead>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto aead_set =
+        std::make_unique<PrimitiveSet<ZeroCopyAead>>(*std::move(built_set));
+    for (auto* entry : aead_set->get_all()) {
+      if (entry->get_key_id() == 42) {
+        entry->ReleasePrimitive();
+      }
+    }
+
+    EXPECT_THAT(ZeroCopyAeadWrapper().Wrap(std::move(aead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

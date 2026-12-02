@@ -42,6 +42,12 @@ absl::Status Validate(internal::PrimitiveSet<CordAead>* aead_set) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "aead_set has no primary");
   }
+  for (const auto* entry : aead_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "aead_set contains an entry without a primitive");
+    }
+  }
   return absl::OkStatus();
 }
 

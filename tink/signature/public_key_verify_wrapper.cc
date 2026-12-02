@@ -62,6 +62,13 @@ absl::Status Validate(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "public_key_verify_set has no primary");
   }
+  for (const auto* entry : public_key_verify_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "public_key_verify_set contains an entry without a primitive");
+    }
+  }
   return absl::OkStatus();
 }
 

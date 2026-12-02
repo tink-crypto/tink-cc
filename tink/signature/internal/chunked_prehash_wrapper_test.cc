@@ -270,6 +270,24 @@ TEST(ChunkedPrehashWrapperTest, WrapWithWithIdRequirementPrimary) {
       IsOkAndHolds(absl::StrCat(HexDecodeOrDie("ff0000007b"), "edcba")));
 }
 
+TEST(ChunkedPrehashWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_key_id(0x7b);
+  key_info.set_status(KeyStatusType::ENABLED);
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> built_set =
+      PrimitiveSet<ChunkedPrehash>::Builder()
+          .AddPrimaryPrimitive(std::make_unique<ReverseChunkedHash>(), key_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<ChunkedPrehash>>(*std::move(built_set));
+  prehash_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(ChunkedPrehashWrapper().Wrap(std::move(prehash_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

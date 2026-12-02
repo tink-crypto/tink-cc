@@ -47,6 +47,10 @@ absl::Status Validate(PrimitiveSet<Prehash>* prehash_set) {
                         "prehash_set must have a primary");
   }
   for (const auto& primitive : prehash_set->get_all()) {
+    if (!primitive->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "prehash_set contains an entry without a primitive");
+    }
     if (primitive->get_output_prefix_type() == OutputPrefixType::RAW) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,

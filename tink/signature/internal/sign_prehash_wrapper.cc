@@ -50,6 +50,11 @@ absl::Status Validate(PrimitiveSet<SignPrehash>* prehash_sign_set) {
   }
 
   for (const auto& primitive : prehash_sign_set->get_all()) {
+    if (!primitive->has_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "prehash_sign_set contains an entry without a primitive");
+    }
     if (primitive->get_output_prefix_type() == OutputPrefixType::RAW) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,

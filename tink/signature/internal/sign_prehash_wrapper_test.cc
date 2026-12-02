@@ -437,6 +437,23 @@ TEST_P(SignPrehashWrapperWycheproofTest,
   }
 }
 
+TEST(SignPrehashWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(OutputPrefixType::WITH_ID_REQUIREMENT);
+  key_info.set_key_id(0x7b);
+  key_info.set_status(KeyStatusType::ENABLED);
+  absl::StatusOr<PrimitiveSet<SignPrehash>> built_set =
+      PrimitiveSet<SignPrehash>::Builder()
+          .AddPrimaryPrimitive(std::make_unique<ReverseSign>(), key_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto sign_set =
+      std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(built_set));
+  sign_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(SignPrehashWrapper().Wrap(std::move(sign_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
 
 }  // namespace
 }  // namespace internal

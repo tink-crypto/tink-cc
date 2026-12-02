@@ -81,79 +81,95 @@ absl::StatusOr<SslUniquePtr<EC_KEY>> BuildEcKey(EllipticCurveType curve,
   return key;
 }
 
-class EcdsaVerifyBoringSslImpl : public PublicKeyVerify {
+// Holds ECDSA verification state shared by unprefixed and prefixed verifiers.
+class EcdsaVerifyCore {
  public:
-  static constexpr crypto::tink::internal::FipsCompatibility kFipsStatus =
-      crypto::tink::internal::FipsCompatibility::kRequiresBoringCrypto;
+  EcdsaVerifyCore(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+                  EcdsaSignatureEncoding encoding)
+      : key_(std::move(key)), hash_(hash), encoding_(encoding) {}
 
-  EcdsaVerifyBoringSslImpl(internal::SslUniquePtr<EC_KEY> key,
-                           const EVP_MD* hash, EcdsaSignatureEncoding encoding,
-                           absl::string_view output_prefix,
-                           absl::string_view message_suffix)
-      : key_(std::move(key)),
-        hash_(hash),
-        encoding_(encoding),
-        output_prefix_(output_prefix),
-        message_suffix_(message_suffix) {}
+  absl::Status VerifyWithoutPrefix(absl::string_view signature,
+                                   absl::string_view data,
+                                   bool append_null_byte) const {
+    // BoringSSL expects a non-null pointer for data,
+    // regardless of whether the size is 0.
+    data = EnsureStringNonNull(data);
 
-  absl::Status Verify(absl::string_view signature,
-                      absl::string_view data) const override;
+    ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*hash_));
+    ABSL_RETURN_IF_ERROR(hasher.Update(data));
+    if (append_null_byte) {
+      ABSL_RETURN_IF_ERROR(hasher.Update(absl::string_view("\0", 1)));
+    }
+    ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+
+    absl::string_view der_sig = EnsureStringNonNull(signature);
+    std::string converted_der_sig;
+    if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
+      const EC_GROUP* group = EC_KEY_get0_group(key_.get());
+      ABSL_ASSIGN_OR_RETURN(converted_der_sig,
+                            EcSignatureIeeeToDer(group, signature));
+      der_sig = converted_der_sig;
+    }
+
+    if (1 != ECDSA_verify(
+                 0 /* unused */,
+                 reinterpret_cast<const uint8_t*>(digest.data()), digest.size(),
+                 reinterpret_cast<const uint8_t*>(der_sig.data()),
+                 der_sig.size(), key_.get())) {
+      return absl::InvalidArgumentError("Signature is not valid.");
+    }
+    return absl::OkStatus();
+  }
 
  private:
-  absl::Status VerifyWithoutPrefix(absl::string_view signature,
-                                   absl::string_view data) const;
-
-  internal::SslUniquePtr<EC_KEY> key_;
-  const EVP_MD* hash_;  // Owned by BoringSSL.
-  EcdsaSignatureEncoding encoding_;
-  const std::string output_prefix_;
-  const std::string message_suffix_;
+  SslUniquePtr<EC_KEY> key_;
+  const EVP_MD* const hash_;  // Owned by BoringSSL.
+  const EcdsaSignatureEncoding encoding_;
 };
 
-absl::Status EcdsaVerifyBoringSslImpl::VerifyWithoutPrefix(
-    absl::string_view signature, absl::string_view data) const {
-  // BoringSSL expects a non-null pointer for data,
-  // regardless of whether the size is 0.
-  data = internal::EnsureStringNonNull(data);
+class EcdsaVerifyBoringSslImpl final : public PublicKeyVerify {
+ public:
+  static constexpr FipsCompatibility kFipsStatus =
+      FipsCompatibility::kRequiresBoringCrypto;
 
-  // Compute the digest.
-  ABSL_ASSIGN_OR_RETURN(internal::Hasher hasher,
-                        internal::Hasher::Create(*hash_));
-  ABSL_RETURN_IF_ERROR(hasher.Update(data));
-  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
-  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+  EcdsaVerifyBoringSslImpl(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+                           EcdsaSignatureEncoding encoding)
+      : core_(std::move(key), hash, encoding) {}
 
-  absl::string_view der_sig = internal::EnsureStringNonNull(signature);
-  std::string converted_der_sig;
-  if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
-    const EC_GROUP* group = EC_KEY_get0_group(key_.get());
-    ABSL_ASSIGN_OR_RETURN(converted_der_sig,
-                          EcSignatureIeeeToDer(group, signature));
-    der_sig = converted_der_sig;
+  absl::Status Verify(absl::string_view signature,
+                      absl::string_view data) const override {
+    return core_.VerifyWithoutPrefix(signature, data,
+                                     /*append_null_byte=*/false);
   }
 
-  // Verify the signature.
-  if (1 != ECDSA_verify(
-               0 /* unused */, reinterpret_cast<const uint8_t*>(digest.data()),
-               digest.size(), reinterpret_cast<const uint8_t*>(der_sig.data()),
-               der_sig.size(), key_.get())) {
-    // signature is invalid
-    return absl::InvalidArgumentError("Signature is not valid.");
-  }
-  // signature is valid
-  return absl::OkStatus();
-}
+ private:
+  const EcdsaVerifyCore core_;
+};
 
-absl::Status EcdsaVerifyBoringSslImpl::Verify(absl::string_view signature,
-                                              absl::string_view data) const {
-  if (output_prefix_.empty() && message_suffix_.empty()) {
-    return VerifyWithoutPrefix(signature, data);
+// Handles Tink output-prefix and legacy '\0'-suffix framing separately so
+// unprefixed verifiers do not carry unused prefix/suffix state.
+class EcdsaVerifyWithPrefix final : public PublicKeyVerify {
+ public:
+  EcdsaVerifyWithPrefix(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+                        EcdsaSignatureEncoding encoding,
+                        absl::string_view output_prefix, bool append_null_byte)
+      : core_(std::move(key), hash, encoding),
+        output_prefix_(output_prefix),
+        append_null_byte_(append_null_byte) {}
+
+  absl::Status Verify(absl::string_view signature,
+                      absl::string_view data) const override {
+    if (!absl::ConsumePrefix(&signature, output_prefix_)) {
+      return absl::InvalidArgumentError("OutputPrefix does not match");
+    }
+    return core_.VerifyWithoutPrefix(signature, data, append_null_byte_);
   }
-  if (!absl::ConsumePrefix(&signature, output_prefix_)) {
-    return absl::InvalidArgumentError("OutputPrefix does not match");
-  }
-  return VerifyWithoutPrefix(signature, data);
-}
+
+ private:
+  const EcdsaVerifyCore core_;
+  const std::string output_prefix_;
+  const bool append_null_byte_;
+};
 
 }  // namespace
 
@@ -182,13 +198,16 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEcdsaVerifyBoringSsl(
           public_key.GetPublicPoint(GetPartialKeyAccess()).GetX().GetValue(),
           public_key.GetPublicPoint(GetPartialKeyAccess()).GetY().GetValue()));
 
-  return std::make_unique<EcdsaVerifyBoringSslImpl>(
-      std::move(key), hash, converted_signature_encoding,
-      public_key.GetOutputPrefix(),
-      public_key.GetParameters().GetVariant() ==
-              EcdsaParameters::Variant::kLegacy
-          ? std::string(1, 0)
-          : "");
+  const absl::string_view output_prefix = public_key.GetOutputPrefix();
+  const bool append_null_byte = public_key.GetParameters().GetVariant() ==
+                                EcdsaParameters::Variant::kLegacy;
+  if (output_prefix.empty() && !append_null_byte) {
+    return std::make_unique<EcdsaVerifyBoringSslImpl>(
+        std::move(key), hash, converted_signature_encoding);
+  }
+  return std::make_unique<EcdsaVerifyWithPrefix>(
+      std::move(key), hash, converted_signature_encoding, output_prefix,
+      append_null_byte);
 }
 
 }  // namespace internal

@@ -2122,12 +2122,15 @@ tink_cc_test(
     absl::statusor
     absl::strings
     absl::string_view
+    tink::core::partial_key_access
     tink::core::public_key_verify
     tink::internal::fips_utils
+    tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::signature_test_vector
+    tink::util::test_util
 )
 
 tink_cc_library(

@@ -400,6 +400,7 @@ cc_library(
     name = "config_2026",
     srcs = ["config_2026.cc"],
     hdrs = ["config_2026.h"],
+    visibility = ["//visibility:public"],
     deps = [
         "//tink:configuration",
         "//tink/keyderivation/internal:config_2026",
@@ -411,9 +412,39 @@ cc_library(
     name = "key_gen_config_2026",
     srcs = ["key_gen_config_2026.cc"],
     hdrs = ["key_gen_config_2026.h"],
+    visibility = ["//visibility:public"],
     deps = [
         "//tink:key_gen_configuration",
         "//tink/keyderivation/internal:key_gen_config_2026",
         "@abseil-cpp//absl/log:absl_check",
+    ],
+)
+
+cc_test(
+    name = "config_2026_test",
+    srcs = ["config_2026_test.cc"],
+    deps = [
+        ":config_2026",
+        ":key_gen_config_2026",
+        ":keyset_deriver",
+        ":prf_based_key_derivation_key",
+        ":prf_based_key_derivation_parameters",
+        "//proto:prf_based_deriver_cc_proto",
+        "//proto:tink_cc_proto",
+        "//tink:aead",
+        "//tink:key_status",
+        "//tink:keyset_handle",
+        "//tink:partial_key_access",
+        "//tink:registry",
+        "//tink:restricted_data",
+        "//tink/aead:aead_key_templates",
+        "//tink/aead:aes_gcm_parameters",
+        "//tink/aead:config_2026",
+        "//tink/prf:hkdf_prf_key",
+        "//tink/prf:hkdf_prf_parameters",
+        "//tink/prf:prf_key_templates",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@googletest//:gtest_main",
     ],
 )

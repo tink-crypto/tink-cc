@@ -144,6 +144,7 @@ cc_library(
     name = "v0",
     hdrs = ["v0.h"],
     tags = ["requires_boringcrypto_update"],
+    visibility = ["//visibility:public"],
     deps = [
         ":config_2026",
         "//tink:configuration",
@@ -155,6 +156,7 @@ cc_library(
     name = "key_gen_v0",
     hdrs = ["key_gen_v0.h"],
     tags = ["requires_boringcrypto_update"],
+    visibility = ["//visibility:public"],
     deps = [
         ":key_gen_config_2026",
         "//tink:key_gen_configuration",
@@ -332,6 +334,7 @@ cc_library(
     srcs = ["config_2026.cc"],
     hdrs = ["config_2026.h"],
     tags = ["requires_boringcrypto_update"],
+    visibility = ["//visibility:public"],
     deps = [
         "//tink:configuration",
         "//tink/aead/internal:config_2026",

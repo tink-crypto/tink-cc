@@ -413,3 +413,32 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::keyderivation::internal::key_gen_config_2026
 )
+
+tink_cc_test(
+  NAME config_2026_test
+  SRCS
+    config_2026_test.cc
+  DEPS
+    tink::keyderivation::config_2026
+    tink::keyderivation::key_gen_config_2026
+    tink::keyderivation::keyset_deriver
+    tink::keyderivation::prf_based_key_derivation_key
+    tink::keyderivation::prf_based_key_derivation_parameters
+    GTest::gmock
+    absl::status_matchers
+    absl::statusor
+    tink::core::aead
+    tink::core::key_status
+    tink::core::keyset_handle
+    tink::core::partial_key_access
+    tink::core::registry
+    tink::core::restricted_data
+    tink::aead::aead_key_templates
+    tink::aead::aes_gcm_parameters
+    tink::aead::config_2026
+    tink::prf::hkdf_prf_key
+    tink::prf::hkdf_prf_parameters
+    tink::prf::prf_key_templates
+    tink::proto::prf_based_deriver_cc_proto
+    tink::proto::tink_cc_proto
+)

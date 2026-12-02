@@ -86,6 +86,10 @@ class Wrapper : public PrimitiveWrapper<InputPrimitive, OutputPrimitive> {
       const override {
     auto result = std::make_unique<OutputPrimitive>();
     for (const auto* entry : primitive_set->get_all()) {
+      if (!entry->has_primitive()) {
+        return absl::Status(absl::StatusCode::kInvalidArgument,
+                            "Entry has no primitive.");
+      }
       (*result).push_back(
           std::make_pair(entry->get_key_id(), entry->get_primitive()));
       if (entry->get_key_id() == primitive_set->get_primary()->get_key_id()) {
@@ -903,6 +907,26 @@ TEST(UntypedKeysetWrapperImplTest, WrapVoidWithConcreteKeysetWrapperImpl) {
   EXPECT_THAT(*wrapped,
               UnorderedElementsAre(Pair(111, "one"), Pair(222, "two (primary)"),
                                    Pair(333, "three")));
+}
+
+TEST(KeysetWrapperImplWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  google::crypto::tink::KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(111);
+  key_info.set_output_prefix_type(google::crypto::tink::OutputPrefixType::TINK);
+  key_info.set_status(google::crypto::tink::KeyStatusType::ENABLED);
+
+  PrimitiveSet<InputPrimitive>::Builder builder;
+  builder.AddPrimaryPrimitive(std::make_unique<InputPrimitive>("one"),
+                              key_info);
+  absl::StatusOr<PrimitiveSet<InputPrimitive>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto primitive_set =
+      std::make_unique<PrimitiveSet<InputPrimitive>>(*std::move(built_set));
+  primitive_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(Wrapper().Wrap(std::move(primitive_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

@@ -263,8 +263,12 @@ class AeadVariantWrapper : public PrimitiveWrapper<AeadVariant, AeadVariant> {
  public:
   absl::StatusOr<std::unique_ptr<AeadVariant>> Wrap(
       std::unique_ptr<PrimitiveSet<AeadVariant>> primitive_set) const override {
-    return std::make_unique<AeadVariant>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<AeadVariant>(primary->get_primitive().get());
   }
 };
 
@@ -273,8 +277,12 @@ class AeadVariantToStringWrapper
  public:
   absl::StatusOr<std::unique_ptr<std::string>> Wrap(
       std::unique_ptr<PrimitiveSet<AeadVariant>> primitive_set) const override {
-    return std::make_unique<std::string>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<std::string>(primary->get_primitive().get());
   }
 };
 
@@ -2068,6 +2076,41 @@ TEST_F(RegistryImplTest, CannotRegisterNullFactory) {
   ASSERT_THAT(registry_impl.GetMonitoringClientFactory(), Not(IsNull()));
   EXPECT_THAT(registry_impl.RegisterMonitoringClientFactory(nullptr),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(RegistryImplTest, WrappersFailWhenEntryHasNoPrimitive) {
+  google::crypto::tink::KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1);
+  key_info.set_output_prefix_type(google::crypto::tink::OutputPrefixType::TINK);
+  key_info.set_status(google::crypto::tink::KeyStatusType::ENABLED);
+
+  {
+    PrimitiveSet<AeadVariant>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<AeadVariant>("a"), key_info);
+    absl::StatusOr<PrimitiveSet<AeadVariant>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<AeadVariant>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(AeadVariantWrapper().Wrap(std::move(primitive_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<AeadVariant>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<AeadVariant>("a"), key_info);
+    absl::StatusOr<PrimitiveSet<AeadVariant>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<AeadVariant>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        AeadVariantToStringWrapper().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
 }
 
 }  // namespace

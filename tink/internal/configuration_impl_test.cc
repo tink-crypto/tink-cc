@@ -158,8 +158,12 @@ class FakePrimitiveWrapper
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
       const override {
-    return std::make_unique<FakePrimitive>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
 };
 
@@ -170,8 +174,12 @@ class FakePrimitiveWrapper2
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive2>> primitive_set)
       const override {
-    return std::make_unique<FakePrimitive>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
 };
 
@@ -695,9 +703,17 @@ class FakeFullPrimitiveWrapper
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
       const override {
     const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry is missing.");
+    }
     if (primary->has_full_primitive()) {
       return std::make_unique<FakePrimitive>(
           "full:" + primary->get_full_primitive().get());
+    }
+    if (!primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
     }
     return std::make_unique<FakePrimitive>("raw:" +
                                            primary->get_primitive().get());
@@ -771,6 +787,57 @@ TEST(ConfigurationImplTest,
   ASSERT_THAT(wrapped, IsOk());
   EXPECT_EQ((*wrapped)->get(),
             std::string("full:") + std::string("\x01\x00\x00\x00\x0d", 5));
+}
+
+TEST(ConfigurationImplFakeWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  google::crypto::tink::KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1);
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_status(KeyStatusType::ENABLED);
+
+  {
+    PrimitiveSet<FakePrimitive>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive>("p"), key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakePrimitiveWrapper().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<FakePrimitive2>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive2>("p2"),
+                                key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive2>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive2>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakePrimitiveWrapper2().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<FakePrimitive>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive>("p"), key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakeFullPrimitiveWrapper().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
 }
 
 }  // namespace

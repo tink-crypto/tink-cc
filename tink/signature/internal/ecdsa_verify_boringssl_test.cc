@@ -131,6 +131,8 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifyFailsWithTruncatedSignature) {
       NewEcdsaVerifyBoringSsl(typed_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
+  EXPECT_THAT((*verifier)->Verify(absl::string_view(), param.message),
+              Not(IsOk()));
   for (size_t len = 0; len < param.signature.size(); ++len) {
     EXPECT_THAT(
         (*verifier)->Verify(absl::string_view(param.signature).substr(0, len),

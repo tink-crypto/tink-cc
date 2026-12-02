@@ -53,8 +53,7 @@ absl::Status GenerateX25519Key(HpkePublicKeyProto& public_key,
     return key.status();
   }
   public_key.set_public_key((*key)->public_value, X25519KeyPubKeySize());
-  private_key.set_private_key(
-      util::SecretDataAsStringView((*key)->private_key));
+  private_key.set_private_key((*key)->private_key.AsStringView());
   return absl::OkStatus();
 }
 
@@ -78,8 +77,7 @@ absl::Status GenerateEcKey(HpkePublicKeyProto& public_key,
     return encoded_pub_point.status();
   }
 
-  private_key.set_private_key(
-      std::string(util::SecretDataAsStringView(ec_key->priv)));
+  private_key.set_private_key(std::string(ec_key->priv.AsStringView()));
   public_key.set_public_key(encoded_pub_point.value());
   return absl::OkStatus();
 }
@@ -91,7 +89,7 @@ absl::Status GenerateXWingKey(HpkePublicKeyProto& public_key,
     return key.status();
   }
   public_key.set_public_key(key->public_key.data(), key->public_key.size());
-  private_key.set_private_key(util::SecretDataAsStringView(key->private_key));
+  private_key.set_private_key(key->private_key.AsStringView());
   return absl::OkStatus();
 }
 
@@ -103,7 +101,7 @@ absl::Status GenerateMlKemKey(HpkePublicKeyProto& public_key,
     return key.status();
   }
   public_key.set_public_key(key->public_key.data(), key->public_key.size());
-  private_key.set_private_key(util::SecretDataAsStringView(key->private_key));
+  private_key.set_private_key(key->private_key.AsStringView());
   return absl::OkStatus();
 }
 

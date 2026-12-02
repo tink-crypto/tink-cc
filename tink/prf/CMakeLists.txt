@@ -439,6 +439,7 @@ tink_cc_test(
   SRCS
     aes_cmac_prf_key_manager_test.cc
   DEPS
+    tink::prf::aes_cmac_prf_key
     tink::prf::aes_cmac_prf_key_manager
     tink::prf::config_2026
     tink::prf::prf_config
@@ -447,12 +448,13 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::input_stream
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key_status
     tink::core::keyset_handle
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::prf::internal::aes_cmac_prf_test_vectors
-    tink::subtle::aes_cmac_boringssl
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::proto::aes_cmac_prf_cc_proto
     tink::proto::tink_cc_proto
 )

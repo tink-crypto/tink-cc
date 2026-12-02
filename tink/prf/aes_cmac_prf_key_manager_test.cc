@@ -24,15 +24,17 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/input_stream.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
+#include "tink/partial_key_access.h"
+#include "tink/prf/aes_cmac_prf_key.h"
 #include "tink/prf/config_2026.h"
 #include "tink/prf/internal/aes_cmac_prf_test_vectors.h"
 #include "tink/prf/prf_config.h"
 #include "tink/prf/prf_set.h"
-#include "tink/subtle/aes_cmac_boringssl.h"
+#include "tink/restricted_data.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_cmac_prf.pb.h"
 #include "proto/tink.pb.h"
 
@@ -140,20 +142,19 @@ TEST(AesCmacPrfKeyManagerTest, ValidateKeyShortKey) {
 }
 
 TEST(AesCmacPrfKeyManagerTest, GetPrimitive) {
-  AesCmacPrfKeyFormat format = ValidKeyFormat();
-  AesCmacPrfKeyProto key = AesCmacPrfKeyManager().CreateKey(format).value();
-  auto manager_prf_or = AesCmacPrfKeyManager().GetPrimitive<Prf>(key);
-  ASSERT_THAT(manager_prf_or, IsOk());
-  auto prf_value_or = manager_prf_or.value()->Compute("some plaintext", 16);
-  ASSERT_THAT(prf_value_or, IsOk());
-
-  auto direct_prf_or = subtle::AesCmacBoringSsl::New(
-      util::SecretDataFromStringView(key.key_value()), 16);
-  ASSERT_THAT(direct_prf_or, IsOk());
-  auto direct_prf_value_or =
-      direct_prf_or.value()->ComputeMac("some plaintext");
-  ASSERT_THAT(direct_prf_value_or, IsOk());
-  EXPECT_THAT(direct_prf_value_or.value(), StrEq(prf_value_or.value()));
+  const internal::AesCmacPrfTestVector& test_vector =
+      internal::GetAesCmacPrfTestVector(/*key_size_in_bytes=*/32);
+  AesCmacPrfKeyProto key;
+  key.set_version(0);
+  key.set_key_value(test_vector.key.GetKeyBytes(GetPartialKeyAccess())
+                        .GetSecret(InsecureSecretKeyAccess::Get()));
+  absl::StatusOr<std::unique_ptr<Prf>> manager_prf =
+      AesCmacPrfKeyManager().GetPrimitive<Prf>(key);
+  ASSERT_THAT(manager_prf, IsOk());
+  absl::StatusOr<std::string> prf_value =
+      (*manager_prf)->Compute(test_vector.message, test_vector.output.size());
+  ASSERT_THAT(prf_value, IsOk());
+  EXPECT_THAT(*prf_value, StrEq(test_vector.output));
 }
 
 TEST(AesCmacPrfKeyManagerTest, DeriveKeyValid) {

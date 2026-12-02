@@ -67,7 +67,6 @@ cc_library(
         "streaming_aead.h",
         "streaming_aead_config.h",
         "streaming_aead_key_templates.h",
-        "streaming_mac.h",
         "tink_config.h",
         "version.h",
     ],
@@ -97,7 +96,6 @@ cc_library(
         ":random_access_stream",
         ":registry",
         ":streaming_aead",
-        ":streaming_mac",
         ":version",
         "//proto:config_cc_proto",
         "//proto:tink_cc_proto",
@@ -210,19 +208,6 @@ cc_library(
         ":output_stream",
         ":random_access_stream",
         ":rtti",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings",
-    ],
-)
-
-cc_library(
-    name = "streaming_mac",
-    hdrs = ["streaming_mac.h"],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":output_stream_with_result",
-        ":rtti",
-        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],

@@ -122,7 +122,6 @@ readonly TARGETS=(
   "//tink:rtti"
   "//tink:rtti_test"
   "//tink:streaming_aead"
-  "//tink:streaming_mac"
   "//tink/aead:aead_key"
   "//tink/aead:aead_parameters"
   "//tink/aead:aes_ctr_hmac_aead_key"

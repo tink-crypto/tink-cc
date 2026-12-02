@@ -624,25 +624,6 @@ tink_cc_library(
     tink::util::statusor
 )
 
-tink_cc_library(
-  NAME streaming_mac_impl
-  SRCS
-    streaming_mac_impl.cc
-    streaming_mac_impl.h
-  DEPS
-    absl::status
-    absl::status_macros
-    absl::strings
-    absl::string_view
-    tink::core::output_stream_with_result
-    tink::core::streaming_mac
-    tink::internal::safe_stringops
-    tink::mac::internal::stateful_mac
-    tink::util::secret_data
-    tink::util::status
-    tink::util::statusor
-)
-
 # tests
 
 tink_cc_test(
@@ -1182,26 +1163,6 @@ tink_cc_test(
     tink::internal::test_random_access_stream
     tink::util::buffer
     tink::util::ostream_output_stream
-)
-
-tink_cc_test(
-  NAME streaming_mac_impl_test
-  SRCS
-    streaming_mac_impl_test.cc
-  DEPS
-    tink::subtle::random
-    tink::subtle::streaming_mac_impl
-    tink::subtle::test_util
-    GTest::gmock
-    absl::status
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    absl::string_view
-    tink::core::output_stream_with_result
-    tink::core::secret_data
-    tink::mac::internal::stateful_mac
-    tink::util::secret_data
 )
 
 tink_cc_test(

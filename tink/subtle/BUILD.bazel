@@ -628,25 +628,6 @@ cc_library(
     ],
 )
 
-cc_library(
-    name = "streaming_mac_impl",
-    srcs = ["streaming_mac_impl.cc"],
-    hdrs = ["streaming_mac_impl.h"],
-    deps = [
-        "//tink:output_stream_with_result",
-        "//tink:streaming_mac",
-        "//tink/internal:safe_stringops",
-        "//tink/mac/internal:stateful_mac",
-        "//tink/util:secret_data",
-        "//tink/util:status",
-        "//tink/util:statusor",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_macros",
-        "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/strings:string_view",
-    ],
-)
-
 # tests
 
 cc_test(
@@ -1211,27 +1192,6 @@ cc_test(
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_test(
-    name = "streaming_mac_impl_test",
-    size = "small",
-    srcs = ["streaming_mac_impl_test.cc"],
-    deps = [
-        ":random",
-        ":streaming_mac_impl",
-        ":test_util",
-        "//tink:output_stream_with_result",
-        "//tink:secret_data",
-        "//tink/mac/internal:stateful_mac",
-        "//tink/util:secret_data",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_matchers",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/strings:string_view",
         "@googletest//:gtest_main",
     ],
 )

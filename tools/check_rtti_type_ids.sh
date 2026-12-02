@@ -54,7 +54,6 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 56 //third_party/tink/cc/public_key_sign.h
 57 //third_party/tink/cc/public_key_verify.h
 58 //third_party/tink/cc/streaming_aead.h
-59 //third_party/tink/cc/streaming_mac.h
 60 //third_party/tink/cc/aead/cord_aead.h
 61 //third_party/tink/cc/prf/prf_set.h
 62 //third_party/tink/cc/prf/prf_set.h

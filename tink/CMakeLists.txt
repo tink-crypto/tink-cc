@@ -66,7 +66,6 @@ tink_cc_library(
     streaming_aead.h
     streaming_aead_config.h
     streaming_aead_key_templates.h
-    streaming_mac.h
     tink_config.h
     "${TINK_VERSION_H}"
   DEPS
@@ -95,7 +94,6 @@ tink_cc_library(
     tink::core::random_access_stream
     tink::core::registry
     tink::core::streaming_aead
-    tink::core::streaming_mac
     tink::core::version
     absl::core_headers
     absl::flat_hash_map
@@ -212,18 +210,6 @@ tink_cc_library(
     tink::core::output_stream
     tink::core::random_access_stream
     tink::core::rtti
-    absl::statusor
-    absl::strings
-)
-
-tink_cc_library(
-  NAME streaming_mac
-  SRCS
-    streaming_mac.h
-  DEPS
-    tink::core::output_stream_with_result
-    tink::core::rtti
-    absl::status
     absl::statusor
     absl::strings
 )

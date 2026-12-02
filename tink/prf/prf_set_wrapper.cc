@@ -123,6 +123,10 @@ absl::Status Validate(internal::PrimitiveSet<Prf>* prf_set) {
                         "prf_set has no primary");
   }
   for (auto prf : prf_set->get_all()) {
+    if (!prf->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "prf_set contains an entry without a primitive");
+    }
     if (prf->get_output_prefix_type() != OutputPrefixType::RAW) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "PrfSet should only be used with prefix type RAW");

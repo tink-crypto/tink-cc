@@ -246,6 +246,41 @@ TEST_F(PrfSetWrapperWithMonitoringTest, WrapKeysetWithMonitoringVerifySuccess) {
   EXPECT_THAT((*prf_set)->ComputePrimary(input, /*output_length=*/16), IsOk());
 }
 
+TEST_F(PrfSetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  {
+    PrimitiveSet<Prf>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrf>("output"),
+                                MakeKey(/*id=*/1));
+    absl::StatusOr<PrimitiveSet<Prf>> built_set = std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto prf_set =
+        std::make_unique<PrimitiveSet<Prf>>(*std::move(built_set));
+    prf_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(PrfSetWrapper().Wrap(std::move(prf_set)).status(),
+                ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<Prf>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrf>("primary"),
+                                MakeKey(/*id=*/1));
+    builder.AddPrimitive(std::make_unique<FakePrf>("secondary"),
+                         MakeKey(/*id=*/2));
+    absl::StatusOr<PrimitiveSet<Prf>> built_set = std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto prf_set =
+        std::make_unique<PrimitiveSet<Prf>>(*std::move(built_set));
+    for (auto* entry : prf_set->get_all()) {
+      if (entry->get_key_id() == 2) {
+        entry->ReleasePrimitive();
+      }
+    }
+
+    EXPECT_THAT(PrfSetWrapper().Wrap(std::move(prf_set)).status(),
+                ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

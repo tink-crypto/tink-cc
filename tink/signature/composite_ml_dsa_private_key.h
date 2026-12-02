@@ -18,6 +18,7 @@
 #define TINK_SIGNATURE_COMPOSITE_ML_DSA_PRIVATE_KEY_H_
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "absl/base/attributes.h"

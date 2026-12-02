@@ -16,6 +16,8 @@
 
 #include "tink/signature/internal/testing/composite_ml_dsa_test_util.h"
 
+#include <optional>
+
 #include "gtest/gtest.h"
 #include "absl/types/optional.h"
 #include "tink/signature/composite_ml_dsa_parameters.h"

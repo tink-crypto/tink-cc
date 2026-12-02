@@ -16,6 +16,7 @@
 
 #include "tink/signature/sig_util.h"
 
+#include "absl/status/status.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/util/status.h"

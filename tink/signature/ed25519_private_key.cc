@@ -28,6 +28,7 @@
 #include "tink/partial_key_access_token.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
+#include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_public_key.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/status.h"

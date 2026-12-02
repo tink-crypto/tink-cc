@@ -61,11 +61,14 @@ tink_cc_library(
   DEPS
     absl::memory
     absl::status
+    absl::statusor
     absl::strings
     tink::core::crypto_format
     tink::core::primitive_wrapper
     tink::core::public_key_sign
     tink::internal::monitoring
+    tink::internal::monitoring_context
+    tink::internal::monitoring_key_set_info
     tink::internal::monitoring_util
     tink::internal::primitive_set
     tink::internal::registry_impl
@@ -198,6 +201,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::internal::ec_util
     tink::internal::safe_stringops
+    tink::internal::secret_buffer
     tink::subtle::ed25519_sign_boringssl
     tink::util::constants
     tink::util::enums
@@ -242,6 +246,7 @@ tink_cc_library(
     sig_util.cc
     sig_util.h
   DEPS
+    absl::status
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::util::status
@@ -297,6 +302,8 @@ tink_cc_library(
     rsa_ssa_pkcs1_verify_key_manager.h
   DEPS
     absl::memory
+    absl::status
+    absl::statusor
     absl::strings
     tink::internal::boringssl
     tink::core::key_type_manager
@@ -500,6 +507,7 @@ tink_cc_library(
   DEPS
     tink::signature::signature_parameters
     absl::status
+    absl::statusor
     tink::core::parameters
     tink::core::rtti
     tink::util::status
@@ -516,6 +524,7 @@ tink_cc_library(
     tink::signature::signature_public_key
     absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
     absl::optional
     tink::core::key
@@ -536,6 +545,7 @@ tink_cc_library(
     tink::signature::ed25519_public_key
     tink::signature::signature_private_key
     absl::status
+    absl::statusor
     absl::string_view
     tink::internal::boringssl
     tink::core::insecure_secret_key_access
@@ -554,6 +564,7 @@ tink_cc_library(
   SRCS
     ed25519_proto_serialization.h
   DEPS
+    absl::status
     tink::internal::mutable_serialization_registry
     tink::signature::internal::ed25519_proto_serialization_impl
     tink::util::status
@@ -567,6 +578,7 @@ tink_cc_library(
   DEPS
     tink::signature::signature_parameters
     absl::status
+    absl::statusor
     absl::strings
     absl::optional
     tink::core::big_integer
@@ -587,6 +599,7 @@ tink_cc_library(
     tink::signature::signature_public_key
     absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
     absl::str_format
     absl::optional
@@ -682,6 +695,7 @@ tink_cc_library(
     tink::signature::signature_public_key
     absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
     absl::str_format
     absl::string_view
@@ -810,6 +824,7 @@ tink_cc_library(
   SRCS
     ecdsa_proto_serialization.h
   DEPS
+    absl::status
     tink::internal::mutable_serialization_registry
     tink::signature::internal::ecdsa_proto_serialization_impl
     tink::util::status
@@ -1185,6 +1200,7 @@ tink_cc_test(
     tink::signature::signature_key_templates
     GTest::gmock
     absl::status_matchers
+    absl::statusor
     tink::internal::boringssl
     tink::core::key_manager_impl
     tink::core::private_key_manager_impl
@@ -1314,6 +1330,7 @@ tink_cc_test(
     tink::util::secret_data
     tink::util::test_matchers
     tink::proto::ed25519_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -1431,6 +1448,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -1551,6 +1569,7 @@ tink_cc_test(
     tink::signature::internal::testing::signature_test_vector
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pss_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -1661,6 +1680,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::ecdsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -2100,6 +2120,7 @@ tink_cc_test(
     tink::proto::composite_ml_dsa_cc_proto
     tink::proto::ml_dsa_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

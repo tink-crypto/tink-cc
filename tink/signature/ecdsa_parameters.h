@@ -18,6 +18,7 @@
 #define TINK_SIGNATURE_ECDSA_PARAMETERS_H_
 
 #include <memory>
+#include <optional>
 
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"

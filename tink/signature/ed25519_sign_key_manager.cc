@@ -28,6 +28,7 @@
 #include "tink/input_stream.h"
 #include "tink/internal/ec_util.h"
 #include "tink/internal/safe_stringops.h"
+#include "tink/internal/secret_buffer.h"
 #include "tink/public_key_sign.h"
 #include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/subtle/ed25519_sign_boringssl.h"

@@ -16,6 +16,7 @@
 #include "tink/signature/rsa_ssa_pkcs1_proto_serialization.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,7 @@
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "proto/common.pb.h"
 #include "proto/rsa_ssa_pkcs1.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

@@ -55,6 +55,8 @@
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "tink/util/secret_data.h"
+#include "proto/common.tinkpb.h"
+#include "proto/tink.tinkpb.h"
 
 ABSL_POINTERS_DEFAULT_NONNULL
 

@@ -179,6 +179,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::util::test_util
     tink::proto::ml_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -220,6 +221,7 @@ tink_cc_test(
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::slh_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -338,12 +340,14 @@ tink_cc_library(
     tink::internal::proto_parameters_serialization
     tink::internal::proto_parser_fields
     tink::internal::proto_parser_message
+    tink::internal::proto_parser_options
     tink::internal::proto_parser_secret_data_field
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
     tink::signature::ed25519_public_key
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -377,6 +381,7 @@ tink_cc_test(
     tink::util::secret_data
     tink::util::test_matchers
     tink::proto::ed25519_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -417,6 +422,8 @@ tink_cc_library(
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
     tink::util::secret_data
+    tink::proto::common_cc_tinkpb
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -455,6 +462,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::ecdsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -496,6 +504,8 @@ tink_cc_library(
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::rsa_ssa_pkcs1_public_key
     tink::util::secret_data
+    tink::proto::common_cc_tinkpb
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -507,6 +517,7 @@ tink_cc_test(
     GTest::gmock
     absl::no_destructor
     absl::absl_check
+    absl::absl_log
     absl::status
     absl::status_matchers
     absl::statusor
@@ -539,6 +550,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -579,6 +591,8 @@ tink_cc_library(
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::rsa_ssa_pss_public_key
     tink::util::secret_data
+    tink::proto::common_cc_tinkpb
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -590,6 +604,7 @@ tink_cc_test(
     GTest::gmock
     absl::no_destructor
     absl::absl_check
+    absl::absl_log
     absl::status
     absl::status_matchers
     absl::statusor
@@ -621,6 +636,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::rsa_ssa_pss_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -649,6 +665,7 @@ tink_cc_library(
     tink::internal::proto_parser_enum_field
     tink::internal::proto_parser_fields
     tink::internal::proto_parser_message
+    tink::internal::proto_parser_options
     tink::internal::proto_parser_secret_data_field
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
@@ -656,6 +673,7 @@ tink_cc_library(
     tink::signature::ml_dsa_private_key
     tink::signature::ml_dsa_public_key
     tink::util::secret_data
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -690,6 +708,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::util::test_util
     tink::proto::ml_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -718,6 +737,7 @@ tink_cc_library(
     tink::internal::proto_parser_enum_field
     tink::internal::proto_parser_fields
     tink::internal::proto_parser_message
+    tink::internal::proto_parser_options
     tink::internal::proto_parser_secret_data_field
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
@@ -725,6 +745,7 @@ tink_cc_library(
     tink::signature::slh_dsa_private_key
     tink::signature::slh_dsa_public_key
     tink::util::secret_data
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -757,6 +778,7 @@ tink_cc_test(
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::slh_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -802,6 +824,7 @@ tink_cc_library(
     tink::signature::ml_dsa_public_key
     tink::signature::signature_private_key
     tink::signature::signature_public_key
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -843,6 +866,7 @@ tink_cc_test(
     tink::proto::composite_ml_dsa_cc_proto
     tink::proto::ml_dsa_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -900,6 +924,7 @@ tink_cc_library(
     tink::util::constants
     tink::util::protobuf_helper
     tink::proto::ml_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -920,6 +945,7 @@ tink_cc_library(
     tink::internal::tink_proto_structs
     tink::signature::ml_dsa_public_key
     tink::util::constants
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -990,6 +1016,7 @@ tink_cc_library(
     tink::util::constants
     tink::util::protobuf_helper
     tink::proto::slh_dsa_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -1036,6 +1063,7 @@ tink_cc_library(
     tink::internal::tink_proto_structs
     tink::signature::slh_dsa_public_key
     tink::util::constants
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

@@ -16,6 +16,8 @@
 
 #include "tink/signature/signature_config.h"
 
+#include <memory>
+
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "tink/config/tink_fips.h"

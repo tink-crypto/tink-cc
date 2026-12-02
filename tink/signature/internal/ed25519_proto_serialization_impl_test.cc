@@ -17,6 +17,7 @@
 #include "tink/signature/internal/ed25519_proto_serialization_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -46,6 +47,7 @@
 #include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "proto/ed25519.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

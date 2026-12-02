@@ -17,6 +17,7 @@
 #include "tink/signature/composite_ml_dsa_proto_serialization.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -54,6 +55,7 @@
 #include "proto/composite_ml_dsa.pb.h"
 #include "proto/ml_dsa.pb.h"
 #include "proto/tink.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

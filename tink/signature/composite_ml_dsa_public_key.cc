@@ -17,6 +17,7 @@
 #include "tink/signature/composite_ml_dsa_public_key.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 

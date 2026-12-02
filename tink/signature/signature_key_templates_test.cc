@@ -21,6 +21,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "openssl/bn.h"
 #include "openssl/rsa.h"
 #include "tink/core/key_manager_impl.h"

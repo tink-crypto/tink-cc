@@ -15,6 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "tink/signature/internal/slh_dsa_parameter_set.h"
+#include <tuple>
 
 #include "absl/base/no_destructor.h"
 #include "absl/container/flat_hash_map.h"

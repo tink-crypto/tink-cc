@@ -25,6 +25,8 @@
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
+#include "tink/internal/monitoring_context.h"
+#include "tink/internal/monitoring_key_set_info.h"
 #include "tink/internal/monitoring_util.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/registry_impl.h"

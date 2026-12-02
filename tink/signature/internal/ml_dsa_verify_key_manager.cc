@@ -32,6 +32,7 @@
 #include "tink/signature/internal/ml_dsa_verify_boringssl.h"
 #include "tink/signature/ml_dsa_public_key.h"
 #include "tink/util/constants.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

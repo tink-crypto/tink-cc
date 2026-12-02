@@ -17,6 +17,7 @@
 #include "tink/signature/internal/rsa_ssa_pss_key_creator.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 

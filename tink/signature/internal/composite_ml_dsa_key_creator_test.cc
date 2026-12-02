@@ -17,6 +17,7 @@
 #include "tink/signature/internal/composite_ml_dsa_key_creator.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 

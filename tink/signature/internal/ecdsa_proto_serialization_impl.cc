@@ -54,6 +54,8 @@
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
 #include "tink/util/secret_data.h"
+#include "proto/common.tinkpb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

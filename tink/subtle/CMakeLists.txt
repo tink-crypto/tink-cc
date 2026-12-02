@@ -489,7 +489,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
-    tink::daead::internal::aes_siv_boringssl
+    tink::daead::subtle::create_aes_siv_deterministic_aead
     tink::internal::fips_utils
     tink::util::secret_data
 )
@@ -951,9 +951,7 @@ tink_cc_test(
     wycheproof::testvectors_v1
   DEPS
     tink::subtle::aes_siv_boringssl
-    tink::subtle::random
     GTest::gmock
-    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor

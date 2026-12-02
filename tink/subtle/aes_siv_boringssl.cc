@@ -19,15 +19,13 @@
 #include <memory>
 #include <optional>
 
-#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/daead/aes_siv_key.h"
 #include "tink/daead/aes_siv_parameters.h"
-#include "tink/daead/internal/aes_siv_boringssl.h"
+#include "tink/daead/subtle/create_aes_siv_deterministic_aead.h"
 #include "tink/deterministic_aead.h"
 #include "tink/insecure_secret_key_access.h"
-#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
@@ -39,17 +37,13 @@ namespace subtle {
 // static
 absl::StatusOr<std::unique_ptr<DeterministicAead>> AesSivBoringSsl::New(
     const AesSivKey& key) {
-  ABSL_RETURN_IF_ERROR(internal::CheckFipsCompatibility<AesSivBoringSsl>());
-  return internal::NewAesSivBoringSsl(key);
+  return CreateAesSivDeterministicAead(key);
 }
 
 // static
 absl::StatusOr<std::unique_ptr<DeterministicAead>> AesSivBoringSsl::New(
     const SecretData& key) {
-  ABSL_RETURN_IF_ERROR(internal::CheckFipsCompatibility<AesSivBoringSsl>());
-  if (key.size() != 32 && key.size() != 64) {
-    return absl::Status(absl::StatusCode::kInvalidArgument, "invalid key size");
-  }
+  // CreateAesSivDeterministicAead already checks FIPS compatibility.
   ABSL_ASSIGN_OR_RETURN(AesSivParameters parameters,
                         AesSivParameters::Create(
                             key.size(), AesSivParameters::Variant::kNoPrefix));
@@ -58,7 +52,7 @@ absl::StatusOr<std::unique_ptr<DeterministicAead>> AesSivBoringSsl::New(
       AesSivKey::Create(
           parameters, RestrictedData(key, InsecureSecretKeyAccess::Get()),
           /*id_requirement=*/std::nullopt, GetPartialKeyAccess()));
-  return New(aes_siv_key);
+  return CreateAesSivDeterministicAead(aes_siv_key);
 }
 
 }  // namespace subtle

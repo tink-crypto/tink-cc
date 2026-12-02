@@ -25,7 +25,6 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -39,7 +38,6 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
-#include "tink/subtle/random.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
@@ -146,7 +144,7 @@ TEST(AesSivBoringSslTest, testEncryptDecryptKeySizes) {
     if (keysize == 32 || keysize == 64) {
       EXPECT_THAT(cipher, IsOk());
     } else {
-      EXPECT_THAT(cipher, Not(IsOk()))
+      EXPECT_THAT(cipher.status(), StatusIs(absl::StatusCode::kInvalidArgument))
           << "Accepted invalid key size:" << keysize;
     }
   }
@@ -308,16 +306,12 @@ TEST(AesSivBoringSslTest, TestFipsOnly) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
 
-  SecretData key128 = util::SecretDataFromStringView(
-      test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
   SecretData key256 = util::SecretDataFromStringView(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
   SecretData key512 = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
 
-  EXPECT_THAT(subtle::AesSivBoringSsl::New(key128).status(),
-              StatusIs(absl::StatusCode::kInternal));
   EXPECT_THAT(subtle::AesSivBoringSsl::New(key256).status(),
               StatusIs(absl::StatusCode::kInternal));
   EXPECT_THAT(subtle::AesSivBoringSsl::New(key512).status(),

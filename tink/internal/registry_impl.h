@@ -22,7 +22,6 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <utility>
 
 #include "absl/base/thread_annotations.h"
@@ -45,6 +44,7 @@
 #include "tink/key.h"
 #include "tink/key_manager.h"
 #include "tink/primitive_wrapper.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
@@ -133,7 +133,7 @@ class RegistryImpl {
   absl::StatusOr<void*> WrapKeyset(
       const google::crypto::tink::Keyset& keyset,
       const absl::flat_hash_map<std::string, std::string>& annotations,
-      std::type_index type_index) const ABSL_LOCKS_EXCLUDED(maps_mutex_);
+      TypeIndex type_index) const ABSL_LOCKS_EXCLUDED(maps_mutex_);
 
   absl::StatusOr<google::crypto::tink::KeyData> DeriveKey(
       const google::crypto::tink::KeyTemplate& key_template,
@@ -308,7 +308,7 @@ absl::StatusOr<std::unique_ptr<P>> RegistryImpl::Wrap(
 inline absl::StatusOr<void*> RegistryImpl::WrapKeyset(
     const google::crypto::tink::Keyset& keyset,
     const absl::flat_hash_map<std::string, std::string>& annotations,
-    std::type_index type_index) const {
+    TypeIndex type_index) const {
   const UntypedKeysetWrapper* keyset_wrapper = nullptr;
   {
     absl::MutexLock lock(maps_mutex_);
@@ -329,7 +329,7 @@ absl::StatusOr<std::unique_ptr<P>> RegistryImpl::WrapKeyset(
     const google::crypto::tink::Keyset& keyset,
     const absl::flat_hash_map<std::string, std::string>& annotations) const {
   absl::StatusOr<void*> primitive =
-      WrapKeyset(keyset, annotations, std::type_index(typeid(P)));
+      WrapKeyset(keyset, annotations, GetStaticTypeIndex<P>());
   if (!primitive.ok()) {
     return primitive.status();
   }

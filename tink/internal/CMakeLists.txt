@@ -132,6 +132,7 @@ tink_cc_library(
     tink::core::key
     tink::core::key_manager
     tink::core::primitive_wrapper
+    tink::core::rtti
     tink::util::errors
     tink::util::status
     tink::util::statusor
@@ -1245,6 +1246,7 @@ tink_cc_library(
     tink::core::template_util
     tink::core::input_stream
     tink::core::key_manager
+    tink::core::rtti
     tink::util::errors
     tink::util::status
     tink::util::statusor

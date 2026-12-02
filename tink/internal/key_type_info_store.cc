@@ -17,11 +17,11 @@
 #include "tink/internal/key_type_info_store.h"
 
 #include <memory>
-#include <typeindex>
 #include <utility>
 
 #include "absl/status/status.h"
 #include "absl/strings/string_view.h"
+#include "tink/rtti.h"
 #include "tink/util/errors.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
@@ -41,7 +41,7 @@ absl::StatusOr<KeyTypeInfoStore::Info*> KeyTypeInfoStore::Get(
 }
 
 absl::Status KeyTypeInfoStore::IsInsertable(
-    absl::string_view type_url, const std::type_index& key_manager_type_index,
+    absl::string_view type_url, const TypeIndex& key_manager_type_index,
     bool new_key_allowed) const {
   auto it = type_url_to_info_.find(type_url);
   if (it == type_url_to_info_.end()) {

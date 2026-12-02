@@ -21,7 +21,6 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <utility>
 
 #include "absl/container/flat_hash_map.h"
@@ -40,6 +39,7 @@
 #include "tink/input_stream.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/key_manager.h"
+#include "tink/rtti.h"
 #include "tink/util/errors.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
@@ -75,12 +75,14 @@ class KeyTypeInfoStore {
   // KeyManager.
   class Info {
    public:
-    // Takes ownership of `manager`.
+    // Takes ownership of `manager`. Queries RTTI via `KeyTypeManagerBase`
+    // because `KeyTypeManager<...>` and unannotated subclasses do not declare
+    // custom RTTI macros directly (see `key_manager_type_index_` below).
     template <typename KeyProto, typename KeyFormatProto,
               typename... Primitives>
     Info(KeyTypeManager<KeyProto, KeyFormatProto, List<Primitives...>>* manager,
          bool new_key_allowed)
-        : key_manager_type_index_(std::type_index(typeid(*manager))),
+        : key_manager_type_index_(GetTypeIndex<KeyTypeManagerBase>(*manager)),
           public_key_type_manager_type_index_(std::nullopt),
           new_key_allowed_(new_key_allowed),
           key_type_manager_(
@@ -94,7 +96,7 @@ class KeyTypeInfoStore {
       // TODO(C++17): Replace with a fold expression.
       (void)std::initializer_list<int>{
           0, (primitive_to_manager_.emplace(
-                  std::type_index(typeid(Primitives)),
+                  GetStaticTypeIndex<Primitives>(),
                   internal::MakeKeyManager<Primitives>(manager)),
               0)...};
     }
@@ -109,9 +111,10 @@ class KeyTypeInfoStore {
          KeyTypeManager<PublicKeyProto, void, PublicPrimitivesList>*
              public_manager,
          bool new_key_allowed)
-        : key_manager_type_index_(std::type_index(typeid(*private_manager))),
+        : key_manager_type_index_(
+              GetTypeIndex<KeyTypeManagerBase>(*private_manager)),
           public_key_type_manager_type_index_(
-              std::type_index(typeid(*public_manager))),
+              GetTypeIndex<KeyTypeManagerBase>(*public_manager)),
           new_key_allowed_(new_key_allowed),
           key_type_manager_(
               private_manager,
@@ -128,7 +131,7 @@ class KeyTypeInfoStore {
       // TODO(C++17): Replace with a fold expression.
       (void)std::initializer_list<int>{
           0, (primitive_to_manager_.emplace(
-                  std::type_index(typeid(PrivatePrimitives)),
+                  GetStaticTypeIndex<PrivatePrimitives>(),
                   internal::MakePrivateKeyManager<PrivatePrimitives>(
                       private_manager, public_manager)),
               0)...};
@@ -138,13 +141,13 @@ class KeyTypeInfoStore {
     // of KeyTypeManager.
     template <typename P>
     Info(KeyManager<P>* manager, bool new_key_allowed)
-        : key_manager_type_index_(std::type_index(typeid(*manager))),
+        : key_manager_type_index_(GetTypeIndex(*manager)),
           public_key_type_manager_type_index_(std::nullopt),
           new_key_allowed_(new_key_allowed),
           key_type_manager_(nullptr, &NoopDelete),
           internal_key_factory_(nullptr),
           key_factory_(&manager->get_key_factory()) {
-      primitive_to_manager_.emplace(std::type_index(typeid(P)),
+      primitive_to_manager_.emplace(GetStaticTypeIndex<P>(),
                                     absl::WrapUnique(manager));
     }
 
@@ -162,18 +165,18 @@ class KeyTypeInfoStore {
     template <typename P>
     absl::StatusOr<const KeyManager<P>*> get_key_manager(
         absl::string_view requested_type_url) const {
-      auto it = primitive_to_manager_.find(std::type_index(typeid(P)));
+      auto it = primitive_to_manager_.find(GetStaticTypeIndex<P>());
       if (it == primitive_to_manager_.end()) {
         return absl::Status(
             absl::StatusCode::kInvalidArgument,
             absl::StrCat(
-                "Primitive type ", typeid(P).name(),
+                "Primitive type ", GetStaticTypeIndex<P>().name(),
                 " not among supported primitives ",
                 absl::StrJoin(
                     primitive_to_manager_.begin(), primitive_to_manager_.end(),
                     ", ",
                     [](std::string* out,
-                       const std::pair<const std::type_index,
+                       const std::pair<const TypeIndex,
                                        std::unique_ptr<KeyManagerBase>>& kv) {
                       absl::StrAppend(out, kv.first.name());
                     }),
@@ -182,11 +185,11 @@ class KeyTypeInfoStore {
       return static_cast<const KeyManager<P>*>(it->second.get());
     }
 
-    const std::type_index& key_manager_type_index() const {
+    const TypeIndex& key_manager_type_index() const {
       return key_manager_type_index_;
     }
 
-    const absl::optional<std::type_index>& public_key_type_manager_type_index()
+    const absl::optional<TypeIndex>& public_key_type_manager_type_index()
         const {
       return public_key_type_manager_type_index_;
     }
@@ -211,17 +214,24 @@ class KeyTypeInfoStore {
 
     static void NoopDelete(void*) {}
 
-    // Dynamic type_index of the KeyManager or KeyTypeManager for this key type.
-    std::type_index key_manager_type_index_;
+    // Dynamic TypeIndex of the KeyManager or KeyTypeManager for this key type.
+    // Under TINK_USE_CUSTOM_RTTI, KeyTypeManager instances are queried via
+    // GetTypeIndex<KeyTypeManagerBase>(*manager) because KeyTypeManager<...>
+    // and unannotated concrete subclasses do not declare RTTI macros directly
+    // (GetTypeIndex requires the static argument type itself to be annotated).
+    // Unannotated subclasses therefore report KeyTypeManagerBase's TypeIndex;
+    // this is safe because these indices only check duplicate-registration
+    // compatibility (never casts), and Add() never overwrites an existing Info.
+    TypeIndex key_manager_type_index_;
     // Dynamic type_index of the public KeyTypeManager for this key type when
     // inserted into the registry via RegisterAsymmetricKeyManagers. Otherwise,
     // nullopt.
-    absl::optional<std::type_index> public_key_type_manager_type_index_;
+    absl::optional<TypeIndex> public_key_type_manager_type_index_;
     // Whether the key manager allows the creation of new keys.
     std::atomic<bool> new_key_allowed_;
 
     // Map from primitive type_index to KeyManager.
-    absl::flat_hash_map<std::type_index, std::unique_ptr<KeyManagerBase>>
+    absl::flat_hash_map<TypeIndex, std::unique_ptr<KeyManagerBase>>
         primitive_to_manager_;
     // Key type manager. Equals nullptr if Info was constructed from a
     // KeyManager.
@@ -274,7 +284,7 @@ class KeyTypeInfoStore {
   // Whether a key manager with `type_url` and `key_manager_type_index` can be
   // inserted.
   absl::Status IsInsertable(absl::string_view type_url,
-                            const std::type_index& key_manager_type_index,
+                            const TypeIndex& key_manager_type_index,
                             bool new_key_allowed) const;
 
   void Add(std::string type_url, std::unique_ptr<Info> info,
@@ -302,8 +312,8 @@ absl::Status KeyTypeInfoStore::AddKeyManager(
                      "The manager does not support type '%s'.", type_url);
   }
 
-  absl::Status status = IsInsertable(
-      type_url, std::type_index(typeid(*manager)), new_key_allowed);
+  absl::Status status =
+      IsInsertable(type_url, GetTypeIndex(*manager), new_key_allowed);
   if (!status.ok()) {
     return status;
   }
@@ -316,6 +326,10 @@ absl::Status KeyTypeInfoStore::AddKeyManager(
 template <class KeyTypeManager>
 absl::Status KeyTypeInfoStore::AddKeyTypeManager(
     std::unique_ptr<KeyTypeManager> manager, bool new_key_allowed) {
+  // Query via KeyTypeManagerBase so unannotated KeyTypeManager subclasses
+  // compile under TINK_USE_CUSTOM_RTTI; see Info::key_manager_type_index_.
+  const TypeIndex manager_type_index =
+      GetTypeIndex<KeyTypeManagerBase>(*manager);
   // Check FIPS status.
   internal::FipsCompatibility fips_compatible = manager->FipsStatus();
   auto fips_status = internal::ChecksFipsCompatibility(fips_compatible);
@@ -323,13 +337,13 @@ absl::Status KeyTypeInfoStore::AddKeyTypeManager(
     return absl::Status(
         absl::StatusCode::kInternal,
         absl::StrCat("Failed registering the key manager for ",
-                     typeid(*manager).name(),
+                     manager_type_index.name(),
                      " as it is not FIPS compatible: ", fips_status.message()));
   }
 
   std::string type_url = manager->get_key_type();
-  absl::Status status = IsInsertable(
-      type_url, std::type_index(typeid(*manager)), new_key_allowed);
+  absl::Status status =
+      IsInsertable(type_url, manager_type_index, new_key_allowed);
   if (!status.ok()) {
     return status;
   }
@@ -352,35 +366,42 @@ absl::Status KeyTypeInfoStore::AddAsymmetricKeyTypeManagers(
         "Passed in key managers must have different get_key_type() results.");
   }
 
+  // Query via KeyTypeManagerBase so unannotated KeyTypeManager subclasses
+  // compile under TINK_USE_CUSTOM_RTTI; see Info::key_manager_type_index_.
+  const TypeIndex private_type_index =
+      GetTypeIndex<KeyTypeManagerBase>(*private_manager);
+  const TypeIndex public_type_index =
+      GetTypeIndex<KeyTypeManagerBase>(*public_manager);
+
   // Check FIPS status.
   auto private_fips_status =
       internal::ChecksFipsCompatibility(private_manager->FipsStatus());
   if (!private_fips_status.ok()) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        absl::StrCat("Failed registering the key manager for ",
-                                     typeid(*private_manager).name(),
-                                     " as it is not FIPS compatible: ",
-                                     private_fips_status.message()));
+    return absl::Status(
+        absl::StatusCode::kInternal,
+        absl::StrCat("Failed registering the key manager for ",
+                     private_type_index.name(),
+                     " as it is not FIPS compatible: ",
+                     private_fips_status.message()));
   }
   auto public_fips_status =
       internal::ChecksFipsCompatibility(public_manager->FipsStatus());
   if (!public_fips_status.ok()) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        absl::StrCat("Failed registering the key manager for ",
-                                     typeid(*public_manager).name(),
-                                     " as it is not FIPS compatible: ",
-                                     public_fips_status.message()));
+    return absl::Status(
+        absl::StatusCode::kInternal,
+        absl::StrCat("Failed registering the key manager for ",
+                     public_type_index.name(),
+                     " as it is not FIPS compatible: ",
+                     public_fips_status.message()));
   }
 
   absl::Status private_status =
-      IsInsertable(private_type_url, std::type_index(typeid(*private_manager)),
-                   new_key_allowed);
+      IsInsertable(private_type_url, private_type_index, new_key_allowed);
   if (!private_status.ok()) {
     return private_status;
   }
   absl::Status public_status =
-      IsInsertable(public_type_url, std::type_index(typeid(*public_manager)),
-                   new_key_allowed);
+      IsInsertable(public_type_url, public_type_index, new_key_allowed);
   if (!public_status.ok()) {
     return public_status;
   }
@@ -394,20 +415,18 @@ absl::Status KeyTypeInfoStore::AddAsymmetricKeyTypeManagers(
     return absl::Status(
         absl::StatusCode::kInvalidArgument,
         absl::StrCat(
-            "Private key manager corresponding to ",
-            typeid(*private_manager).name(),
+            "Private key manager corresponding to ", private_type_index.name(),
             " was previously registered, but key manager corresponding to ",
-            typeid(*public_manager).name(),
+            public_type_index.name(),
             " was not, so it's impossible to register them jointly"));
   }
   if (!private_found.ok() && public_found.ok()) {
     return absl::Status(
         absl::StatusCode::kInvalidArgument,
-        absl::StrCat("Key manager corresponding to ",
-                     typeid(*public_manager).name(),
+        absl::StrCat("Key manager corresponding to ", public_type_index.name(),
                      " was previously registered, but private key manager "
                      "corresponding to ",
-                     typeid(*private_manager).name(),
+                     private_type_index.name(),
                      " was not, so it's impossible to register them jointly"));
   }
 
@@ -417,20 +436,19 @@ absl::Status KeyTypeInfoStore::AddAsymmetricKeyTypeManagers(
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
           absl::StrCat("private key manager corresponding to ",
-                       typeid(*private_manager).name(),
+                       private_type_index.name(),
                        " is already registered without public key manager, "
                        "cannot be re-registered with public key manager. "));
     }
     if ((*private_found)->public_key_type_manager_type_index() !=
-        std::type_index(typeid(*public_manager))) {
+        public_type_index) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
           absl::StrCat(
               "private key manager corresponding to ",
-              typeid(*private_manager).name(), " is already registered with ",
+              private_type_index.name(), " is already registered with ",
               (*private_found)->public_key_type_manager_type_index()->name(),
-              ", cannot be re-registered with ",
-              typeid(*public_manager).name()));
+              ", cannot be re-registered with ", public_type_index.name()));
     }
     // Since `private_manager` passed the `IsInsertable` check above, the
     // `set_new_key_allowed` operation is permissible.

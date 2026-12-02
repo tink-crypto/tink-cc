@@ -235,6 +235,39 @@ TEST(DecryptingInputStreamTest, WrongCiphertext) {
   }
 }
 
+TEST(DecryptingInputStreamTest, NullPrimitiveSet) {
+  auto dec_stream_result = DecryptingInputStream::New(
+      nullptr, GetInputStream("some ciphertext"), "some aad");
+  EXPECT_THAT(dec_stream_result.status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(DecryptingInputStreamTest, EntryWithoutPrimitive) {
+  {
+    auto saead_set = GetTestStreamingAeadSet({{1234543, "streaming_aead0"}});
+    saead_set->get_all()[0]->ReleasePrimitive();
+
+    auto dec_stream_result = DecryptingInputStream::New(
+        saead_set, GetInputStream("some ciphertext"), "some aad");
+    EXPECT_THAT(dec_stream_result.status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    auto saead_set = GetTestStreamingAeadSet(
+        {{1234543, "streaming_aead0"}, {726329, "streaming_aead1"}});
+    for (auto* entry : saead_set->get_all()) {
+      if (entry->get_key_id() == 1234543) {
+        entry->ReleasePrimitive();
+      }
+    }
+
+    auto dec_stream_result = DecryptingInputStream::New(
+        saead_set, GetInputStream("some ciphertext"), "some aad");
+    EXPECT_THAT(dec_stream_result.status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 
 }  // namespace
 }  // namespace streamingaead

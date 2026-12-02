@@ -385,6 +385,36 @@ TEST(DecryptingRandomAccessStreamTest, CallSizeBeforePReadWorks) {
   }
 }
 
+TEST(DecryptingRandomAccessStreamTest, EntryWithoutPrimitive) {
+  {
+    auto saead_set = GetTestStreamingAeadSet({{1234543, "streaming_aead"}});
+    saead_set->get_all()[0]->ReleasePrimitive();
+    auto ct_stream = std::make_unique<internal::TestRandomAccessStream>(
+        "some ciphertext contents");
+
+    auto dec_stream_result = DecryptingRandomAccessStream::New(
+        saead_set, std::move(ct_stream), "some aad");
+    EXPECT_THAT(dec_stream_result.status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    auto saead_set = GetTestStreamingAeadSet(
+        {{1234543, "streaming_aead0"}, {726329, "streaming_aead1"}});
+    for (auto* entry : saead_set->get_all()) {
+      if (entry->get_key_id() == 1234543) {
+        entry->ReleasePrimitive();
+      }
+    }
+    auto ct_stream = std::make_unique<internal::TestRandomAccessStream>(
+        "some ciphertext contents");
+
+    auto dec_stream_result = DecryptingRandomAccessStream::New(
+        saead_set, std::move(ct_stream), "some aad");
+    EXPECT_THAT(dec_stream_result.status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace streamingaead
 }  // namespace tink

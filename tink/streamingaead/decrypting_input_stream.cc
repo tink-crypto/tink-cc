@@ -51,6 +51,16 @@ absl::StatusOr<std::unique_ptr<InputStream>> DecryptingInputStream::New(
     std::shared_ptr<PrimitiveSet<StreamingAead>> primitives,
     std::unique_ptr<crypto::tink::InputStream> ciphertext_source,
     absl::string_view associated_data) {
+  if (primitives == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "primitives must be non-null.");
+  }
+  for (const StreamingAeadEntry* entry : primitives->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "primitives contains an entry without a primitive.");
+    }
+  }
   auto dec_stream = absl::WrapUnique(new DecryptingInputStream());
   dec_stream->primitives_ = primitives;
   dec_stream->buffered_ct_source_ =

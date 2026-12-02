@@ -542,6 +542,30 @@ TEST(StreamingAeadSetWrapperTest, DecryptOldKeyWorksWithRandomAccess) {
             "create three output blocks. ");
 }
 
+TEST(StreamingAeadSetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  {
+    std::unique_ptr<PrimitiveSet<StreamingAead>> saead_set =
+        GetTestStreamingAeadSet({{1234543, "saead0", OutputPrefixType::TINK}});
+    saead_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(StreamingAeadWrapper().Wrap(std::move(saead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    std::unique_ptr<PrimitiveSet<StreamingAead>> saead_set =
+        GetTestStreamingAeadSet({{1234543, "saead0", OutputPrefixType::TINK},
+                                 {726329, "saead1", OutputPrefixType::TINK}});
+    for (auto* entry : saead_set->get_all()) {
+      if (entry->get_key_id() == 1234543) {
+        entry->ReleasePrimitive();
+      }
+    }
+
+    EXPECT_THAT(StreamingAeadWrapper().Wrap(std::move(saead_set)).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

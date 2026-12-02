@@ -49,6 +49,13 @@ absl::Status Validate(internal::PrimitiveSet<StreamingAead>* primitives) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                   "primitive set has no primary");
   }
+  for (const auto* entry : primitives->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "primitive set contains an entry without a primitive");
+    }
+  }
   return absl::OkStatus();
 }
 

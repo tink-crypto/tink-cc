@@ -58,6 +58,12 @@ DecryptingRandomAccessStream::New(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_source must be non-null.");
   }
+  for (const StreamingAeadEntry* entry : primitives->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "primitives contains an entry without a primitive.");
+    }
+  }
   return {absl::WrapUnique(new DecryptingRandomAccessStream(
       primitives, std::move(ciphertext_source), associated_data))};
 }

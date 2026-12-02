@@ -50,11 +50,16 @@
 #include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/hpke_private_key.h"
+#include "tink/hybrid/hpke_public_key.h"
+#include "tink/hybrid/internal/testing/hpke_test_vectors.h"
 #include "tink/input_stream.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/internal/xwing_util.h"
 #include "tink/key.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -171,6 +176,18 @@ std::unique_ptr<InputStream> Randomness() {
   return streaming_prf->ComputePrf("input");
 }
 
+std::unique_ptr<HpkeParameters> CreateHpkeXWingParametersOrDie() {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm256)
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .Build();
+  ABSL_CHECK_OK(params);
+  return std::make_unique<HpkeParameters>(*params);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     KeyDeriversTests, KeyDeriversTest,
     ValuesIn(std::vector<std::shared_ptr<Parameters>>{
@@ -202,6 +219,8 @@ INSTANTIATE_TEST_SUITE_P(
             AesSivParameters::Create(/*key_size_in_bytes=*/64,
                                      AesSivParameters::Variant::kNoPrefix)
                 .value()),
+        // Hybrid.
+        CreateHpkeXWingParametersOrDie(),
         // MAC.
         std::make_unique<HmacParameters>(
             HmacParameters::Create(/*key_size_in_bytes=*/16,
@@ -313,6 +332,66 @@ TEST(MissingKeyDeriversTest, MissingKeyDeriver) {
 
   EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
               StatusIs(absl::StatusCode::kUnimplemented));
+}
+
+TEST(KeyDeriversHpkeTest, UnsupportedKemFails) {
+  for (HpkeParameters::KemId kem_id : {
+           HpkeParameters::KemId::kDhkemP256HkdfSha256,
+           HpkeParameters::KemId::kDhkemP384HkdfSha384,
+           HpkeParameters::KemId::kDhkemP521HkdfSha512,
+           HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+           HpkeParameters::KemId::kMlKem768,
+           HpkeParameters::KemId::kMlKem1024,
+       }) {
+    absl::StatusOr<HpkeParameters> params =
+        HpkeParameters::Builder()
+            .SetKemId(kem_id)
+            .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+            .SetAeadId(HpkeParameters::AeadId::kAesGcm256)
+            .SetVariant(HpkeParameters::Variant::kNoPrefix)
+            .Build();
+    ASSERT_THAT(params, IsOk());
+    EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
+TEST(KeyDeriversHpkeTest, NonNoPrefixVariantFails) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm256)
+          .SetVariant(HpkeParameters::Variant::kTink)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(KeyDeriversHpkeTest, DeriveXWingMatchesTestVector) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  RestrictedData seed = XWingSecretValue();
+  util::IstreamInputStream randomness(std::make_unique<std::stringstream>(
+      std::string(seed.GetSecret(InsecureSecretKeyAccess::Get()))));
+  absl::StatusOr<std::unique_ptr<Key>> generic_key =
+      DeriveKey(*params, &randomness);
+  ASSERT_THAT(generic_key, IsOk());
+  const HpkePrivateKey* key =
+      DynamicCast<const HpkePrivateKey*>(generic_key->get());
+  ASSERT_THAT(key, NotNull());
+
+  EXPECT_THAT(key->GetPrivateKeyBytes(GetPartialKeyAccess()), Eq(seed));
+  EXPECT_THAT(key->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()),
+              Eq(XWingPublicValue()));
 }
 
 // Test vector from https://tools.ietf.org/html/rfc5869#appendix-A.2.
@@ -930,6 +1009,38 @@ TEST_F(KeyDeriversRfcVectorTest, AesGcmHkdfStreaming_GlobalRegistry) {
 
   EXPECT_THAT(test::HexEncode(proto_key->key_value()),
               Eq(derived_key_value_.substr(0, 2 * params->KeySizeInBytes())));
+}
+
+TEST_F(KeyDeriversRfcVectorTest, HpkeXWing) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm256)
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Key>> generic_key =
+      DeriveKey(*params, randomness_from_rfc_vector_.get());
+  ASSERT_THAT(generic_key, IsOk());
+  const HpkePrivateKey* key =
+      DynamicCast<const HpkePrivateKey*>(generic_key->get());
+  ASSERT_THAT(key, NotNull());
+
+  SecretData expected_seed(
+      test::HexDecodeOrDie(derived_key_value_.substr(0, 64)));
+  absl::StatusOr<XWingKey> expected_xwing_key =
+      XWingKeyFromPrivateKey(expected_seed);
+  ASSERT_THAT(expected_xwing_key, IsOk());
+  EXPECT_THAT(key->GetPrivateKeyBytes(GetPartialKeyAccess())
+                  .GetSecret(InsecureSecretKeyAccess::Get()),
+              Eq(expected_seed.AsStringView()));
+  std::string expected_public_key(
+      reinterpret_cast<const char*>(expected_xwing_key->public_key.data()),
+      expected_xwing_key->public_key.size());
+  EXPECT_THAT(key->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()),
+              Eq(expected_public_key));
 }
 
 }  // namespace

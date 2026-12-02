@@ -35,6 +35,7 @@
 #include "tink/aead/internal/aes_gcm_siv_proto_serialization_impl.h"
 #include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
+#include "tink/hybrid/internal/hpke_proto_serialization_impl.h"
 #include "tink/internal/key_parser.h"
 #include "tink/internal/key_serializer.h"
 #include "tink/internal/mutable_serialization_registry.h"
@@ -193,6 +194,9 @@ const SerializationRegistry& GetDerivedKeySerializationRegistry() {
 
     // Deterministic AEAD
     ABSL_CHECK_OK(RegisterAesSivProtoSerializationWithRegistry(registry));
+
+    // Hybrid
+    ABSL_CHECK_OK(RegisterHpkeProtoSerializationWithRegistry(registry));
 
     // MAC
     ABSL_CHECK_OK(RegisterHmacProtoSerializationWithRegistry(registry));

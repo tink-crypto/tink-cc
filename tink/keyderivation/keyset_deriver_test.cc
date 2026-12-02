@@ -46,11 +46,19 @@
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/aes_siv_proto_serialization.h"
 #include "tink/ec_point.h"
+#include "tink/hybrid/hpke_config.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/hpke_private_key.h"
+#include "tink/hybrid/hpke_proto_serialization.h"
+#include "tink/hybrid/hpke_public_key.h"
+#include "tink/hybrid_decrypt.h"
+#include "tink/hybrid_encrypt.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_key_from_seed.h"
 #include "tink/internal/ec_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/xwing_util.h"
 #include "tink/key.h"
 #include "tink/key_status.h"
 #include "tink/keyderivation/internal/prf_based_deriver_key_manager.h"
@@ -368,6 +376,44 @@ std::unique_ptr<SlhDsaPrivateKey> CreateSlhDsaPrivateKey(
   return std::make_unique<SlhDsaPrivateKey>(*private_key);
 }
 
+std::unique_ptr<HpkePrivateKey> CreateHpkeXWingPrivateKey(
+    HpkeParameters::KdfId kdf_id, HpkeParameters::AeadId aead_id,
+    HpkeParameters::Variant variant, absl::string_view seed_hex,
+    std::optional<int> id_requirement) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(kdf_id)
+          .SetAeadId(aead_id)
+          .SetVariant(variant)
+          .Build();
+  if (!params.ok()) {
+    return nullptr;
+  }
+  SecretData seed_data(test::HexDecodeOrDie(seed_hex));
+  absl::StatusOr<internal::XWingKey> xwing_key =
+      internal::XWingKeyFromPrivateKey(seed_data);
+  if (!xwing_key.ok()) {
+    return nullptr;
+  }
+  absl::string_view public_key_bytes(
+      reinterpret_cast<const char*>(xwing_key->public_key.data()),
+      xwing_key->public_key.size());
+  absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
+      *params, public_key_bytes, id_requirement, GetPartialKeyAccess());
+  if (!public_key.ok()) {
+    return nullptr;
+  }
+  RestrictedData private_key_bytes(xwing_key->private_key,
+                                   InsecureSecretKeyAccess::Get());
+  absl::StatusOr<HpkePrivateKey> private_key = HpkePrivateKey::Create(
+      *public_key, private_key_bytes, GetPartialKeyAccess());
+  if (!private_key.ok()) {
+    return nullptr;
+  }
+  return std::make_unique<HpkePrivateKey>(std::move(*private_key));
+}
+
 std::unique_ptr<AesCtrHmacStreamingKey> CreateAesCtrHmacStreamingKey(
     int key_size_in_bytes, int derived_key_size_in_bytes,
     AesCtrHmacStreamingParameters::HashType hkdf_hash_type,
@@ -613,6 +659,31 @@ std::vector<std::shared_ptr<Key>> SignatureSlhDsaTestVector() {
   return vectors;
 }
 
+std::vector<std::shared_ptr<Key>> HybridHpkeTestVector() {
+  std::vector<std::shared_ptr<Key>> vectors;
+  if (!internal::IsFipsModeEnabled()) {
+    vectors.push_back(CreateHpkeXWingPrivateKey(
+        HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+        HpkeParameters::Variant::kTink,
+        // This is 32 bytes after hex decoding.
+        kOkmFromRfc.substr(0, 64), /*id_requirement=*/1010101));
+    vectors.push_back(CreateHpkeXWingPrivateKey(
+        HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm256,
+        HpkeParameters::Variant::kCrunchy, kOkmFromRfc.substr(0, 64),
+        /*id_requirement=*/2020202));
+    vectors.push_back(CreateHpkeXWingPrivateKey(
+        HpkeParameters::KdfId::kHkdfSha256,
+        HpkeParameters::AeadId::kChaCha20Poly1305,
+        HpkeParameters::Variant::kTink, kOkmFromRfc.substr(0, 64),
+        /*id_requirement=*/3030303));
+    vectors.push_back(CreateHpkeXWingPrivateKey(
+        HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm256,
+        HpkeParameters::Variant::kNoPrefix, kOkmFromRfc.substr(0, 64),
+        /*id_requirement=*/std::nullopt));
+  }
+  return vectors;
+}
+
 std::vector<std::shared_ptr<Key>> StreamingAeadTestVector() {
   return {
       CreateAesCtrHmacStreamingKey(
@@ -675,6 +746,7 @@ std::vector<std::vector<std::shared_ptr<Key>>> TestVectors() {
   vectors.push_back(SignatureEcdsaTestVector());
   vectors.push_back(SignatureMlDsaTestVector());
   vectors.push_back(SignatureSlhDsaTestVector());
+  vectors.push_back(HybridHpkeTestVector());
   return vectors;
 }
 
@@ -743,6 +815,7 @@ TEST_P(KeysetDeriverTest, PrfBasedDeriveKeyset) {
   ASSERT_THAT(RegisterAesGcmProtoSerialization(), IsOk());
   ASSERT_THAT(RegisterXChaCha20Poly1305ProtoSerialization(), IsOk());
   ASSERT_THAT(RegisterAesSivProtoSerialization(), IsOk());
+  ASSERT_THAT(RegisterHpkeProtoSerialization(), IsOk());
   ASSERT_THAT(RegisterHmacProtoSerialization(), IsOk());
   ASSERT_THAT(RegisterAesCmacPrfProtoSerialization(), IsOk());
   ASSERT_THAT(RegisterHkdfPrfProtoSerialization(), IsOk());
@@ -798,6 +871,7 @@ TEST_P(KeysetDeriverTest, PrfBasedDeriveKeysetWithGlobalRegistry) {
   // Registering here as KeysetDeriver primitive creation verifies the derived
   // key parameters by attempting to derive a key.
   ASSERT_THAT(TinkConfig::Register(), IsOk());
+  ASSERT_THAT(RegisterHpke(), IsOk());
 
   // Create primitive.
   absl::StatusOr<std::unique_ptr<KeysetDeriver>> deriver =
@@ -812,6 +886,72 @@ TEST_P(KeysetDeriverTest, PrfBasedDeriveKeysetWithGlobalRegistry) {
   for (size_t i = 0; i < derived_keys.size(); i++) {
     EXPECT_THAT(*(**derived_handle)[i].GetKey(),
                 Eq(std::ref(*derived_keys[i])));
+  }
+}
+
+class KeysetDeriverHpkeTest : public testing::Test {
+ protected:
+  void TearDown() override {
+    Registry::Reset();
+    internal::MutableSerializationRegistry::GlobalInstance().Reset();
+  }
+};
+
+TEST_F(KeysetDeriverHpkeTest, DeriveAndEncryptDecrypt) {
+  if (internal::IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  ASSERT_THAT(RegisterPrfBasedKeyDerivationProtoSerialization(), IsOk());
+  ASSERT_THAT(Registry::RegisterPrimitiveWrapper(
+                  std::make_unique<KeysetDeriverWrapper>()),
+              IsOk());
+  ASSERT_THAT(
+      Registry::RegisterKeyTypeManager(
+          std::make_unique<internal::PrfBasedDeriverKeyManager>(), true),
+      IsOk());
+  ASSERT_THAT(TinkConfig::Register(), IsOk());
+  ASSERT_THAT(RegisterHpke(), IsOk());
+
+  for (const std::shared_ptr<Key>& derived_key : HybridHpkeTestVector()) {
+    absl::StatusOr<KeysetHandle> deriver_handle =
+        CreatePrfBasedDeriverHandle({derived_key});
+    ASSERT_THAT(deriver_handle, IsOk());
+
+    absl::StatusOr<std::unique_ptr<KeysetDeriver>> deriver =
+        deriver_handle->GetPrimitive<KeysetDeriver>(ConfigGlobalRegistry());
+    ASSERT_THAT(deriver, IsOk());
+
+    absl::StatusOr<std::unique_ptr<KeysetHandle>> derived_private =
+        (*deriver)->DeriveKeyset(SaltFromRfc());
+    ASSERT_THAT(derived_private, IsOk());
+    absl::StatusOr<std::unique_ptr<KeysetHandle>> derived_public =
+        (*derived_private)->GetPublicKeysetHandle(KeyGenConfigGlobalRegistry());
+    ASSERT_THAT(derived_public, IsOk());
+
+    absl::StatusOr<std::unique_ptr<HybridEncrypt>> enc =
+        (*derived_public)->GetPrimitive<HybridEncrypt>(ConfigGlobalRegistry());
+    ASSERT_THAT(enc, IsOk());
+    absl::StatusOr<std::unique_ptr<HybridDecrypt>> dec =
+        (*derived_private)->GetPrimitive<HybridDecrypt>(ConfigGlobalRegistry());
+    ASSERT_THAT(dec, IsOk());
+
+    absl::StatusOr<std::string> ciphertext =
+        (*enc)->Encrypt("plaintext", "context_info");
+    ASSERT_THAT(ciphertext, IsOk());
+    absl::StatusOr<std::string> plaintext =
+        (*dec)->Decrypt(*ciphertext, "context_info");
+    ASSERT_THAT(plaintext, IsOk());
+    EXPECT_THAT(*plaintext, Eq("plaintext"));
+
+    // Decrypting with a keyset derived using a different salt fails.
+    absl::StatusOr<std::unique_ptr<KeysetHandle>> other_private =
+        (*deriver)->DeriveKeyset("different_salt");
+    ASSERT_THAT(other_private, IsOk());
+    absl::StatusOr<std::unique_ptr<HybridDecrypt>> other_dec =
+        (*other_private)->GetPrimitive<HybridDecrypt>(ConfigGlobalRegistry());
+    ASSERT_THAT(other_dec, IsOk());
+    EXPECT_THAT((*other_dec)->Decrypt(*ciphertext, "context_info"),
+                testing::Not(IsOk()));
   }
 }
 

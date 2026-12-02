@@ -251,6 +251,8 @@ tink_cc_test(
     absl::optional
     tink::core::big_integer
     tink::core::ec_point
+    tink::core::hybrid_decrypt
+    tink::core::hybrid_encrypt
     tink::core::insecure_secret_key_access
     tink::core::key
     tink::core::key_status
@@ -274,10 +276,16 @@ tink_cc_test(
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::daead::aes_siv_proto_serialization
+    tink::hybrid::hpke_config
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_proto_serialization
+    tink::hybrid::hpke_public_key
     tink::internal::ec_key_from_seed
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::mutable_serialization_registry
+    tink::internal::xwing_util
     tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::mac::hmac_key
     tink::mac::hmac_parameters

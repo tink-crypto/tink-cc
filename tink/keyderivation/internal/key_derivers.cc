@@ -42,10 +42,15 @@
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/aes_siv_proto_serialization.h"
 #include "tink/ec_point.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/hpke_private_key.h"
+#include "tink/hybrid/hpke_proto_serialization.h"
+#include "tink/hybrid/hpke_public_key.h"
 #include "tink/input_stream.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_key_from_seed.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/xwing_util.h"
 #include "tink/key.h"
 #include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_parameters.h"
@@ -217,6 +222,49 @@ absl::StatusOr<std::unique_ptr<AesSivKey>> DeriveAesSivKey(
     return key.status();
   }
   return std::make_unique<AesSivKey>(*key);
+}
+
+absl::StatusOr<std::unique_ptr<HpkePrivateKey>> DeriveHpkePrivateKey(
+    const Parameters& generic_params, InputStream* rand_stream) {
+  const HpkeParameters* params =
+      DynamicCast<const HpkeParameters*>(&generic_params);
+  if (params == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Parameters is not HpkeParameters.");
+  }
+
+  if (params->GetKemId() != HpkeParameters::KemId::kXWing) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        "HPKE KEM does not support key derivation, only X-Wing is supported.");
+  }
+
+  absl::StatusOr<SecretData> secret_seed =
+      ReadSecretBytesFromStream(kXWingKeyPrivKeySize, rand_stream);
+  if (!secret_seed.ok()) {
+    return secret_seed.status();
+  }
+  absl::StatusOr<XWingKey> xwing_key = XWingKeyFromPrivateKey(*secret_seed);
+  if (!xwing_key.ok()) {
+    return xwing_key.status();
+  }
+  absl::string_view public_key_bytes(
+      reinterpret_cast<const char*>(xwing_key->public_key.data()),
+      xwing_key->public_key.size());
+  absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
+      *params, public_key_bytes, /*id_requirement=*/std::nullopt,
+      GetPartialKeyAccess());
+  if (!public_key.ok()) {
+    return public_key.status();
+  }
+  RestrictedData private_key_bytes(xwing_key->private_key,
+                                   InsecureSecretKeyAccess::Get());
+  absl::StatusOr<HpkePrivateKey> private_key = HpkePrivateKey::Create(
+      *public_key, private_key_bytes, GetPartialKeyAccess());
+  if (!private_key.ok()) {
+    return private_key.status();
+  }
+  return std::make_unique<HpkePrivateKey>(std::move(*private_key));
 }
 
 absl::StatusOr<std::unique_ptr<HmacKey>> DeriveHmacKey(
@@ -523,6 +571,10 @@ const KeyDeriverFnMap& ParametersToKeyDeriver() {
     // Deterministic AEAD.
     ABSL_CHECK_OK(RegisterAesSivProtoSerialization());
     m->insert({GetStaticTypeIndex<AesSivParameters>(), DeriveAesSivKey});
+
+    // Hybrid.
+    ABSL_CHECK_OK(RegisterHpkeProtoSerialization());
+    m->insert({GetStaticTypeIndex<HpkeParameters>(), DeriveHpkePrivateKey});
 
     // MAC.
     ABSL_CHECK_OK(RegisterHmacProtoSerialization());

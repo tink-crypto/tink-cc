@@ -52,6 +52,8 @@
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_test_vectors.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/internal/testing/hpke_test_vectors.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
@@ -720,6 +722,12 @@ std::vector<RoundTripTestCase> GetRoundTripTestCases() {
       {"DerivedAesSiv", hkdf_sha256_salt,
        &GetAesSivTestVector(32, AesSivParameters::Variant::kTink)
             .key.GetParameters()},
+      {"DerivedHpkeXWing", hkdf_sha256_salt,
+       &GetHpkeTestVector(HpkeParameters::KemId::kXWing,
+                          HpkeParameters::KdfId::kHkdfSha256,
+                          HpkeParameters::AeadId::kAesGcm128,
+                          HpkeParameters::Variant::kNoPrefix)
+            .hybrid_private_key->GetParameters()},
       {"DerivedHmac", hkdf_sha256_salt,
        &GetHmacTestVector(16, HmacParameters::HashType::kSha256,
                           HmacParameters::Variant::kNoPrefix)

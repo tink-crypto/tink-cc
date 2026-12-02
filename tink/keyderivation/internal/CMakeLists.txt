@@ -161,8 +161,13 @@ tink_cc_library(
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::daead::aes_siv_proto_serialization
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_proto_serialization
+    tink::hybrid::hpke_public_key
     tink::internal::ec_key_from_seed
     tink::internal::ec_util
+    tink::internal::xwing_util
     tink::mac::hmac_key
     tink::mac::hmac_parameters
     tink::mac::hmac_proto_serialization
@@ -247,9 +252,14 @@ tink_cc_test(
     tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_proto_serialization_impl
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_public_key
+    tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::internal::xwing_util
     tink::mac::hmac_key
     tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
@@ -377,6 +387,7 @@ tink_cc_library(
     tink::aead::internal::aes_gcm_siv_proto_serialization_impl
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
     tink::daead::internal::aes_siv_proto_serialization_impl
+    tink::hybrid::internal::hpke_proto_serialization_impl
     tink::internal::key_parser
     tink::internal::key_serializer
     tink::internal::mutable_serialization_registry
@@ -447,6 +458,8 @@ tink_cc_test(
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_test_vectors
+    tink::hybrid::hpke_parameters
+    tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::internal_insecure_secret_key_access
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization

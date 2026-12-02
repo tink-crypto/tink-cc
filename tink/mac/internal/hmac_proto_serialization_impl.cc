@@ -39,6 +39,9 @@
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
+#include "proto/common.tinkpb.h"
+#include "proto/hmac.tinkpb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

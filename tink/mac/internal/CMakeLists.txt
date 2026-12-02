@@ -42,6 +42,7 @@ tink_cc_library(
   DEPS
     absl::memory
     absl::status
+    absl::statusor
     absl::strings
     tink::core::chunked_mac
     tink::core::crypto_format
@@ -62,6 +63,7 @@ tink_cc_library(
     tink::mac::internal::stateful_mac
     absl::memory
     absl::status
+    absl::statusor
     absl::string_view
     tink::internal::boringssl
     tink::core::secret_data
@@ -106,6 +108,8 @@ tink_cc_library(
     stateful_mac.h
   DEPS
     absl::core_headers
+    absl::status
+    absl::statusor
     absl::string_view
     tink::util::secret_data
     tink::util::status
@@ -136,11 +140,14 @@ tink_cc_library(
     tink::internal::proto_parameters_serialization
     tink::internal::proto_parser_fields
     tink::internal::proto_parser_message
+    tink::internal::proto_parser_options
     tink::internal::proto_parser_secret_data_field
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
+    tink::util::secret_data
+    tink::proto::tink_cc_tinkpb
 )
 
 # tests
@@ -294,6 +301,7 @@ tink_cc_test(
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_cmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -323,6 +331,9 @@ tink_cc_library(
     tink::internal::tink_proto_structs
     tink::mac::hmac_key
     tink::mac::hmac_parameters
+    tink::proto::common_cc_tinkpb
+    tink::proto::hmac_cc_tinkpb
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -354,6 +365,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -376,6 +388,8 @@ tink_cc_test(
     tink::internal::common_proto_enums
     tink::internal::testing::field_with_number
     tink::util::secret_data
+    tink::proto::common_cc_tinkpb
+    tink::proto::hmac_cc_tinkpb
 )
 
 tink_cc_library(

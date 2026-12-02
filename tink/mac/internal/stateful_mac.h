@@ -31,6 +31,8 @@
 #include <string>
 
 #include "absl/base/attributes.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/status.h"

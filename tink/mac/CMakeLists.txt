@@ -11,11 +11,14 @@ tink_cc_library(
   DEPS
     absl::memory
     absl::status
+    absl::statusor
     absl::strings
     tink::core::crypto_format
     tink::core::mac
     tink::core::primitive_wrapper
     tink::internal::monitoring
+    tink::internal::monitoring_context
+    tink::internal::monitoring_key_set_info
     tink::internal::monitoring_util
     tink::internal::primitive_set
     tink::internal::registry_impl
@@ -38,6 +41,7 @@ tink_cc_library(
     tink::mac::mac_wrapper
     absl::core_headers
     absl::memory
+    absl::status
     tink::core::registry
     tink::config::config_util
     tink::config::tink_fips
@@ -103,6 +107,7 @@ tink_cc_library(
     tink::core::template_util
     tink::core::input_stream
     tink::core::mac
+    tink::internal::fips_utils
     tink::mac::internal::chunked_mac_impl
     tink::subtle::hmac_boringssl
     tink::subtle::random
@@ -164,6 +169,7 @@ tink_cc_library(
   DEPS
     tink::mac::mac_parameters
     absl::status
+    absl::statusor
     absl::strings
     tink::core::crypto_format
     tink::core::parameters
@@ -183,6 +189,7 @@ tink_cc_library(
     tink::mac::mac_key
     absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
     absl::optional
     tink::core::key
@@ -199,6 +206,7 @@ tink_cc_library(
   SRCS
     aes_cmac_proto_serialization.h
   DEPS
+    absl::status
     tink::internal::mutable_serialization_registry
     tink::mac::internal::aes_cmac_proto_serialization_impl
     tink::util::status
@@ -231,6 +239,7 @@ tink_cc_library(
     tink::mac::mac_key
     absl::core_headers
     absl::status
+    absl::statusor
     absl::strings
     absl::optional
     tink::core::key
@@ -247,6 +256,7 @@ tink_cc_library(
   SRCS
     hmac_proto_serialization.h
   DEPS
+    absl::status
     tink::internal::mutable_serialization_registry
     tink::mac::internal::hmac_proto_serialization_impl
     tink::util::status
@@ -342,6 +352,7 @@ tink_cc_test(
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -488,6 +499,7 @@ tink_cc_test(
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_cmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -556,6 +568,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

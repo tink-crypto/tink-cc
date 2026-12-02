@@ -15,8 +15,10 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "tink/mac/mac_config.h"
+#include <memory>
 
 #include "absl/memory/memory.h"
+#include "absl/status/status.h"
 #include "tink/config/config_util.h"
 #include "tink/config/tink_fips.h"
 #include "tink/mac/aes_cmac_key_manager.h"

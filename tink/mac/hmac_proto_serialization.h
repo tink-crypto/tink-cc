@@ -17,6 +17,7 @@
 #ifndef TINK_MAC_HMAC_PROTO_SERIALIZATION_H_
 #define TINK_MAC_HMAC_PROTO_SERIALIZATION_H_
 
+#include "absl/status/status.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/mac/internal/hmac_proto_serialization_impl.h"
 #include "tink/util/status.h"

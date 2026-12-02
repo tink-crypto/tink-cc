@@ -19,6 +19,7 @@
 
 #include <memory>
 
+#include "absl/status/statusor.h"
 #include "tink/mac/mac_parameters.h"
 #include "tink/parameters.h"
 #include "tink/rtti.h"

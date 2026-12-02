@@ -21,11 +21,14 @@
 #include <string>
 
 #include "absl/memory/memory.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "tink/chunked_mac.h"
 #include "tink/core/key_type_manager.h"
 #include "tink/core/template_util.h"
 #include "tink/input_stream.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/mac.h"
 #include "tink/mac/internal/chunked_mac_impl.h"
 #include "tink/util/constants.h"

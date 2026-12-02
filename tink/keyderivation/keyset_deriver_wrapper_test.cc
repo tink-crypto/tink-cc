@@ -187,6 +187,26 @@ TEST(KeysetDeriverWrapperTest, WrapMultiple) {
   }
 }
 
+TEST(KeysetDeriverWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1010101);
+  key_info.set_status(KeyStatusType::ENABLED);
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+
+  PrimitiveSet<KeysetDeriver>::Builder builder;
+  builder.AddPrimaryPrimitive(std::make_unique<test::FakeKeysetDeriver>("k1"),
+                              key_info);
+  absl::StatusOr<PrimitiveSet<KeysetDeriver>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto deriver_set =
+      std::make_unique<PrimitiveSet<KeysetDeriver>>(*std::move(built_set));
+  deriver_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(KeysetDeriverWrapper().Wrap(std::move(deriver_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

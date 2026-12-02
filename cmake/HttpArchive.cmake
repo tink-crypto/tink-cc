@@ -63,9 +63,21 @@ function(_tink_http_archive)
   # directly without requiring CMake 3.28+.
   FetchContent_Declare(
     "${arg_NAME}"
-    URL           "${arg_URL}"
-    URL_HASH      "SHA256=${arg_SHA256}"
-    SOURCE_SUBDIR "__tink_populate_only__"
+    URL                "${arg_URL}"
+    URL_HASH           "SHA256=${arg_SHA256}"
+    SOURCE_SUBDIR      "__tink_populate_only__"
+
+    # GitHub release redirect URLs are only valid for 5 minutes.
+    # Thus, no need to try longer.
+    #
+    # 5 seconds before a round number so it wins against possible equal OS-side
+    # timeouts.
+    TIMEOUT            295
+    # Time out in CMake before the OS-side timeout.
+    #
+    # This yields a retryable error code instead of a non-retryable one
+    # on recent CMake versions.
+    INACTIVITY_TIMEOUT 25
   )
 
   FetchContent_GetProperties(${arg_NAME})

@@ -35,6 +35,7 @@
 #include "tink/partial_key_access_token.h"
 #include "tink/public_key_sign.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -76,7 +77,7 @@ absl::StatusOr<TestOnlyPrivateKey> TestOnlyPrivateKey::Create(
 
 bool TestOnlyPrivateKey::operator==(const Key& other) const {
   const TestOnlyPrivateKey* that =
-      dynamic_cast<const TestOnlyPrivateKey*>(&other);
+      DynamicCast<const TestOnlyPrivateKey*>(&other);
   return that != nullptr && public_key_ == that->public_key_ &&
          private_key_bytes_ == that->private_key_bytes_;
 }

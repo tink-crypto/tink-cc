@@ -30,6 +30,7 @@
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
 
@@ -87,6 +88,9 @@ class TestOnlyKeyTypeManager
       const google::crypto::tink::TestOnlyKeyFormat& key_format) const override;
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30025);
+
   const std::string key_type_ = std::string(kTestOnlyKeyTypeUrl);
 };
 
@@ -126,6 +130,9 @@ class TestOnlyPrivateKeyTypeManager
       const override;
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30026);
+
   const std::string key_type_ = std::string(kTestOnlyPrivateKeyTypeUrl);
 };
 
@@ -151,6 +158,9 @@ class TestOnlyPublicKeyTypeManager
       const google::crypto::tink::TestOnlyPublicKey& key) const override;
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30027);
+
   const std::string key_type_ = std::string(kTestOnlyPublicKeyTypeUrl);
 };
 

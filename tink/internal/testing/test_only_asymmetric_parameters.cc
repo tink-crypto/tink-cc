@@ -19,6 +19,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -39,7 +40,7 @@ TestOnlyAsymmetricParameters::Create(Variant variant) {
 
 bool TestOnlyAsymmetricParameters::operator==(const Parameters& other) const {
   const TestOnlyAsymmetricParameters* that =
-      dynamic_cast<const TestOnlyAsymmetricParameters*>(&other);
+      DynamicCast<const TestOnlyAsymmetricParameters*>(&other);
   return that != nullptr && variant_ == that->variant_;
 }
 

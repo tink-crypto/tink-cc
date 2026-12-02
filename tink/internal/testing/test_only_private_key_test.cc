@@ -47,6 +47,7 @@
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/public_key_sign_wrapper.h"
 #include "tink/signature/public_key_verify_wrapper.h"
 #include "proto/test_only_key.pb.h"
@@ -167,7 +168,7 @@ TEST_P(TestOnlyPrivateKeyVariantTest, ProtoSerializationRoundTrip) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(),
               Eq(kTestOnlyPrivateKeyTypeUrl));
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
               Eq(KeyDataTP::KeyMaterialTypeTP::kAsymmetricPrivate));
@@ -222,7 +223,7 @@ TEST_P(TestOnlyPrivateKeyVariantTest, GenerateFromParametersAndGetPrimitives) {
   ASSERT_THAT(private_handle, IsOk());
   ASSERT_THAT(*private_handle, SizeIs(1));
   const TestOnlyPrivateKey* private_key =
-      dynamic_cast<const TestOnlyPrivateKey*>(
+      DynamicCast<const TestOnlyPrivateKey*>(
           (*private_handle)[0].GetKey().get());
   ASSERT_THAT(private_key, NotNull());
   EXPECT_THAT(private_key->GetOutputPrefix(), Eq(GetParam().output_prefix));
@@ -412,7 +413,7 @@ TEST(TestOnlyPrivateKeyTest, CreateTestOnlyPrivateKey) {
       CreateTestOnlyPrivateKey(*parameters, kKeyId);
   ASSERT_THAT(key, IsOk());
   const TestOnlyPrivateKey* private_key =
-      dynamic_cast<const TestOnlyPrivateKey*>(key->get());
+      DynamicCast<const TestOnlyPrivateKey*>(key->get());
   ASSERT_THAT(private_key, NotNull());
   EXPECT_THAT(private_key->GetParameters(), Eq(*parameters));
   EXPECT_THAT(private_key->GetIdRequirement(), Eq(kKeyId));
@@ -434,13 +435,13 @@ TEST(TestOnlyPrivateKeyTest, PublicKeyVerifiesSignaturesOfPrivateKey) {
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateTestOnlyPrivateKey(*parameters, std::nullopt);
   ASSERT_THAT(key, IsOk());
-  const auto* private_key = dynamic_cast<const TestOnlyPrivateKey*>(key->get());
+  const auto* private_key = DynamicCast<const TestOnlyPrivateKey*>(key->get());
   ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<Key>> other_key =
       CreateTestOnlyPrivateKey(*parameters, std::nullopt);
   ASSERT_THAT(other_key, IsOk());
   const auto* other_private_key =
-      dynamic_cast<const TestOnlyPrivateKey*>(other_key->get());
+      DynamicCast<const TestOnlyPrivateKey*>(other_key->get());
   ASSERT_THAT(other_private_key, NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> sign =

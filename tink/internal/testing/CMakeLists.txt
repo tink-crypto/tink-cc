@@ -169,6 +169,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::internal_insecure_secret_key_access
     tink::internal::key_parser
@@ -207,6 +208,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
@@ -237,6 +239,7 @@ tink_cc_library(
     tink::core::template_util
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::subtle::random
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
@@ -293,6 +296,7 @@ tink_cc_test(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
     tink::internal::mutable_serialization_registry
@@ -322,6 +326,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::serialization

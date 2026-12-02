@@ -47,6 +47,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -332,7 +333,7 @@ TEST(TestOnlySymmetricKeyTest, GenerateFromParametersAndGetPrimitive) {
   ASSERT_THAT(handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(1));
   const TestOnlySymmetricKey* key =
-      dynamic_cast<const TestOnlySymmetricKey*>((*handle)[0].GetKey().get());
+      DynamicCast<const TestOnlySymmetricKey*>((*handle)[0].GetKey().get());
   ASSERT_THAT(key, NotNull());
   EXPECT_THAT(key->GetKeyBytes(GetPartialKeyAccess()).size(),
               Eq(kTestOnlyKeySizeInBytes));

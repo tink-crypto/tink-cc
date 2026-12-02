@@ -198,6 +198,14 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 30017 //third_party/tink/cc/internal/serialization_test_util.h
 30018 //third_party/tink/cc/internal/parser_index_test.cc
 30019 //third_party/tink/cc/internal/parser_index_test.cc
+30020 //third_party/tink/cc/internal/testing/test_only_key.h
+30021 //third_party/tink/cc/internal/testing/test_only_key.h
+30022 //third_party/tink/cc/internal/testing/test_only_asymmetric_parameters.h
+30023 //third_party/tink/cc/internal/testing/test_only_public_key.h
+30024 //third_party/tink/cc/internal/testing/test_only_private_key.h
+30025 //third_party/tink/cc/internal/testing/test_only_key_managers.h
+30026 //third_party/tink/cc/internal/testing/test_only_key_managers.h
+30027 //third_party/tink/cc/internal/testing/test_only_key_managers.h
 EOF
 )"
 readonly DEFAULT_EXPECTED_IDS

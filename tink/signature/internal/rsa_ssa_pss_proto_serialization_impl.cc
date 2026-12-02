@@ -100,9 +100,9 @@ class RsaSsaPssParamsTP : public Message {
   }
 
   EnumField<google::crypto::tink::internal::HashTypeTP> sig_hash_{
-      1, &HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
   EnumField<google::crypto::tink::internal::HashTypeTP> mgf1_hash_{
-      2, &HashTypeEnumIsValid};
+      2, &google::crypto::tink::internal::HashTypeTP_IsValid};
   Uint32Field salt_length_{3, ProtoFieldOptions::kImplicit};
 };
 

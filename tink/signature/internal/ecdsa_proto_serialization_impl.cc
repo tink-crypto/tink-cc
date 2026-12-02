@@ -113,9 +113,9 @@ class EcdsaParamsTP final : public Message {
   }
 
   EnumField<google::crypto::tink::internal::HashTypeTP> hash_type_{
-      1, &HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
   EnumField<google::crypto::tink::internal::EllipticCurveTypeTP> curve_{
-      2, &EllipticCurveTypeEnumIsValid};
+      2, &google::crypto::tink::internal::EllipticCurveTypeTP_IsValid};
   EnumField<EcdsaSignatureEncodingEnum> encoding_{3,
                                                   &EcdsaSignatureEncodingValid};
 };

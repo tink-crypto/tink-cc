@@ -89,7 +89,7 @@ class RsaSsaPkcs1ParamsTP : public Message {
   }
 
   EnumField<google::crypto::tink::internal::HashTypeTP> hash_type_{
-      1, HashTypeEnumIsValid};
+      1, &google::crypto::tink::internal::HashTypeTP_IsValid};
 };
 
 class RsaSsaPkcs1PublicKeyMessageTP final : public Message {

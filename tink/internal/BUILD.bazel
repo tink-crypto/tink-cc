@@ -413,6 +413,7 @@ cc_test(
         ":ssl_unique_ptr",
         "//tink:big_integer",
         "//tink:secret_data",
+        "//tink/internal/testing:scoped_fips_restriction",
         "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",

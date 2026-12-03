@@ -354,3 +354,22 @@ tink_cc_test(
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto
 )
+
+tink_cc_library(
+  NAME scoped_fips_restriction
+  SRCS
+    scoped_fips_restriction.h
+  DEPS
+    tink::internal::fips_utils
+  TESTONLY
+)
+
+tink_cc_test(
+  NAME scoped_fips_restriction_test
+  SRCS
+    scoped_fips_restriction_test.cc
+  DEPS
+    tink::internal::testing::scoped_fips_restriction
+    GTest::gmock
+    tink::internal::fips_utils
+)

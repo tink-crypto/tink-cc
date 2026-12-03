@@ -363,3 +363,22 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+cc_library(
+    name = "scoped_fips_restriction",
+    testonly = 1,
+    hdrs = ["scoped_fips_restriction.h"],
+    deps = ["//tink/internal:fips_utils"],
+)
+
+cc_test(
+    name = "scoped_fips_restriction_test",
+    size = "small",
+    srcs = ["scoped_fips_restriction_test.cc"],
+    tags = ["fips"],
+    deps = [
+        ":scoped_fips_restriction",
+        "//tink/internal:fips_utils",
+        "@googletest//:gtest_main",
+    ],
+)

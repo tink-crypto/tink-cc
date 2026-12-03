@@ -37,6 +37,7 @@
 #include "tink/internal/bn_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
@@ -190,23 +191,6 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<InvalidModulusSizeTestCase>& info) {
       return info.param.test_name;
     });
-
-class ScopedFipsRestriction {
- public:
-  ScopedFipsRestriction() : was_fips_enabled_(IsFipsModeEnabled()) {
-    SetFipsRestricted();
-  }
-  ScopedFipsRestriction(const ScopedFipsRestriction&) = delete;
-  ScopedFipsRestriction& operator=(const ScopedFipsRestriction&) = delete;
-  ~ScopedFipsRestriction() {
-    if (!was_fips_enabled_) {
-      UnSetFipsRestricted();
-    }
-  }
-
- private:
-  const bool was_fips_enabled_;
-};
 
 TEST(RsaUtilTest, NewRsaKeyPairRejectsNonFipsModulusSizeInFipsMode) {
   ScopedFipsRestriction fips_restriction;

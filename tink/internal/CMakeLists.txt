@@ -380,6 +380,7 @@ tink_cc_test(
     tink::internal::boringssl
     tink::core::big_integer
     tink::core::secret_data
+    tink::internal::testing::scoped_fips_restriction
     tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util

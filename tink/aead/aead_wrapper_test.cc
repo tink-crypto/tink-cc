@@ -367,6 +367,83 @@ TEST_P(AeadSetWrapperTest, MixedFullAndLegacyPrimitives) {
       IsOkAndHolds("pt1"));
 }
 
+TEST_P(AeadSetWrapperTest, WrapFailsWhenPrimaryHasNoPrimitiveOrFullPrimitive) {
+  KeysetInfo::KeyInfo key_info;
+  PopulateKeyInfo(&key_info, /*key_id=*/1234543, OutputPrefixType::TINK,
+                  KeyStatusType::ENABLED);
+  PrimitiveSet<Aead>::Builder aead_set_builder;
+  AddPrimaryPrimitive("aead0", key_info, aead_set_builder);
+  absl::StatusOr<PrimitiveSet<Aead>> built_set =
+      std::move(aead_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto aead_set = std::make_unique<PrimitiveSet<Aead>>(*std::move(built_set));
+  aead_set->get_all()[0]->ReleasePrimitive();
+  if (UseFullPrimitives()) {
+    aead_set->get_all()[0]->ReleaseFullPrimitive();
+  }
+
+  EXPECT_THAT(AeadWrapper().Wrap(std::move(aead_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(AeadSetWrapperTest,
+       WrapFailsWhenNonPrimaryHasNoPrimitiveOrFullPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  PrimitiveSet<Aead>::Builder aead_set_builder;
+  AddPrimaryPrimitive("aead0", keyset_info.key_info(0), aead_set_builder);
+  AddPrimitive("aead1", keyset_info.key_info(1), aead_set_builder);
+  absl::StatusOr<PrimitiveSet<Aead>> built_set =
+      std::move(aead_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto aead_set = std::make_unique<PrimitiveSet<Aead>>(*std::move(built_set));
+  aead_set->get_all_in_keyset_order()[1]->ReleasePrimitive();
+  if (UseFullPrimitives()) {
+    aead_set->get_all_in_keyset_order()[1]->ReleaseFullPrimitive();
+  }
+
+  EXPECT_THAT(AeadWrapper().Wrap(std::move(aead_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AeadWrapperTest, WrapSucceedsWithOnlyFullPrimitives) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  absl::StatusOr<std::string> prefix_0 =
+      CryptoFormat::GetOutputPrefix(keyset_info.key_info(0));
+  ASSERT_THAT(prefix_0, IsOk());
+  absl::StatusOr<std::string> prefix_1 =
+      CryptoFormat::GetOutputPrefix(keyset_info.key_info(1));
+  ASSERT_THAT(prefix_1, IsOk());
+
+  absl::StatusOr<PrimitiveSet<Aead>> built_set =
+      PrimitiveSet<Aead>::Builder()
+          .AddPrimitive(std::make_unique<StrictMock<MockAead>>(),
+                        std::make_unique<DummyAead>("aead0", *prefix_0),
+                        keyset_info.key_info(0))
+          .AddPrimaryPrimitive(std::make_unique<StrictMock<MockAead>>(),
+                               std::make_unique<DummyAead>("aead1", *prefix_1),
+                               keyset_info.key_info(1))
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto aead_set = std::make_unique<PrimitiveSet<Aead>>(*std::move(built_set));
+  for (auto* entry : aead_set->get_all()) {
+    entry->ReleasePrimitive();
+  }
+
+  absl::StatusOr<std::unique_ptr<Aead>> aead =
+      AeadWrapper().Wrap(std::move(aead_set));
+  ASSERT_THAT(aead, IsOk());
+
+  constexpr absl::string_view kAad = "some_aad";
+  absl::StatusOr<std::string> ciphertext_1 = (*aead)->Encrypt("pt1", kAad);
+  ASSERT_THAT(ciphertext_1, IsOk());
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext_1, kAad), IsOkAndHolds("pt1"));
+
+  absl::StatusOr<std::string> ciphertext_0 =
+      DummyAead("aead0", *prefix_0).Encrypt("pt0", kAad);
+  ASSERT_THAT(ciphertext_0, IsOk());
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext_0, kAad), IsOkAndHolds("pt0"));
+}
+
 // Tests with monitoring enabled.
 class AeadSetWrapperTestWithMonitoring : public AeadSetWrapperTest {
  protected:

@@ -53,6 +53,13 @@ absl::Status Validate(internal::PrimitiveSet<Aead>* aead_set) {
     return absl::Status(absl::StatusCode::kInternal,
                         "aead_set must be non-NULL");
   }
+  for (const auto& entry : aead_set->get_all()) {
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "aead_set contains an entry without a primitive or full_primitive");
+    }
+  }
   if (aead_set->get_primary() == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "aead_set has no primary");

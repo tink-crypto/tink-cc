@@ -26,7 +26,8 @@
 #   TINK_MODULE name used to build more descriptive names and for namespaces.
 #   TINK_GENFILE_DIR generated content root, such pb.{cc,h} files.
 #   TINK_INCLUDE_DIRS list of global include paths.
-#   TINK_CXX_STANDARD C++ standard to enforce, 11 for now.
+#   TINK_CXX_STANDARD C++ standard to enforce; defaults to 17 (or
+#     CMAKE_CXX_STANDARD when CMAKE_CXX_STANDARD_REQUIRED is ON).
 #   TINK_BUILD_TESTS enables building tests (requires TINK_BUILD_TESTONLY).
 #   TINK_BUILD_TESTONLY enables building test-only helper libraries.
 #   TINK_ENABLE_INSTALL enables installation and package export.

@@ -44,6 +44,8 @@ To get a quick overview of Tink's design please take a look at
 [Tink's goals](https://developers.google.com/tink/design/goals_of_tink).
 
 The official documentation is available at https://developers.google.com/tink.
+For build and installation instructions, see the
+[setup guide](https://developers.google.com/tink/setup/cc).
 
 [devs_are_users_too_slides]: https://www.usenix.org/sites/default/files/conference/protected-files/hotsec15_slides_green.pdf
 

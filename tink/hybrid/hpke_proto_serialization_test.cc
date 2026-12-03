@@ -40,13 +40,13 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/testing/equals_proto_key_serialization.h"
 #include "tink/internal/testing/field_with_number.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/subtle/common_enums.h"
 #include "proto/hpke.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -58,12 +58,10 @@ using ::crypto::tink::internal::GetHpkeNistCurveKeyPairBytes;
 using ::crypto::tink::internal::GetHpkeTestVector;
 using ::crypto::tink::internal::GetHpkeX25519KeyPairBytes;
 using ::crypto::tink::internal::HpkeKeyPairBytes;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
 using ::crypto::tink::internal::MlKem1024PublicValue;
 using ::crypto::tink::internal::MlKem1024SecretValue;
 using ::crypto::tink::internal::MlKem768PublicValue;
 using ::crypto::tink::internal::MlKem768SecretValue;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::internal::P256PointAsString;
 using ::crypto::tink::internal::P256SecretValue;
 using ::crypto::tink::internal::P384PointAsString;
@@ -83,12 +81,16 @@ using ::google::crypto::tink::HpkeKdf;
 using ::google::crypto::tink::HpkeKem;
 using ::google::crypto::tink::HpkeKeyFormat;
 using ::google::crypto::tink::HpkeParams;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsNull;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 const absl::string_view kPublicTypeUrl =
     "type.googleapis.com/google.crypto.tink.HpkePublicKey";

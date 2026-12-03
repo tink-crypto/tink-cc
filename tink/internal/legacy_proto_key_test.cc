@@ -40,17 +40,6 @@ namespace crypto {
 namespace tink {
 namespace internal {
 
-using ::absl_testing::IsOk;
-using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
-using ::testing::Eq;
-using ::testing::IsNull;
-using ::testing::IsTrue;
-using ::testing::NotNull;
-using ::testing::TestWithParam;
-using ::testing::Values;
-
 class LegacyProtoKeyTest : public ::testing::Test {
  protected:
   // Although this is a friend class, this utility function is necessary to
@@ -61,6 +50,21 @@ class LegacyProtoKeyTest : public ::testing::Test {
     return serialization.EqualsWithPotentialFalseNegatives(other);
   }
 };
+
+namespace {
+
+using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
+using ::testing::Eq;
+using ::testing::IsNull;
+using ::testing::IsTrue;
+using ::testing::NotNull;
+using ::testing::TestWithParam;
+using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 TEST_F(LegacyProtoKeyTest, CreateAndSerialization) {
   RestrictedData serialized_key =
@@ -682,6 +686,7 @@ TEST_F(LegacyProtoKeyTest, DynamicCastAndTypeIndex) {
   EXPECT_FALSE(*base_params == NoIdParams());
 }
 
+}  // namespace
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

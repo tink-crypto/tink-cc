@@ -30,6 +30,7 @@
 #include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
 #include "tink/configuration.h"
+#include "tink/core/key_type_manager.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/testing/test_only_key.h"
@@ -39,6 +40,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/public_key_sign_wrapper.h"
 #include "tink/signature/public_key_verify_wrapper.h"
 #include "proto/test_only_key.pb.h"
@@ -58,6 +60,8 @@ using ::google::crypto::tink::TestOnlyKeyFormat;
 using TestOnlyPrivateKeyProto = ::google::crypto::tink::TestOnlyPrivateKey;
 using TestOnlyPublicKeyProto = ::google::crypto::tink::TestOnlyPublicKey;
 using ::testing::Eq;
+using ::testing::IsNull;
+using ::testing::Ne;
 using ::testing::Not;
 using ::testing::SizeIs;
 
@@ -277,6 +281,51 @@ TEST(TestOnlyPrivateKeyTypeManagerTest, CompatibleWithKeyClasses) {
       EXPECT_THAT((*verify)->Verify(*signature, "data"), IsOk());
     }
   }
+}
+
+TEST(TestOnlyKeyManagersTest, DynamicCastAndTypeIndex) {
+  TestOnlyKeyTypeManager symmetric_manager;
+  TestOnlyPrivateKeyTypeManager private_manager;
+  TestOnlyPublicKeyTypeManager public_manager;
+
+  const KeyTypeManagerBase* symmetric_base = &symmetric_manager;
+  const KeyTypeManagerBase* private_base = &private_manager;
+  const KeyTypeManagerBase* public_base = &public_manager;
+
+  EXPECT_THAT(GetTypeIndex(*symmetric_base),
+              Eq(GetStaticTypeIndex<TestOnlyKeyTypeManager>()));
+  EXPECT_THAT(GetTypeIndex(*private_base),
+              Eq(GetStaticTypeIndex<TestOnlyPrivateKeyTypeManager>()));
+  EXPECT_THAT(GetTypeIndex(*public_base),
+              Eq(GetStaticTypeIndex<TestOnlyPublicKeyTypeManager>()));
+
+  EXPECT_THAT(GetTypeIndex(*symmetric_base),
+              Ne(GetStaticTypeIndex<KeyTypeManagerBase>()));
+  EXPECT_THAT(GetTypeIndex(*private_base),
+              Ne(GetStaticTypeIndex<KeyTypeManagerBase>()));
+  EXPECT_THAT(GetTypeIndex(*public_base),
+              Ne(GetStaticTypeIndex<KeyTypeManagerBase>()));
+
+  EXPECT_THAT(DynamicCast<const KeyTypeManagerBase*>(symmetric_base),
+              Eq(symmetric_base));
+  EXPECT_THAT(DynamicCast<const TestOnlyKeyTypeManager*>(symmetric_base),
+              Eq(&symmetric_manager));
+  EXPECT_THAT(DynamicCast<const TestOnlyKeyTypeManager*>(private_base),
+              IsNull());
+
+  EXPECT_THAT(DynamicCast<const KeyTypeManagerBase*>(private_base),
+              Eq(private_base));
+  EXPECT_THAT(DynamicCast<const TestOnlyPrivateKeyTypeManager*>(private_base),
+              Eq(&private_manager));
+  EXPECT_THAT(DynamicCast<const TestOnlyPrivateKeyTypeManager*>(public_base),
+              IsNull());
+
+  EXPECT_THAT(DynamicCast<const KeyTypeManagerBase*>(public_base),
+              Eq(public_base));
+  EXPECT_THAT(DynamicCast<const TestOnlyPublicKeyTypeManager*>(public_base),
+              Eq(&public_manager));
+  EXPECT_THAT(DynamicCast<const TestOnlyPublicKeyTypeManager*>(symmetric_base),
+              IsNull());
 }
 
 }  // namespace

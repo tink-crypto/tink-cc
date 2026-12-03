@@ -261,10 +261,12 @@ tink_cc_test(
     absl::string_view
     tink::core::aead
     tink::core::configuration
+    tink::core::key_type_manager
     tink::core::key_gen_configuration
     tink::core::keyset_handle
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl

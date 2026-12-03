@@ -23,7 +23,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
@@ -46,7 +46,6 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
@@ -62,6 +61,7 @@
 #include "proto/ecies_aead_hkdf.pb.h"
 #include "proto/hmac.pb.h"
 #include "proto/tink.pb.h"
+#include "proto/tink.tinkpb.h"
 #include "proto/xchacha20_poly1305.pb.h"
 
 namespace crypto {
@@ -71,8 +71,6 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::test::HexDecodeOrDie;
 using ::google::crypto::tink::AesGcmKeyFormat;
 using ::google::crypto::tink::AesSivKeyFormat;
@@ -88,6 +86,7 @@ using ::google::crypto::tink::HashType;
 using ::google::crypto::tink::KeyTemplate;
 using ::google::crypto::tink::OutputPrefixType;
 using ::google::crypto::tink::XChaCha20Poly1305KeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::HasSubstr;
@@ -95,6 +94,9 @@ using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 const absl::string_view kPublicTypeUrl =
     "type.googleapis.com/google.crypto.tink.EciesAeadHkdfPublicKey";
@@ -151,7 +153,7 @@ EciesAeadDemParams CreateAesGcmDemParams(int key_size_in_bytes) {
   KeyTemplate key_template;
   key_template.set_type_url("type.googleapis.com/google.crypto.tink.AesGcmKey");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -166,7 +168,7 @@ EciesAeadDemParams CreateAes256SivDemParams() {
   KeyTemplate key_template;
   key_template.set_type_url("type.googleapis.com/google.crypto.tink.AesSivKey");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -181,7 +183,7 @@ EciesAeadDemParams CreateXChaCha20Poly1305DemParams() {
   key_template.set_type_url(
       "type.googleapis.com/google.crypto.tink.XChaCha20Poly1305Key");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -2262,7 +2264,7 @@ TEST(AeadDemTypeUrlExceptionTest, ParseWithInvalidUrl) {
   KeyTemplate key_template;
   key_template.set_type_url(invalid_aead_dem_type_url);
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(format.SerializeToString(key_template.mutable_value()));
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
 

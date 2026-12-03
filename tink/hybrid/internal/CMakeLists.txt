@@ -517,7 +517,7 @@ tink_cc_test(
   DEPS
     tink::hybrid::internal::ecies_proto_serialization_impl
     GTest::gmock
-    absl::check
+    absl::absl_check
     absl::status
     absl::status_macros
     absl::status_matchers
@@ -544,7 +544,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::common_enums
     tink::util::enums
     tink::util::test_util
@@ -556,6 +555,7 @@ tink_cc_test(
     tink::proto::ecies_aead_hkdf_cc_proto
     tink::proto::hmac_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
     tink::proto::xchacha20_poly1305_cc_proto
 )
 

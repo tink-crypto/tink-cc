@@ -45,6 +45,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
 using ::testing::Not;
+using ::testing::NotNull;
 
 using EcdsaVerifyBoringSslTestVectorTest =
     testing::TestWithParam<SignatureTestVector>;
@@ -273,6 +274,44 @@ TEST(EcdsaVerifyBoringSslTest, VerifyPrefixedDerAndSha384) {
   // Wrong message.
   EXPECT_THAT((*verifier)->Verify(valid_sig, "wrong message"),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(EcdsaVerifyBoringSslTest, DestroyWithoutVerify) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureTestVector& test_vector = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kDer,
+      EcdsaParameters::Variant::kNoPrefix);
+  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
+
+  EXPECT_THAT(NewEcdsaVerifyBoringSsl(private_key->GetPublicKey()), IsOk());
+}
+
+TEST(EcdsaVerifyBoringSslTest, RepeatedVerify) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureTestVector& test_vector = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kDer,
+      EcdsaParameters::Variant::kNoPrefix);
+  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewEcdsaVerifyBoringSsl(private_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+
+  EXPECT_THAT((*verifier)->Verify("invalid", test_vector.message),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
 }
 
 }  // namespace

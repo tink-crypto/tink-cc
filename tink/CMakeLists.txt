@@ -902,6 +902,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
@@ -951,6 +952,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
@@ -1086,6 +1088,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::key_type_manager
     tink::core::template_util
+    tink::core::rtti
     GTest::gmock
     absl::memory
     absl::status
@@ -1108,6 +1111,7 @@ tink_cc_test(
   DEPS
     tink::core::aead
     tink::core::key_manager_impl
+    tink::core::rtti
     GTest::gmock
     absl::status
     absl::status_matchers
@@ -1137,6 +1141,7 @@ tink_cc_test(
     tink::core::template_util
     tink::core::key_manager
     tink::core::registry
+    tink::core::rtti
     GTest::gmock
     absl::memory
     absl::status

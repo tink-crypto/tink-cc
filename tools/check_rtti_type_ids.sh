@@ -242,6 +242,19 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 30062 //third_party/tink/cc/internal/registry_impl_test.cc
 30063 //third_party/tink/cc/internal/registry_impl_test.cc
 30064 //third_party/tink/cc/internal/registry_impl_test.cc
+30065 //third_party/tink/cc/core/key_type_manager_test.cc
+30066 //third_party/tink/cc/core/key_type_manager_test.cc
+30067 //third_party/tink/cc/core/key_manager_impl_test.cc
+30068 //third_party/tink/cc/core/key_manager_impl_test.cc
+30069 //third_party/tink/cc/core/private_key_manager_impl_test.cc
+30070 //third_party/tink/cc/core/private_key_manager_impl_test.cc
+30071 //third_party/tink/cc/core/keyset_handle_builder_test.cc
+30072 //third_party/tink/cc/core/keyset_handle_builder_test.cc
+30073 //third_party/tink/cc/core/keyset_handle_test.cc
+30074 //third_party/tink/cc/core/keyset_handle_test.cc
+30075 //third_party/tink/cc/core/keyset_handle_test.cc
+30076 //third_party/tink/cc/core/keyset_handle_test.cc
+30077 //third_party/tink/cc/core/keyset_handle_test.cc
 30078 //third_party/tink/cc/internal/key_type_info_store_test.cc
 EOF
 )"

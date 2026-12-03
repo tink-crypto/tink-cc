@@ -57,6 +57,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
@@ -1149,11 +1150,17 @@ TEST_F(KeysetHandleBuilderTest, UsePrimitivesFromSplitKeyset) {
               IsOkAndHolds("some other input"));
 }
 
-class MockAeadPrimitiveWrapper : public PrimitiveWrapper<Aead, Aead> {
+using MockAeadPrimitiveWrapperBase = PrimitiveWrapper<Aead, Aead>;
+
+class MockAeadPrimitiveWrapper : public MockAeadPrimitiveWrapperBase {
  public:
   MOCK_METHOD(absl::StatusOr<std::unique_ptr<Aead>>, Wrap,
               (std::unique_ptr<internal::PrimitiveSet<Aead>> primitive_set),
               (const, override));
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(MockAeadPrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30072);
 };
 
 TEST_F(KeysetHandleBuilderTest, BuildWithAnnotations) {
@@ -1209,6 +1216,9 @@ class FakeAnnotations : public Annotations {
   FakeAnnotations() = default;
   ~FakeAnnotations() override = default;
   FakeAnnotations* Clone() const override { return new FakeAnnotations(); }
+
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30071);
 };
 
 TEST_F(KeysetHandleBuilderTest, AddAnnotations) {
@@ -1347,7 +1357,7 @@ TEST_F(KeysetHandleBuilderConfigSerializationTest,
               *legacy_key, KeyStatus::kEnabled, /*is_primary=*/true))
           .Build(config);
   ASSERT_THAT(handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const TestOnlySymmetricKey*>(
+  EXPECT_THAT(DynamicCast<const TestOnlySymmetricKey*>(
                   handle->GetPrimary().GetKey().get()),
               NotNull());
 }

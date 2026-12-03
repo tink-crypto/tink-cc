@@ -26,6 +26,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/istream_input_stream.h"
@@ -64,6 +65,8 @@ class AeadVariant {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30067);
+
   std::string s_;
 };
 
@@ -419,7 +422,10 @@ TEST(KeyManagerImplTest, GetPrimitiveFromKeyCallsValidate) {
 // succeeds, but "GetPrimitive" will fail. Since MakeKeyManager is only supposed
 // to be used internally, we are not doing extra work to make this a compile
 // time error.
-class NotSupported {};
+class NotSupported {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30068);
+};
 TEST(KeyManagerImplTest, GetPrimitiveFails) {
   ExampleKeyTypeManager internal_km;
   std::unique_ptr<KeyManager<NotSupported>> key_manager =

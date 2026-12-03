@@ -71,6 +71,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_util.h"
@@ -198,7 +199,7 @@ MATCHER(HasOnlyLegacyProtoKeys, "") {
     return false;
   }
   for (int i = 0; i < arg->size(); ++i) {
-    if (dynamic_cast<const internal::LegacyProtoKey*>(
+    if (DynamicCast<const internal::LegacyProtoKey*>(
             (*arg)[i].GetKey().get()) == nullptr) {
       *result_listener << "key " << i << " is not a LegacyProtoKey";
       return false;
@@ -258,6 +259,9 @@ class FakeAeadKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(internal::KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30073);
+
   const std::string key_type_;
 };
 
@@ -304,14 +308,23 @@ class FakeLegacyAeadKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(internal::KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30074);
+
   const std::string key_type_ = std::string(kTestOnlyLegacyKeyTypeUrl);
 };
 
-class MockAeadPrimitiveWrapper : public PrimitiveWrapper<Aead, Aead> {
+using MockAeadPrimitiveWrapperBase = PrimitiveWrapper<Aead, Aead>;
+
+class MockAeadPrimitiveWrapper : public MockAeadPrimitiveWrapperBase {
  public:
   MOCK_METHOD(absl::StatusOr<std::unique_ptr<Aead>>, Wrap,
               (std::unique_ptr<internal::PrimitiveSet<Aead>> primitive_set),
               (const, override));
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(MockAeadPrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30075);
 };
 
 class FakeAnnotations : public Annotations {
@@ -330,6 +343,8 @@ class FakeAnnotations : public Annotations {
   int32_t value() const { return value_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30076);
+
   int32_t value_ = 0;
 };
 
@@ -349,6 +364,8 @@ class OtherFakeAnnotations : public Annotations {
   int32_t value() const { return value_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30077);
+
   int32_t value_;
 };
 
@@ -1904,11 +1921,11 @@ TEST_F(KeysetHandleKeyClassTest,
   KeysetHandle::Entry expected_entry1 = (*handle)[1];
   EXPECT_THAT(expected_entry1.IsPrimary(), IsFalse());
   const internal::LegacyProtoKey* legacy_key =
-      dynamic_cast<const internal::LegacyProtoKey*>(
+      DynamicCast<const internal::LegacyProtoKey*>(
           expected_entry1.GetKey().get());
   ASSERT_THAT(legacy_key, NotNull());
   EXPECT_THAT(legacy_key->GetParameters().HasIdRequirement(), IsFalse());
-  EXPECT_THAT(dynamic_cast<const internal::UnusableLegacyProtoParameters*>(
+  EXPECT_THAT(DynamicCast<const internal::UnusableLegacyProtoParameters*>(
                   &legacy_key->GetParameters()),
               NotNull());
   absl::StatusOr<const internal::ProtoKeySerialization&> legacy_serialization =
@@ -2116,7 +2133,7 @@ TEST_F(KeysetHandleLegacyTest, GenerateNewUsesConfigSerializationRegistry) {
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
       KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config);
   ASSERT_THAT(handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const TestOnlySymmetricKey*>(
+  EXPECT_THAT(DynamicCast<const TestOnlySymmetricKey*>(
                   (*handle)->GetPrimary().GetKey().get()),
               NotNull());
 }
@@ -2442,7 +2459,7 @@ TEST_F(KeysetHandleLegacyTest,
   ASSERT_THAT(public_handle, IsOk());
   EXPECT_EQ((*public_handle)->size(), keyset.key_size());
   for (int i = 0; i < (*public_handle)->size(); ++i) {
-    EXPECT_THAT(dynamic_cast<const internal::TestOnlyPublicKey*>(
+    EXPECT_THAT(DynamicCast<const internal::TestOnlyPublicKey*>(
                     (**public_handle)[i].GetKey().get()),
                 NotNull())
         << "at index " << i;

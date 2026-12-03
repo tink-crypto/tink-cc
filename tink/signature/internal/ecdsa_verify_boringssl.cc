@@ -16,6 +16,7 @@
 
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -81,12 +82,23 @@ absl::StatusOr<SslUniquePtr<EC_KEY>> BuildEcKey(EllipticCurveType curve,
   return key;
 }
 
-// Holds ECDSA verification state shared by unprefixed and prefixed verifiers.
+// Holds ECDSA verification state and defers BoringSSL EC_KEY allocation until
+// the first signature verification.
 class EcdsaVerifyCore {
  public:
-  EcdsaVerifyCore(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+  EcdsaVerifyCore(EllipticCurveType curve, absl::string_view x,
+                  absl::string_view y, const EVP_MD* hash,
                   EcdsaSignatureEncoding encoding)
-      : key_(std::move(key)), hash_(hash), encoding_(encoding) {}
+      : hash_(hash),
+        x_(x),
+        y_(y),
+        curve_(curve),
+        encoding_(encoding) {}
+
+  EcdsaVerifyCore(const EcdsaVerifyCore&) = delete;
+  EcdsaVerifyCore& operator=(const EcdsaVerifyCore&) = delete;
+
+  ~EcdsaVerifyCore() { EC_KEY_free(key_.load(std::memory_order_relaxed)); }
 
   absl::Status VerifyWithoutPrefix(absl::string_view signature,
                                    absl::string_view data,
@@ -94,6 +106,11 @@ class EcdsaVerifyCore {
     // BoringSSL expects a non-null pointer for data,
     // regardless of whether the size is 0.
     data = EnsureStringNonNull(data);
+
+    EC_KEY* key = key_.load(std::memory_order_acquire);
+    if (key == nullptr) {
+      ABSL_ASSIGN_OR_RETURN(key, GetOrCreateEcKey());
+    }
 
     ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*hash_));
     ABSL_RETURN_IF_ERROR(hasher.Update(data));
@@ -105,7 +122,7 @@ class EcdsaVerifyCore {
     absl::string_view der_sig = EnsureStringNonNull(signature);
     std::string converted_der_sig;
     if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
-      const EC_GROUP* group = EC_KEY_get0_group(key_.get());
+      const EC_GROUP* group = EC_KEY_get0_group(key);
       ABSL_ASSIGN_OR_RETURN(converted_der_sig,
                             EcSignatureIeeeToDer(group, signature));
       der_sig = converted_der_sig;
@@ -115,15 +132,31 @@ class EcdsaVerifyCore {
                  0 /* unused */,
                  reinterpret_cast<const uint8_t*>(digest.data()), digest.size(),
                  reinterpret_cast<const uint8_t*>(der_sig.data()),
-                 der_sig.size(), key_.get())) {
+                 der_sig.size(), key)) {
       return absl::InvalidArgumentError("Signature is not valid.");
     }
     return absl::OkStatus();
   }
 
  private:
-  SslUniquePtr<EC_KEY> key_;
+  absl::StatusOr<EC_KEY*> GetOrCreateEcKey() const {
+    ABSL_ASSIGN_OR_RETURN(SslUniquePtr<EC_KEY> created,
+                          BuildEcKey(curve_, x_, y_));
+    EC_KEY* expected = nullptr;
+    if (key_.compare_exchange_strong(expected, created.get(),
+                                     std::memory_order_release,
+                                     std::memory_order_acquire)) {
+      return created.release();
+    }
+    return expected;
+  }
+
+  // Owned by this instance; initialized at most once and freed on destruction.
+  mutable std::atomic<EC_KEY*> key_{nullptr};
   const EVP_MD* const hash_;  // Owned by BoringSSL.
+  const std::string x_;
+  const std::string y_;
+  const EllipticCurveType curve_;
   const EcdsaSignatureEncoding encoding_;
 };
 
@@ -132,9 +165,10 @@ class EcdsaVerifyBoringSslImpl final : public PublicKeyVerify {
   static constexpr FipsCompatibility kFipsStatus =
       FipsCompatibility::kRequiresBoringCrypto;
 
-  EcdsaVerifyBoringSslImpl(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+  EcdsaVerifyBoringSslImpl(EllipticCurveType curve, absl::string_view x,
+                           absl::string_view y, const EVP_MD* hash,
                            EcdsaSignatureEncoding encoding)
-      : core_(std::move(key), hash, encoding) {}
+      : core_(curve, x, y, hash, encoding) {}
 
   absl::Status Verify(absl::string_view signature,
                       absl::string_view data) const override {
@@ -150,10 +184,11 @@ class EcdsaVerifyBoringSslImpl final : public PublicKeyVerify {
 // unprefixed verifiers do not carry unused prefix/suffix state.
 class EcdsaVerifyWithPrefix final : public PublicKeyVerify {
  public:
-  EcdsaVerifyWithPrefix(SslUniquePtr<EC_KEY> key, const EVP_MD* hash,
+  EcdsaVerifyWithPrefix(EllipticCurveType curve, absl::string_view x,
+                        absl::string_view y, const EVP_MD* hash,
                         EcdsaSignatureEncoding encoding,
                         absl::string_view output_prefix, bool append_null_byte)
-      : core_(std::move(key), hash, encoding),
+      : core_(curve, x, y, hash, encoding),
         output_prefix_(output_prefix),
         append_null_byte_(append_null_byte) {}
 
@@ -191,23 +226,20 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEcdsaVerifyBoringSsl(
   ABSL_ASSIGN_OR_RETURN(const EVP_MD* hash,
                         EvpHashFromHashType(converted_hash_type));
 
-  ABSL_ASSIGN_OR_RETURN(
-      SslUniquePtr<EC_KEY> key,
-      BuildEcKey(
-          converted_curve_type,
-          public_key.GetPublicPoint(GetPartialKeyAccess()).GetX().GetValue(),
-          public_key.GetPublicPoint(GetPartialKeyAccess()).GetY().GetValue()));
-
+  const absl::string_view x =
+      public_key.GetPublicPoint(GetPartialKeyAccess()).GetX().GetValue();
+  const absl::string_view y =
+      public_key.GetPublicPoint(GetPartialKeyAccess()).GetY().GetValue();
   const absl::string_view output_prefix = public_key.GetOutputPrefix();
   const bool append_null_byte = public_key.GetParameters().GetVariant() ==
                                 EcdsaParameters::Variant::kLegacy;
   if (output_prefix.empty() && !append_null_byte) {
     return std::make_unique<EcdsaVerifyBoringSslImpl>(
-        std::move(key), hash, converted_signature_encoding);
+        converted_curve_type, x, y, hash, converted_signature_encoding);
   }
   return std::make_unique<EcdsaVerifyWithPrefix>(
-      std::move(key), hash, converted_signature_encoding, output_prefix,
-      append_null_byte);
+      converted_curve_type, x, y, hash, converted_signature_encoding,
+      output_prefix, append_null_byte);
 }
 
 }  // namespace internal

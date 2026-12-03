@@ -16,9 +16,13 @@
 
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 
+#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <thread>  // NOLINT(build/c++11)
+#include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -312,6 +316,46 @@ TEST(EcdsaVerifyBoringSslTest, RepeatedVerify) {
               IsOk());
   EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
               IsOk());
+}
+
+TEST(EcdsaVerifyBoringSslTest, ConcurrentVerify) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureTestVector& test_vector = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kDer,
+      EcdsaParameters::Variant::kNoPrefix);
+  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
+  // Create fresh verifiers so each iteration races on first-time EC_KEY setup.
+  std::vector<std::unique_ptr<PublicKeyVerify>> verifiers(16);
+  for (size_t i = 0; i < verifiers.size(); ++i) {
+    absl::StatusOr<std::unique_ptr<PublicKeyVerify>> created =
+        NewEcdsaVerifyBoringSsl(private_key->GetPublicKey());
+    ASSERT_THAT(created, IsOk()) << i;
+    verifiers[i] = *std::move(created);
+  }
+
+  std::atomic<size_t> ready{0};
+  auto verify_all = [&] {
+    for (size_t i = 0; i < verifiers.size(); ++i) {
+      // Wait for both threads at each step to force concurrent initialization.
+      ready.fetch_add(1, std::memory_order_acq_rel);
+      while (ready.load(std::memory_order_acquire) < (i + 1) * 2) {
+        std::this_thread::yield();
+      }
+      EXPECT_THAT(
+          verifiers[i]->Verify(test_vector.signature, test_vector.message),
+          IsOk())
+          << i;
+    }
+  };
+  std::thread t1(verify_all);
+  std::thread t2(verify_all);
+  t1.join();
+  t2.join();
 }
 
 }  // namespace

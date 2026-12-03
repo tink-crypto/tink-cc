@@ -1637,6 +1637,7 @@ tink_cc_library(
     aes_gcm_key_creator.cc
     aes_gcm_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1645,6 +1646,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1665,6 +1667,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1673,6 +1677,7 @@ tink_cc_library(
     aes_ctr_hmac_key_creator.cc
     aes_ctr_hmac_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1681,6 +1686,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1701,6 +1707,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1709,6 +1717,7 @@ tink_cc_library(
     aes_eax_key_creator.cc
     aes_eax_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1717,6 +1726,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1737,6 +1747,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1745,6 +1757,7 @@ tink_cc_library(
     xchacha20_poly1305_key_creator.cc
     xchacha20_poly1305_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1753,6 +1766,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1773,6 +1787,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1781,6 +1797,7 @@ tink_cc_library(
     aes_gcm_siv_key_creator.cc
     aes_gcm_siv_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1789,6 +1806,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1809,6 +1827,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1817,6 +1837,7 @@ tink_cc_library(
     x_aes_gcm_key_creator.cc
     x_aes_gcm_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -1825,6 +1846,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -1845,6 +1867,8 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1965,6 +1989,7 @@ tink_cc_library(
     tink::core::restricted_data
     tink::aead::chacha20_poly1305_key
     tink::aead::chacha20_poly1305_parameters
+    tink::internal::fips_utils
 )
 
 tink_cc_test(
@@ -1983,7 +2008,9 @@ tink_cc_test(
     tink::aead::chacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::chacha20_poly1305_test_vectors
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -1997,6 +2024,7 @@ tink_cc_library(
     tink::core::key
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
+    tink::internal::fips_utils
 )
 
 tink_cc_test(
@@ -2016,7 +2044,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -2030,6 +2060,7 @@ tink_cc_library(
     tink::core::key
     tink::aead::legacy_kms_envelope_aead_key
     tink::aead::legacy_kms_envelope_aead_parameters
+    tink::internal::fips_utils
 )
 
 tink_cc_test(
@@ -2055,7 +2086,9 @@ tink_cc_test(
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(

@@ -1651,7 +1651,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:aes_gcm_key",
         "//tink/aead:aes_gcm_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1659,6 +1661,7 @@ cc_library(
 cc_test(
     name = "aes_gcm_key_creator_test",
     srcs = ["aes_gcm_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":aes_gcm_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1666,6 +1669,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:aes_gcm_key",
         "//tink/aead:aes_gcm_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1687,7 +1692,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:aes_ctr_hmac_aead_key",
         "//tink/aead:aes_ctr_hmac_aead_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1695,6 +1702,7 @@ cc_library(
 cc_test(
     name = "aes_ctr_hmac_key_creator_test",
     srcs = ["aes_ctr_hmac_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":aes_ctr_hmac_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1702,6 +1710,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:aes_ctr_hmac_aead_key",
         "//tink/aead:aes_ctr_hmac_aead_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1723,7 +1733,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:aes_eax_key",
         "//tink/aead:aes_eax_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1731,6 +1743,7 @@ cc_library(
 cc_test(
     name = "aes_eax_key_creator_test",
     srcs = ["aes_eax_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":aes_eax_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1738,6 +1751,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:aes_eax_key",
         "//tink/aead:aes_eax_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1759,7 +1774,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:xchacha20_poly1305_key",
         "//tink/aead:xchacha20_poly1305_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1767,6 +1784,7 @@ cc_library(
 cc_test(
     name = "xchacha20_poly1305_key_creator_test",
     srcs = ["xchacha20_poly1305_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":xchacha20_poly1305_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1774,6 +1792,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:xchacha20_poly1305_key",
         "//tink/aead:xchacha20_poly1305_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1795,7 +1815,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:aes_gcm_siv_key",
         "//tink/aead:aes_gcm_siv_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1803,6 +1825,7 @@ cc_library(
 cc_test(
     name = "aes_gcm_siv_key_creator_test",
     srcs = ["aes_gcm_siv_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":aes_gcm_siv_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1810,6 +1833,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:aes_gcm_siv_key",
         "//tink/aead:aes_gcm_siv_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1831,7 +1856,9 @@ cc_library(
         "//tink:secret_data",
         "//tink/aead:x_aes_gcm_key",
         "//tink/aead:x_aes_gcm_parameters",
+        "//tink/internal:fips_utils",
         "//tink/subtle:random",
+        "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -1839,6 +1866,7 @@ cc_library(
 cc_test(
     name = "x_aes_gcm_key_creator_test",
     srcs = ["x_aes_gcm_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":x_aes_gcm_key_creator",
         "//tink:insecure_secret_key_access_testonly",
@@ -1846,6 +1874,8 @@ cc_test(
         "//tink:partial_key_access",
         "//tink/aead:x_aes_gcm_key",
         "//tink/aead:x_aes_gcm_parameters",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -1971,6 +2001,7 @@ cc_library(
         "//tink:restricted_data",
         "//tink/aead:chacha20_poly1305_key",
         "//tink/aead:chacha20_poly1305_parameters",
+        "//tink/internal:fips_utils",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -1979,6 +2010,7 @@ cc_library(
 cc_test(
     name = "chacha20_poly1305_key_creator_test",
     srcs = ["chacha20_poly1305_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":chacha20_poly1305_key_creator",
         "//tink:key",
@@ -1987,7 +2019,9 @@ cc_test(
         "//tink/aead:chacha20_poly1305_parameters",
         "//tink/aead/internal/testing:aead_test_vector",
         "//tink/aead/internal/testing:chacha20_poly1305_test_vectors",
+        "//tink/internal:fips_utils",
         "//tink/internal:key_gen_configuration_impl",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
@@ -2003,6 +2037,7 @@ cc_library(
         "//tink:key",
         "//tink/aead:legacy_kms_aead_key",
         "//tink/aead:legacy_kms_aead_parameters",
+        "//tink/internal:fips_utils",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -2011,13 +2046,16 @@ cc_library(
 cc_test(
     name = "legacy_kms_aead_key_creator_test",
     srcs = ["legacy_kms_aead_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":legacy_kms_aead_key_creator",
         "//tink:key",
         "//tink:key_gen_configuration",
         "//tink/aead:legacy_kms_aead_key",
         "//tink/aead:legacy_kms_aead_parameters",
+        "//tink/internal:fips_utils",
         "//tink/internal:key_gen_configuration_impl",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
@@ -2036,6 +2074,7 @@ cc_library(
         "//tink:key",
         "//tink/aead:legacy_kms_envelope_aead_key",
         "//tink/aead:legacy_kms_envelope_aead_parameters",
+        "//tink/internal:fips_utils",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -2044,6 +2083,7 @@ cc_library(
 cc_test(
     name = "legacy_kms_envelope_aead_key_creator_test",
     srcs = ["legacy_kms_envelope_aead_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":legacy_kms_envelope_aead_key_creator",
         "//tink:key",
@@ -2056,7 +2096,9 @@ cc_test(
         "//tink/aead/internal/testing:aead_test_vector",
         "//tink/aead/internal/testing:aes_gcm_test_vectors",
         "//tink/aead/internal/testing:xchacha20_poly1305_test_vectors",
+        "//tink/internal:fips_utils",
         "//tink/internal:key_gen_configuration_impl",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",

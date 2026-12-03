@@ -28,6 +28,8 @@
 #include "tink/aead/aes_gcm_key.h"
 #include "tink/aead/aes_gcm_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 
@@ -37,6 +39,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::TestWithParam;
@@ -111,6 +114,9 @@ struct TestVector {
 class AesGcmKeyCreatorTest : public TestWithParam<TestVector> {};
 
 TEST_P(AesGcmKeyCreatorTest, CreateKey) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS mode without BoringCrypto";
+  }
   const TestVector& test_vector = GetParam();
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesGcmKey(test_vector.parameters, test_vector.id_requirement);
@@ -132,8 +138,29 @@ TEST_P(AesGcmKeyCreatorTest, CreateKey) {
 }
 
 TEST(AesGcmKeyCreatorTest, CreateKeyFailsWithInvalidKeyId) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS mode without BoringCrypto";
+  }
   EXPECT_THAT(CreateAesGcmKey(Aes128GcmTinkParameters(), std::nullopt),
               Not(IsOk()));
+}
+
+TEST(AesGcmKeyCreatorTest, CreateKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesGcmKey(Aes128GcmTinkParameters(), /*id_requirement=*/1),
+              IsOk());
+}
+
+TEST(AesGcmKeyCreatorTest, CreateKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesGcmKey(Aes128GcmTinkParameters(), /*id_requirement=*/1),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 INSTANTIATE_TEST_SUITE_P(

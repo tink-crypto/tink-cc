@@ -28,6 +28,8 @@
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 
@@ -37,6 +39,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::TestWithParam;
@@ -159,6 +162,9 @@ struct TestVector {
 class AesCtrHmacKeyCreatorTest : public TestWithParam<TestVector> {};
 
 TEST_P(AesCtrHmacKeyCreatorTest, CreateKey) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS mode without BoringCrypto";
+  }
   const TestVector& test_vector = GetParam();
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesCtrHmacKey(test_vector.parameters, test_vector.id_requirement);
@@ -183,8 +189,31 @@ TEST_P(AesCtrHmacKeyCreatorTest, CreateKey) {
 }
 
 TEST(AesCtrHmacKeyCreatorTest, CreateKeyFailsWithInvalidKeyId) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS mode without BoringCrypto";
+  }
   EXPECT_THAT(CreateAesCtrHmacKey(Aes128CtrHmacTinkParameters(), std::nullopt),
               Not(IsOk()));
+}
+
+TEST(AesCtrHmacKeyCreatorTest, CreateKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesCtrHmacKey(Aes128CtrHmacTinkParameters(),
+                                  /*id_requirement=*/0x01030005),
+              IsOk());
+}
+
+TEST(AesCtrHmacKeyCreatorTest, CreateKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesCtrHmacKey(Aes128CtrHmacTinkParameters(),
+                                  /*id_requirement=*/0x01030005),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 INSTANTIATE_TEST_SUITE_P(

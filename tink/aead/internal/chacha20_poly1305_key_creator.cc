@@ -24,6 +24,7 @@
 #include "absl/status/statusor.h"
 #include "tink/aead/chacha20_poly1305_key.h"
 #include "tink/aead/chacha20_poly1305_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -40,6 +41,7 @@ constexpr int kKeySizeInBytes = 32;
 absl::StatusOr<std::unique_ptr<Key>> CreateChaCha20Poly1305Key(
     const ChaCha20Poly1305Parameters& parameters,
     std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   RestrictedData key_bytes(kKeySizeInBytes);
   ABSL_ASSIGN_OR_RETURN(
       ChaCha20Poly1305Key key,

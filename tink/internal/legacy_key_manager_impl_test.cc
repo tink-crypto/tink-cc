@@ -35,6 +35,7 @@
 #include "tink/parameters.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/util/protobuf_helper.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
@@ -86,7 +87,7 @@ class TestOnlySignKeyManagerAdaptor
     absl::StatusOr<std::unique_ptr<Key>> CreateKey(
         const Parameters& parameters) const final {
       const TestOnlyAsymmetricParameters* asymmetric_parameters =
-          dynamic_cast<const TestOnlyAsymmetricParameters*>(&parameters);
+          DynamicCast<const TestOnlyAsymmetricParameters*>(&parameters);
       if (asymmetric_parameters == nullptr) {
         return absl::InternalError("Unexpected parameters type.");
       }
@@ -110,7 +111,7 @@ class TestOnlySignKeyManagerAdaptor
   absl::StatusOr<std::unique_ptr<PublicKeySign>> GetPrimitive(
       const Key& key) const final {
     const TestOnlyPrivateKey* private_key =
-        dynamic_cast<const TestOnlyPrivateKey*>(&key);
+        DynamicCast<const TestOnlyPrivateKey*>(&key);
     if (private_key == nullptr) {
       return absl::InternalError("Unexpected key type.");
     }
@@ -142,7 +143,7 @@ class TestOnlyVerifyKeyManagerAdaptor
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> GetPrimitive(
       const Key& key) const final {
     const TestOnlyPublicKey* public_key =
-        dynamic_cast<const TestOnlyPublicKey*>(&key);
+        DynamicCast<const TestOnlyPublicKey*>(&key);
     if (public_key == nullptr) {
       return absl::InternalError("Unexpected key type.");
     }

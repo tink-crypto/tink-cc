@@ -56,6 +56,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
@@ -89,6 +90,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30037);
+
   std::string s_;
 };
 
@@ -98,6 +101,8 @@ class FakePrimitive2 {
   std::string get() { return s_ + "2"; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30038);
+
   std::string s_;
 };
 
@@ -147,13 +152,18 @@ class FakeKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30039);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
 
+using FakePrimitiveWrapperBase =
+    PrimitiveWrapper<FakePrimitive, FakePrimitive>;
+
 // Transforms FakePrimitive into FakePrimitive.
-class FakePrimitiveWrapper
-    : public PrimitiveWrapper<FakePrimitive, FakePrimitive> {
+class FakePrimitiveWrapper : public FakePrimitiveWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
@@ -165,11 +175,17 @@ class FakePrimitiveWrapper
     }
     return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30040);
 };
 
+using FakePrimitiveWrapper2Base =
+    PrimitiveWrapper<FakePrimitive2, FakePrimitive>;
+
 // Transforms FakePrimitive2 into FakePrimitive.
-class FakePrimitiveWrapper2
-    : public PrimitiveWrapper<FakePrimitive2, FakePrimitive> {
+class FakePrimitiveWrapper2 : public FakePrimitiveWrapper2Base {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive2>> primitive_set)
@@ -181,6 +197,10 @@ class FakePrimitiveWrapper2
     }
     return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapper2Base);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30041);
 };
 
 std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
@@ -477,6 +497,9 @@ class FakeSignKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30042);
+
   const std::string key_type_ = "some.sign.key.type";
 };
 
@@ -512,6 +535,9 @@ class FakeVerifyKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30043);
+
   const std::string key_type_ = "some.verify.key.type";
 };
 

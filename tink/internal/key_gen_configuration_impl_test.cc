@@ -49,6 +49,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
 #include "proto/rsa_ssa_pss.pb.h"
@@ -79,6 +80,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30044);
+
   std::string s_;
 };
 
@@ -126,6 +129,9 @@ class FakeKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30045);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
@@ -215,7 +221,7 @@ TEST(KeyGenConfigurationImplTest, CreateKey) {
                                          /*id_requirement=*/0x02030400, config);
   ASSERT_THAT(generic_key, IsOk());
   const TestOnlySymmetricKey* key =
-      dynamic_cast<const TestOnlySymmetricKey*>(generic_key->get());
+      DynamicCast<const TestOnlySymmetricKey*>(generic_key->get());
 
   ASSERT_THAT(key, NotNull());
   EXPECT_THAT(key->GetIdRequirement(), Eq(0x02030400));
@@ -299,6 +305,9 @@ class FakeSignKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30046);
+
   const std::string key_type_ = "some.sign.key.type";
 };
 
@@ -335,6 +344,9 @@ class FakeVerifyKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30047);
+
   const std::string key_type_ = "some.verify.key.type";
 };
 

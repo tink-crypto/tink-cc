@@ -22,7 +22,6 @@
 #include <sstream>
 #include <string>
 #include <thread>  // NOLINT(build/c++11)
-#include <typeinfo>
 #include <utility>
 
 #include "gmock/gmock.h"
@@ -51,6 +50,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/public_key_sign.h"
 #include "tink/registry.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/istream_input_stream.h"
@@ -159,6 +159,9 @@ class TestAeadKeyManager : public KeyManager<Aead> {
   const KeyFactory& get_key_factory() const override { return key_factory_; }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyManager<Aead>);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30048);
+
   std::string key_type_;
   TestKeyFactory key_factory_;
 };
@@ -173,6 +176,21 @@ class AeadVariant {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30049);
+
+  std::string s_;
+};
+
+// Wrapper around std::string that carries a Tink RTTI type ID.
+class StringPrimitive {
+ public:
+  explicit StringPrimitive(std::string s) : s_(std::move(s)) {}
+
+  const std::string& get() const { return s_; }
+
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30050);
+
   std::string s_;
 };
 
@@ -243,6 +261,9 @@ class ExampleKeyTypeManager : public KeyTypeManager<AesGcmKey, AesGcmKeyFormat,
   MOCK_METHOD(FipsCompatibility, FipsStatus, (), (const, override));
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30051);
+
   static constexpr int kVersion = 0;
   const std::string kKeyType =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
@@ -257,9 +278,16 @@ class TestWrapper : public PrimitiveWrapper<P, Q> {
     return absl::Status(absl::StatusCode::kUnimplemented,
                         "This is a test wrapper.");
   }
+
+ private:
+  using Base = PrimitiveWrapper<P, Q>;
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Base);
+  TINK_INTERNAL_RTTI_COMPUTE_TYPE_ID(30052, P, Q);
 };
 
-class AeadVariantWrapper : public PrimitiveWrapper<AeadVariant, AeadVariant> {
+using AeadVariantWrapperBase = PrimitiveWrapper<AeadVariant, AeadVariant>;
+
+class AeadVariantWrapper : public AeadVariantWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<AeadVariant>> Wrap(
       std::unique_ptr<PrimitiveSet<AeadVariant>> primitive_set) const override {
@@ -270,20 +298,30 @@ class AeadVariantWrapper : public PrimitiveWrapper<AeadVariant, AeadVariant> {
     }
     return std::make_unique<AeadVariant>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(AeadVariantWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30053);
 };
 
-class AeadVariantToStringWrapper
-    : public PrimitiveWrapper<AeadVariant, std::string> {
+using AeadVariantToStringWrapperBase =
+    PrimitiveWrapper<AeadVariant, StringPrimitive>;
+
+class AeadVariantToStringWrapper : public AeadVariantToStringWrapperBase {
  public:
-  absl::StatusOr<std::unique_ptr<std::string>> Wrap(
+  absl::StatusOr<std::unique_ptr<StringPrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<AeadVariant>> primitive_set) const override {
     const auto* primary = primitive_set->get_primary();
     if (primary == nullptr || !primary->has_primitive()) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "Primary entry has no primitive.");
     }
-    return std::make_unique<std::string>(primary->get_primitive().get());
+    return std::make_unique<StringPrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(AeadVariantToStringWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30054);
 };
 
 void register_test_managers(const std::string& key_type_prefix,
@@ -680,9 +718,9 @@ TEST_F(RegistryTest, RegisterTransformingWrapperTwiceMixing) {
   EXPECT_THAT(Registry::RegisterPrimitiveWrapper(
                   std::make_unique<AeadVariantToStringWrapper>()),
               IsOk());
-  // We cannot register a different wrapper creating a std::string.
+  // We cannot register a different wrapper creating a StringPrimitive.
   EXPECT_THAT(Registry::RegisterPrimitiveWrapper(
-                  std::make_unique<TestWrapper<std::string>>()),
+                  std::make_unique<TestWrapper<StringPrimitive>>()),
               Not(IsOk()));
   // But one creating an Aead.
   EXPECT_THAT(Registry::RegisterPrimitiveWrapper(
@@ -694,7 +732,7 @@ TEST_F(RegistryTest, RegisterTransformingWrapperTwiceMixing) {
 // previous wrapper it will fail (order swapped).
 TEST_F(RegistryTest, RegisterTransformingWrapperTwiceMixingBackwards) {
   EXPECT_THAT(Registry::RegisterPrimitiveWrapper(
-                  std::make_unique<TestWrapper<std::string>>()),
+                  std::make_unique<TestWrapper<StringPrimitive>>()),
               IsOk());
   // We cannot register another wrapper producing strings.
   EXPECT_THAT(Registry::RegisterPrimitiveWrapper(
@@ -942,11 +980,11 @@ TEST_F(RegistryTest, TransformingKeysetWrappingTest) {
                   std::make_unique<AeadVariantToStringWrapper>()),
               IsOk());
 
-  absl::StatusOr<std::unique_ptr<std::string>> string_primitive =
-      RegistryImpl::GlobalInstance().WrapKeyset<std::string>(
+  absl::StatusOr<std::unique_ptr<StringPrimitive>> string_primitive =
+      RegistryImpl::GlobalInstance().WrapKeyset<StringPrimitive>(
           keyset, /*annotations=*/{});
   ASSERT_THAT(string_primitive, IsOk());
-  EXPECT_THAT(*string_primitive.value(), Eq(raw_key));
+  EXPECT_THAT(string_primitive.value()->get(), Eq(raw_key));
 }
 
 // Tests that when we ask the registry to wrap a PrimitiveSet<Aead> into an
@@ -960,9 +998,9 @@ TEST_F(RegistryTest, TransformingPrimitiveWrapperCustomKeyManager) {
   ASSERT_THAT(Registry::RegisterKeyTypeManager(
                   std::make_unique<ExampleKeyTypeManager>(), true),
               IsOk());
-  // Register a transforming wrapper taking strings and making Aeads.
+  // Register a transforming wrapper taking StringPrimitive and making Aeads.
   ASSERT_THAT(Registry::RegisterPrimitiveWrapper(
-                  std::make_unique<TestWrapper<std::string, Aead>>()),
+                  std::make_unique<TestWrapper<StringPrimitive, Aead>>()),
               IsOk());
 
   KeysetInfo keyset_info;
@@ -997,7 +1035,7 @@ TEST_F(RegistryTest, GetKeyManagerErrorMessage) {
           true),
       IsOk());
   auto result =
-      Registry::get_key_manager<int>(ExampleKeyTypeManager().get_key_type());
+      Registry::get_key_manager<Mac>(ExampleKeyTypeManager().get_key_type());
   EXPECT_THAT(result,
               StatusIs(absl::StatusCode::kInvalidArgument,
                        AllOf(HasSubstr(ExampleKeyTypeManager().get_key_type()),
@@ -1005,7 +1043,7 @@ TEST_F(RegistryTest, GetKeyManagerErrorMessage) {
                              // guarantee the next line.  If some
                              // toolchain update fails it, one can
                              // delete it.
-                             HasSubstr(typeid(Aead).name()))));
+                             HasSubstr(GetStaticTypeIndex<Aead>().name()))));
 }
 
 TEST_F(RegistryTest, RegisterKeyTypeManager) {
@@ -1337,8 +1375,14 @@ TEST_F(RegistryTest, RegisterKeyTypeManagerAfterKeyManager) {
 
 // NOTE: These are outside of the anonymous namespace to allow compiling with
 // MSVC.
-class PrivatePrimitiveA {};
-class PrivatePrimitiveB {};
+class PrivatePrimitiveA {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30055);
+};
+class PrivatePrimitiveB {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30056);
+};
 
 namespace {
 
@@ -1398,6 +1442,9 @@ class TestPrivateKeyTypeManager
   MOCK_METHOD(FipsCompatibility, FipsStatus, (), (const, override));
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30059);
+
   const std::string kKeyType =
       "type.googleapis.com/google.crypto.tink.EcdsaPrivateKey";
 };
@@ -1406,8 +1453,14 @@ class TestPrivateKeyTypeManager
 
 // NOTE: These are outside of the anonymous namespace to allow compiling with
 // MSVC.
-class PublicPrimitiveA {};
-class PublicPrimitiveB {};
+class PublicPrimitiveA {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30057);
+};
+class PublicPrimitiveB {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30058);
+};
 
 namespace {
 
@@ -1449,6 +1502,9 @@ class TestPublicKeyTypeManager
   MOCK_METHOD(FipsCompatibility, FipsStatus, (), (const, override));
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30060);
+
   const std::string kKeyType =
       "type.googleapis.com/google.crypto.tink.EcdsaPublicKey";
 };
@@ -1772,8 +1828,16 @@ TEST_F(RegistryTest, AsymmetricGetPublicKeyData) {
   EXPECT_THAT(public_key.params().encoding(), Eq(EcdsaSignatureEncoding::DER));
 }
 
-class TestPrivateKeyTypeManager2 : public TestPrivateKeyTypeManager {};
-class TestPublicKeyTypeManager2 : public TestPublicKeyTypeManager {};
+class TestPrivateKeyTypeManager2 : public TestPrivateKeyTypeManager {
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(TestPrivateKeyTypeManager);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30061);
+};
+class TestPublicKeyTypeManager2 : public TestPublicKeyTypeManager {
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(TestPublicKeyTypeManager);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30062);
+};
 
 TEST_F(RegistryTest, RegisterAssymmetricReregistrationWithWrongClasses) {
   if (IsFipsModeEnabled()) {
@@ -1814,6 +1878,9 @@ class TestPublicKeyTypeManagerWithDifferentKeyType
   const std::string& get_key_type() const override { return kKeyType; }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(TestPublicKeyTypeManager);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30063);
+
   const std::string kKeyType = "bla";
 };
 
@@ -1907,6 +1974,9 @@ class DelegatingKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30064);
+
   RegistryImpl* registry_;
 
   static constexpr int kVersion = 0;

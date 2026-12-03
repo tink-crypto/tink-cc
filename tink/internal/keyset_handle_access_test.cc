@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -37,6 +36,7 @@
 #include "tink/internal/testing/test_only_key_managers.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
+#include "tink/rtti.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
 
@@ -160,10 +160,10 @@ TEST(KeysetHandleAccessTest, CreateWithEntriesAndAnnotations) {
   absl::StatusOr<std::vector<std::shared_ptr<const KeysetHandle::Entry>>>
       entries = KeysetHandleAccess::GetEntriesFromKeyset(keyset);
   ASSERT_THAT(entries, IsOk());
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations;
-  annotations[typeid(LegacyAnnotations)] = std::make_unique<LegacyAnnotations>(
-      absl::flat_hash_map<std::string, std::string>{{"key", "value"}});
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations;
+  annotations[GetStaticTypeIndex<LegacyAnnotations>()] =
+      std::make_unique<LegacyAnnotations>(
+          absl::flat_hash_map<std::string, std::string>{{"key", "value"}});
 
   KeysetHandle handle =
       KeysetHandleAccess::Create(util::SecretProto<Keyset>(keyset),

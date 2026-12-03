@@ -49,6 +49,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/secret_proto.h"
 #include "proto/test_only_key.pb.h"
@@ -89,12 +90,16 @@ class ProhibitedTestOnlyParameters : public Parameters {
   bool HasIdRequirement() const override { return true; }
 
   bool operator==(const Parameters& other) const override {
-    return dynamic_cast<const ProhibitedTestOnlyParameters*>(&other) != nullptr;
+    return DynamicCast<const ProhibitedTestOnlyParameters*>(&other) != nullptr;
   }
 
   std::unique_ptr<Parameters> Clone() const override {
     return std::make_unique<ProhibitedTestOnlyParameters>(*this);
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Parameters);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30036);
 };
 
 absl::StatusOr<ProtoParametersSerialization> SerializeProhibitedParameters(

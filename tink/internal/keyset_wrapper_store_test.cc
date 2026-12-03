@@ -20,7 +20,6 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <utility>
 
 #include "gmock/gmock.h"
@@ -38,6 +37,7 @@
 #include "tink/key.h"
 #include "tink/mac.h"
 #include "tink/primitive_wrapper.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
@@ -65,6 +65,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30029);
+
   std::string s_;
 };
 
@@ -112,12 +114,17 @@ class FakeKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30030);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
 
-class FakePrimitiveWrapper
-    : public PrimitiveWrapper<FakePrimitive, FakePrimitive> {
+using FakePrimitiveWrapperBase =
+    PrimitiveWrapper<FakePrimitive, FakePrimitive>;
+
+class FakePrimitiveWrapper : public FakePrimitiveWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
@@ -129,10 +136,13 @@ class FakePrimitiveWrapper
     }
     return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30031);
 };
 
-class FakePrimitiveWrapper2
-    : public PrimitiveWrapper<FakePrimitive, FakePrimitive> {
+class FakePrimitiveWrapper2 : public FakePrimitiveWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
@@ -144,15 +154,25 @@ class FakePrimitiveWrapper2
     }
     return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30032);
 };
+
+using FakeMacWrapperBase = PrimitiveWrapper<Mac, Mac>;
 
 // Wrapper for a primitive other than `FakePrimitive`.
-class FakeMacWrapper : public PrimitiveWrapper<Mac, Mac> {
+class FakeMacWrapper : public FakeMacWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<Mac>> Wrap(
       std::unique_ptr<PrimitiveSet<Mac>> primitive_set) const override {
     return absl::Status(absl::StatusCode::kUnimplemented, "Not implemented.");
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakeMacWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30033);
 };
 
 std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(const Key& key)>
@@ -495,7 +515,7 @@ TEST(KeysetWrapperStoreTest, GetUntypedWrapperByTypeIndex) {
               IsOk());
 
   absl::StatusOr<const UntypedKeysetWrapper*> untyped_wrapper =
-      store.Get(std::type_index(typeid(FakePrimitive)));
+      store.Get(GetStaticTypeIndex<FakePrimitive>());
   ASSERT_THAT(untyped_wrapper, IsOk());
   ASSERT_NE(*untyped_wrapper, nullptr);
 
@@ -528,7 +548,7 @@ TEST(KeysetWrapperStoreTest,
                   FakePrimitiveGetterFromKey())),
               IsOk());
 
-  EXPECT_THAT(store.Get(std::type_index(typeid(Mac))).status(),
+  EXPECT_THAT(store.Get(GetStaticTypeIndex<Mac>()).status(),
               StatusIs(absl::StatusCode::kNotFound));
 }
 

@@ -270,6 +270,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::primitive_wrapper
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
     tink::util::secret_data
@@ -317,6 +318,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::public_key_sign
     tink::core::registry
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
@@ -975,6 +977,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::config::global_registry
     tink::internal::testing::test_only_key
@@ -1219,6 +1222,7 @@ tink_cc_test(
     tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::subtle::random
     tink::util::test_util
@@ -1275,6 +1279,7 @@ tink_cc_test(
     tink::core::key_manager
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::aead::cord_aead
     tink::internal::testing::test_only_key_managers
     tink::util::input_stream_util
@@ -1329,6 +1334,7 @@ tink_cc_test(
     tink::core::key
     tink::core::mac
     tink::core::primitive_wrapper
+    tink::core::rtti
     tink::subtle::random
     tink::util::test_util
     tink::proto::aes_gcm_cc_proto
@@ -1388,6 +1394,7 @@ tink_cc_test(
     tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::test_util
@@ -2054,6 +2061,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::util::protobuf_helper
     tink::proto::test_only_key_cc_proto
@@ -2294,6 +2302,7 @@ tink_cc_test(
     tink::core::annotations
     tink::core::key_gen_configuration
     tink::core::keyset_handle
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::secret_proto

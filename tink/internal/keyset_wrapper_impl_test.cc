@@ -48,6 +48,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_util.h"
@@ -70,15 +71,27 @@ using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::Not;
 using ::testing::Pair;
-using ::testing::Pointee;
 using ::testing::UnorderedElementsAre;
 
-using InputPrimitive = std::string;
-using OutputPrimitive = std::vector<std::pair<int, std::string>>;
+struct InputPrimitive {
+  explicit InputPrimitive(absl::string_view value) : value(value) {}
 
-// This "Wrapper" wraps primitives of type std::string into primitives of type
-// std::vector<int, std::string> simply by returning pairs {key_id, string}.
-// It appends " (primary)" to the string for the primary id.
+  std::string value;
+
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30034);
+};
+
+struct OutputPrimitive {
+  std::vector<std::pair<int, std::string>> entries;
+
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30035);
+};
+
+// This "Wrapper" wraps primitives of type InputPrimitive into primitives of
+// type OutputPrimitive simply by returning pairs {key_id, string}. It appends
+// " (primary)" to the string for the primary id.
 class Wrapper : public PrimitiveWrapper<InputPrimitive, OutputPrimitive> {
  public:
   absl::StatusOr<std::unique_ptr<OutputPrimitive>> Wrap(
@@ -90,10 +103,10 @@ class Wrapper : public PrimitiveWrapper<InputPrimitive, OutputPrimitive> {
         return absl::Status(absl::StatusCode::kInvalidArgument,
                             "Entry has no primitive.");
       }
-      (*result).push_back(
-          std::make_pair(entry->get_key_id(), entry->get_primitive()));
+      result->entries.push_back(
+          std::make_pair(entry->get_key_id(), entry->get_primitive().value));
       if (entry->get_key_id() == primitive_set->get_primary()->get_key_id()) {
-        result->back().second.append(" (primary)");
+        result->entries.back().second.append(" (primary)");
       }
     }
     return std::move(result);
@@ -136,7 +149,13 @@ absl::StatusOr<std::unique_ptr<Aead>> GetPrimitiveFromTestOnlyKeyData(
 // Returns a fake Aead for a TestOnlySymmetricKey.
 absl::StatusOr<std::unique_ptr<Aead>> GetPrimitiveFromTestOnlyKey(
     const Key& key) {
-  return NewTestOnlyAead(dynamic_cast<const TestOnlySymmetricKey&>(key));
+  const TestOnlySymmetricKey* test_only_key =
+      DynamicCast<const TestOnlySymmetricKey*>(&key);
+  if (test_only_key == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Expected TestOnlySymmetricKey");
+  }
+  return NewTestOnlyAead(*test_only_key);
 }
 
 google::crypto::tink::KeyData OnlyTypeUrlKeyData(absl::string_view type_url) {
@@ -170,7 +189,7 @@ TEST(KeysetWrapperImplTest, Basic) {
       wrapper_impl->Wrap(keyset, /*annotations=*/{});
 
   ASSERT_THAT(wrapped, IsOk());
-  ASSERT_THAT(*wrapped.value(),
+  ASSERT_THAT(wrapped.value()->entries,
               UnorderedElementsAre(Pair(111, "one"), Pair(222, "two (primary)"),
                                    Pair(333, "three")));
 }
@@ -219,7 +238,7 @@ TEST_P(KeysetWrapperImplTest, BasicFromKey) {
       TestKeysetHandle::GetKeyset(*handle), /*annotations=*/{});
   ASSERT_THAT(wrapped, IsOk());
   ASSERT_THAT(
-      *wrapped.value(),
+      wrapped.value()->entries,
       UnorderedElementsAre(Pair(111, "input primitive from key (primary)"),
                            Pair(222, "input primitive from key")));
 }
@@ -418,7 +437,7 @@ TEST(KeysetWrapperImplTest, OnlyEnabled) {
 
   ASSERT_THAT(wrapped, IsOk());
   // Parsing failed, so fell back to the legacy way.
-  ASSERT_THAT(*wrapped.value(),
+  ASSERT_THAT(wrapped.value()->entries,
               UnorderedElementsAre(Pair(111, "one"), Pair(222, "two (primary)"),
                                    Pair(444, "four")));
 }
@@ -435,10 +454,10 @@ class MockWrapper : public PrimitiveWrapper<I, O> {
 // Returns a valid output primitive.
 std::unique_ptr<OutputPrimitive> GetOutputPrimitiveForTesting() {
   auto output_primitive = std::make_unique<OutputPrimitive>();
-  output_primitive->push_back({111, "one"});
-  output_primitive->push_back({222, "two (primary)"});
-  output_primitive->push_back({333, "three"});
-  output_primitive->push_back({444, "four"});
+  output_primitive->entries.push_back({111, "one"});
+  output_primitive->entries.push_back({222, "two (primary)"});
+  output_primitive->entries.push_back({333, "three"});
+  output_primitive->entries.push_back({444, "four"});
   return output_primitive;
 }
 
@@ -470,10 +489,10 @@ TEST(KeysetWrapperImplTest, WrapWithAnnotationCorrectlyWrittenToPrimitiveSet) {
       keyset_wrapper->Wrap(keyset, kExpectedAnnotations);
 
   EXPECT_EQ(generated_annotations, kExpectedAnnotations);
-  EXPECT_THAT(wrapped_primitive,
-              IsOkAndHolds(Pointee(UnorderedElementsAre(
-                  Pair(111, "one"), Pair(222, "two (primary)"),
-                  Pair(333, "three"), Pair(444, "four")))));
+  ASSERT_THAT(wrapped_primitive, IsOk());
+  EXPECT_THAT((*wrapped_primitive)->entries,
+              UnorderedElementsAre(Pair(111, "one"), Pair(222, "two (primary)"),
+                                   Pair(333, "three"), Pair(444, "four")));
 }
 
 TEST_P(KeysetWrapperImplTest, PopulatesFullPrimitiveFromKey) {
@@ -769,7 +788,7 @@ TEST(KeysetWrapperImpl2Test,
        captured_set->get_all()) {
     EXPECT_FALSE(entry->has_full_primitive());
   }
-  EXPECT_EQ(captured_set->get_primary()->get_primitive(), "two");
+  EXPECT_EQ(captured_set->get_primary()->get_primitive().value, "two");
 }
 
 TEST(KeysetWrapperImpl2Test,
@@ -904,7 +923,7 @@ TEST(UntypedKeysetWrapperImplTest, WrapVoidWithConcreteKeysetWrapperImpl) {
 
   std::unique_ptr<OutputPrimitive> wrapped(
       static_cast<OutputPrimitive*>(*wrapped_void));
-  EXPECT_THAT(*wrapped,
+  EXPECT_THAT(wrapped->entries,
               UnorderedElementsAre(Pair(111, "one"), Pair(222, "two (primary)"),
                                    Pair(333, "three")));
 }

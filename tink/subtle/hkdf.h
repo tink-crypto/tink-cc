@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <string>
 
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/secret_data.h"

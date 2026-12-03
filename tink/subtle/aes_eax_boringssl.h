@@ -25,6 +25,7 @@
 #include <utility>
 
 #include "absl/base/nullability.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "tink/aead.h"

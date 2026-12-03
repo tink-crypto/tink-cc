@@ -51,6 +51,7 @@ cc_library(
     hdrs = ["ind_cpa_cipher.h"],
     deps = [
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -136,6 +137,7 @@ cc_library(
         "//tink/signature/subtle:create_ed25519_verifier",
         "//tink/util:status",
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:string_view",
@@ -346,6 +348,7 @@ cc_library(
         "//tink/util:status",
         "//tink/util:statusor",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -479,13 +482,19 @@ cc_library(
 cc_library(
     name = "stream_segment_decrypter",
     hdrs = ["stream_segment_decrypter.h"],
-    deps = ["//tink/util:status"],
+    deps = [
+        "//tink/util:status",
+        "@abseil-cpp//absl/status",
+    ],
 )
 
 cc_library(
     name = "stream_segment_encrypter",
     hdrs = ["stream_segment_encrypter.h"],
-    deps = ["//tink/util:status"],
+    deps = [
+        "//tink/util:status",
+        "@abseil-cpp//absl/status",
+    ],
 )
 
 cc_library(
@@ -533,6 +542,7 @@ cc_library(
         "//tink:random_access_stream",
         "//tink:streaming_aead",
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -824,6 +834,7 @@ cc_test(
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
         "@googletest//:gtest_main",
     ],

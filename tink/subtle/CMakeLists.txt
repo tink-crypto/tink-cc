@@ -44,6 +44,7 @@ tink_cc_library(
   SRCS
     ind_cpa_cipher.h
   DEPS
+    absl::statusor
     absl::strings
     tink::util::statusor
 )
@@ -122,6 +123,7 @@ tink_cc_library(
     ed25519_verify_boringssl.cc
     ed25519_verify_boringssl.h
   DEPS
+    absl::status
     absl::status_macros
     absl::statusor
     absl::string_view
@@ -334,6 +336,7 @@ tink_cc_library(
   DEPS
     tink::subtle::ind_cpa_cipher
     absl::status
+    absl::statusor
     absl::strings
     tink::core::aead
     tink::core::mac
@@ -473,6 +476,7 @@ tink_cc_library(
   SRCS
     stream_segment_decrypter.h
   DEPS
+    absl::status
     tink::util::status
 )
 
@@ -481,6 +485,7 @@ tink_cc_library(
   SRCS
     stream_segment_encrypter.h
   DEPS
+    absl::status
     tink::util::status
 )
 
@@ -525,6 +530,7 @@ tink_cc_library(
     tink::subtle::stream_segment_encrypter
     tink::subtle::streaming_aead_decrypting_stream
     tink::subtle::streaming_aead_encrypting_stream
+    absl::statusor
     absl::strings
     tink::core::input_stream
     tink::core::output_stream
@@ -806,6 +812,7 @@ tink_cc_test(
     tink::subtle::random
     GTest::gmock
     absl::status_matchers
+    absl::statusor
     absl::strings
     tink::core::aead
     tink::util::secret_data

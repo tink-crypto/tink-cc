@@ -17,6 +17,7 @@
 #ifndef TINK_SUBTLE_STREAMING_AEAD_TEST_UTIL_H_
 #define TINK_SUBTLE_STREAMING_AEAD_TEST_UTIL_H_
 
+#include "absl/status/status.h"
 #include "absl/strings/string_view.h"
 #include "tink/streaming_aead.h"
 #include "tink/util/status.h"

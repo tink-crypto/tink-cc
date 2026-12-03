@@ -55,6 +55,11 @@ absl::Status Validate(PrimitiveSet<KemEncapsulate>* kem_encapsulate_set) {
 
   absl::flat_hash_set<uint32_t> key_ids;
   for (const auto& entry : kem_encapsulate_set->get_all()) {
+    if (!entry->has_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "kem_encapsulate_set contains an entry without a primitive");
+    }
     if (entry->get_output_prefix_type() != OutputPrefixType::TINK) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "kem_encapsulate_set contains non-Tink prefixed key");

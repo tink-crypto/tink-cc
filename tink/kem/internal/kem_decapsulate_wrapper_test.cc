@@ -538,6 +538,23 @@ TEST_F(KemDecapsulateWrapperTestWithMonitoring, DecapsulateArbitraryBytes) {
           HasSubstr("decapsulation failed: no key found for the given ID")));
 }
 
+TEST_F(KemDecapsulateWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateKeysetInfo();
+  absl::StatusOr<PrimitiveSet<KemDecapsulate>> built_set =
+      PrimitiveSet<KemDecapsulate>::Builder()
+          .AddPrimaryPrimitive(CreateMlKemDecapsulateAes256Gcm(0x1234543),
+                               keyset_info.key_info(0))
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto decapsulate_set =
+      std::make_unique<PrimitiveSet<KemDecapsulate>>(*std::move(built_set));
+  decapsulate_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(
+      KemDecapsulateWrapper().Wrap(std::move(decapsulate_set)).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

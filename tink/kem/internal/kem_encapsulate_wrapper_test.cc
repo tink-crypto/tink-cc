@@ -310,6 +310,23 @@ TEST_F(KemEncapsulateWrapperTestWithMonitoring, Encapsulate) {
               Eq(MLKEM768_CIPHERTEXT_BYTES + 5));
 }
 
+TEST_F(KemEncapsulateWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateKeysetInfo();
+  absl::StatusOr<PrimitiveSet<KemEncapsulate>> built_set =
+      PrimitiveSet<KemEncapsulate>::Builder()
+          .AddPrimaryPrimitive(CreateMlKemEncapsulateAes256Gcm(0x1234543),
+                               keyset_info.key_info(0))
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto encapsulate_set =
+      std::make_unique<PrimitiveSet<KemEncapsulate>>(*std::move(built_set));
+  encapsulate_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(
+      KemEncapsulateWrapper().Wrap(std::move(encapsulate_set)).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

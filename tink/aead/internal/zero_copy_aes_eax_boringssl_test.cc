@@ -38,6 +38,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/test_util.h"
 
@@ -142,8 +143,10 @@ TEST(ZeroCopyAesEaxBoringSslFipsTest, FailsOnFipsOnlyMode) {
 
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  EXPECT_THAT(AesEaxZeroCopyAead(key).status(),
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  EXPECT_THAT(AesEaxZeroCopyAead(*key).status(),
               StatusIs(absl::StatusCode::kInternal,
                        HasSubstr("FIPS")));
 }
@@ -160,9 +163,11 @@ class ZeroCopyAesEaxBoringSslTestVectorTest
 
 TEST_P(ZeroCopyAesEaxBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      AesEaxZeroCopyAead(key);
+      AesEaxZeroCopyAead(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -176,9 +181,11 @@ TEST_P(ZeroCopyAesEaxBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(ZeroCopyAesEaxBoringSslTestVectorTest, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      AesEaxZeroCopyAead(key);
+      AesEaxZeroCopyAead(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -188,8 +195,8 @@ TEST_P(ZeroCopyAesEaxBoringSslTestVectorTest, EncryptDecrypt) {
                          absl::MakeSpan(ciphertext));
   ASSERT_THAT(ciphertext_size, IsOk());
   ciphertext.resize(*ciphertext_size);
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_THAT(ciphertext, StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_THAT(ciphertext, StartsWith(key->GetOutputPrefix()));
   }
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -212,9 +219,11 @@ TEST(ZeroCopyAesEaxBoringSslKeyTest, DecryptWithBadPrefixFails) {
 
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      AesEaxZeroCopyAead(key);
+      AesEaxZeroCopyAead(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -238,14 +247,16 @@ TEST(ZeroCopyAesEaxBoringSslKeyTest, DecryptWithShortPrefixedCiphertextFails) {
 
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      AesEaxZeroCopyAead(key);
+      AesEaxZeroCopyAead(*key);
   ASSERT_THAT(cipher, IsOk());
 
-  const size_t min_size = key.GetOutputPrefix().size() +
-                          key.GetParameters().GetIvSizeInBytes() +
-                          key.GetParameters().GetTagSizeInBytes();
+  const size_t min_size = key->GetOutputPrefix().size() +
+                          key->GetParameters().GetIvSizeInBytes() +
+                          key->GetParameters().GetTagSizeInBytes();
   EXPECT_EQ((*cipher)->MaxDecryptionSize(min_size), 0);
   std::string short_ciphertext(min_size - 1, 'a');
   std::string plaintext;

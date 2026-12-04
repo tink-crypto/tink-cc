@@ -275,6 +275,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
@@ -321,6 +322,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
@@ -431,6 +433,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     absl::cord
+    tink::core::rtti
     tink::aead::cord_aead
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
@@ -525,6 +528,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
@@ -1419,6 +1423,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::cord_aead
@@ -1508,6 +1513,7 @@ tink_cc_test(
     tink::core::mac
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
@@ -1568,6 +1574,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
@@ -1622,6 +1629,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::internal::testing::aead_test_vector
@@ -1922,6 +1930,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::chacha20_poly1305_key
     tink::aead::chacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
@@ -1973,6 +1982,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
     tink::aead::internal::testing::aead_test_vector

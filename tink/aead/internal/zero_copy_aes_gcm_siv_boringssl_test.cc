@@ -43,6 +43,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/test_util.h"
 
@@ -168,16 +169,18 @@ TEST(ZeroCopyAesGcmSivBoringSslStandaloneTest, TestFipsOnly) {
 
   const AeadTestVector& test_vector128 =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& tink_key128 =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector128.aead_key);
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(tink_key128).status(),
+  const AesGcmSivKey* tink_key128 =
+      DynamicCast<const AesGcmSivKey*>(test_vector128.aead_key.get());
+  ASSERT_NE(tink_key128, nullptr);
+  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(*tink_key128).status(),
               StatusIs(absl::StatusCode::kInternal));
 
   const AeadTestVector& test_vector256 =
       GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& tink_key256 =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector256.aead_key);
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(tink_key256).status(),
+  const AesGcmSivKey* tink_key256 =
+      DynamicCast<const AesGcmSivKey*>(test_vector256.aead_key.get());
+  ASSERT_NE(tink_key256, nullptr);
+  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(*tink_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -276,10 +279,11 @@ class ZeroCopyAesGcmSivBoringSslTestVectorTest
 
 TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -294,10 +298,11 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -307,8 +312,8 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, EncryptDecrypt) {
                          absl::MakeSpan(ciphertext));
   ASSERT_THAT(ciphertext_size, IsOk());
   ciphertext.resize(*ciphertext_size);
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_THAT(ciphertext, StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_THAT(ciphertext, StartsWith(key->GetOutputPrefix()));
   }
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -323,10 +328,11 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, EncryptDecrypt) {
 TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest,
        MaxEncryptionSizeEqualsCiphertextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -335,10 +341,11 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest,
 TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest,
        MaxDecryptionSizeEqualsPlaintextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -355,10 +362,11 @@ TEST(ZeroCopyAesGcmSivBoringSslKeyTest, DecryptWithBadPrefixFails) {
 
   const AeadTestVector& test_vector =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -382,14 +390,15 @@ TEST(ZeroCopyAesGcmSivBoringSslKeyTest,
 
   const AeadTestVector& test_vector =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(key);
+      ZeroCopyAesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
 
   const size_t min_size =
-      key.GetOutputPrefix().size() + kNonceSizeInBytes + kTagSizeInBytes;
+      key->GetOutputPrefix().size() + kNonceSizeInBytes + kTagSizeInBytes;
   EXPECT_EQ((*cipher)->MaxDecryptionSize(min_size), 0);
   std::string short_ciphertext(min_size - 1, 'a');
   std::string plaintext;

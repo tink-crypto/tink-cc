@@ -32,6 +32,7 @@
 #include "tink/aead/internal/testing/x_aes_gcm_test_vectors.h"
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 
 namespace crypto {
@@ -58,9 +59,11 @@ using XAesGcmTestVectors = TestWithParam<AeadTestVector>;
 
 TEST_P(XAesGcmTestVectors, DecryptKnownTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT((*aead)->Decrypt(absl::Cord(test_vector.ciphertext),
@@ -70,43 +73,49 @@ TEST_P(XAesGcmTestVectors, DecryptKnownTestVectors) {
 
 TEST_P(XAesGcmTestVectors, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::Cord pt(Random::GetRandomBytes(4096));
   absl::Cord aad("aad");
   absl::StatusOr<absl::Cord> ct = (*aead)->Encrypt(pt, aad);
   ASSERT_THAT(ct, IsOk());
-  EXPECT_TRUE(ct->StartsWith(key.GetOutputPrefix()));
+  EXPECT_TRUE(ct->StartsWith(key->GetOutputPrefix()));
   EXPECT_THAT((*aead)->Decrypt(*ct, aad), IsOkAndHolds(pt));
 }
 
 TEST_P(XAesGcmTestVectors, EncryptDecryptEmptyPlaintext) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::Cord empty_pt("");
   absl::Cord aad("aad");
   absl::StatusOr<absl::Cord> ct = (*aead)->Encrypt(empty_pt, aad);
   ASSERT_THAT(ct, IsOk());
-  EXPECT_TRUE(ct->StartsWith(key.GetOutputPrefix()));
+  EXPECT_TRUE(ct->StartsWith(key->GetOutputPrefix()));
   EXPECT_THAT((*aead)->Decrypt(*ct, aad), IsOkAndHolds(empty_pt));
 }
 
 TEST_P(XAesGcmTestVectors, DecryptWithInvalidCiphertextSizeFails) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
-  const size_t min_size = key.GetOutputPrefix().size() +
-                          key.GetParameters().SaltSizeBytes() + kCtOverhead;
+  const size_t min_size = key->GetOutputPrefix().size() +
+                          key->GetParameters().SaltSizeBytes() + kCtOverhead;
   for (size_t size = 0; size < min_size; size++) {
     EXPECT_THAT(
         (*aead)
@@ -119,9 +128,11 @@ TEST_P(XAesGcmTestVectors, DecryptWithInvalidCiphertextSizeFails) {
 
 TEST_P(XAesGcmTestVectors, DecryptWithInvalidAssociatedDataFails) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT((*aead)
@@ -133,9 +144,11 @@ TEST_P(XAesGcmTestVectors, DecryptWithInvalidAssociatedDataFails) {
 
 TEST_P(XAesGcmTestVectors, EncryptReturnsDifferentSaltAndIv) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::Cord pt("hello world");
@@ -145,8 +158,8 @@ TEST_P(XAesGcmTestVectors, EncryptReturnsDifferentSaltAndIv) {
   absl::StatusOr<absl::Cord> ct_2 = (*aead)->Encrypt(pt, aad);
   ASSERT_THAT(ct_2, IsOk());
 
-  const size_t prefix_size = key.GetOutputPrefix().size();
-  const int salt_size = key.GetParameters().SaltSizeBytes();
+  const size_t prefix_size = key->GetOutputPrefix().size();
+  const int salt_size = key->GetParameters().SaltSizeBytes();
   absl::Cord salt_1 = ct_1->Subcord(prefix_size, salt_size);
   absl::Cord salt_2 = ct_2->Subcord(prefix_size, salt_size);
   EXPECT_THAT(salt_1, Not(Eq(salt_2)));
@@ -158,13 +171,15 @@ TEST_P(XAesGcmTestVectors, EncryptReturnsDifferentSaltAndIv) {
 
 TEST_P(XAesGcmTestVectors, SaltModificationFailsDecryption) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   std::string modified_ct = test_vector.ciphertext;
-  modified_ct[key.GetOutputPrefix().size()] ^= 0x01;
+  modified_ct[key->GetOutputPrefix().size()] ^= 0x01;
   EXPECT_THAT((*aead)
                   ->Decrypt(absl::Cord(modified_ct),
                             absl::Cord(test_vector.associated_data))
@@ -174,12 +189,14 @@ TEST_P(XAesGcmTestVectors, SaltModificationFailsDecryption) {
 
 TEST_P(XAesGcmTestVectors, PrefixModificationFailsDecryption) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  if (key.GetOutputPrefix().empty()) {
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  if (key->GetOutputPrefix().empty()) {
     return;
   }
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = NewCordXAesGcmBoringSsl(key);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   std::string modified_ct = test_vector.ciphertext;
@@ -197,10 +214,11 @@ INSTANTIATE_TEST_SUITE_P(XAesGcmTestVectors, XAesGcmTestVectors,
 TEST(XAesGcmTest, DifferentSaltSizeFailsDecryption) {
   const AeadTestVector& min_salt_vector =
       GetXAesGcmTestVector(kMinSaltSize, XAesGcmParameters::Variant::kNoPrefix);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*min_salt_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(min_salt_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> encrypter =
-      NewCordXAesGcmBoringSsl(key);
+      NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(encrypter, IsOk());
 
   absl::Cord pt("hello world");
@@ -210,16 +228,17 @@ TEST(XAesGcmTest, DifferentSaltSizeFailsDecryption) {
 
   const AeadTestVector& max_salt_vector =
       GetXAesGcmTestVector(kMaxSaltSize, XAesGcmParameters::Variant::kNoPrefix);
-  const XAesGcmKey& other_key =
-      dynamic_cast<const XAesGcmKey&>(*max_salt_vector.aead_key);
+  const XAesGcmKey* other_key =
+      DynamicCast<const XAesGcmKey*>(max_salt_vector.aead_key.get());
+  ASSERT_NE(other_key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> decrypter =
-      NewCordXAesGcmBoringSsl(other_key);
+      NewCordXAesGcmBoringSsl(*other_key);
   ASSERT_THAT(decrypter, IsOk());
 
   EXPECT_THAT((*decrypter)->Decrypt(*ct, aad).status(),
               StatusIs(absl::StatusCode::kInternal));
 
-  decrypter = NewCordXAesGcmBoringSsl(key);
+  decrypter = NewCordXAesGcmBoringSsl(*key);
   ASSERT_THAT(decrypter, IsOk());
   absl::StatusOr<absl::Cord> decrypted = (*decrypter)->Decrypt(*ct, aad);
   EXPECT_THAT(decrypted, IsOk());

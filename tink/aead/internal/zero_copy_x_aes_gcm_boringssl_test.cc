@@ -41,6 +41,7 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 #include "tink/subtle/subtle_util.h"
@@ -238,10 +239,11 @@ using ZeroCopyXAesGcmBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -256,10 +258,11 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -269,8 +272,8 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
                          absl::MakeSpan(ciphertext));
   ASSERT_THAT(ciphertext_size, IsOk());
   ciphertext.resize(*ciphertext_size);
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_THAT(ciphertext, StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_THAT(ciphertext, StartsWith(key->GetOutputPrefix()));
   }
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -285,10 +288,11 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
        MaxEncryptionSizeEqualsCiphertextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -297,10 +301,11 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
        MaxDecryptionSizeEqualsPlaintextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -313,10 +318,11 @@ INSTANTIATE_TEST_SUITE_P(ZeroCopyXAesGcmBoringSslTestVectorTests,
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithBadPrefixFails) {
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -335,10 +341,11 @@ TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithBadPrefixFails) {
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithShortPrefixedCiphertextFails) {
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   const int64_t min_size = (*cipher)->MaxEncryptionSize(0);
@@ -356,10 +363,11 @@ TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithShortPrefixedCiphertextFails) {
 TEST(XAesGcmBoringSslZeroCopyAead, EncryptOverlappingPlaintextCiphertextFails) {
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   constexpr absl::string_view kMessage = "Some data to encrypt.";
@@ -377,10 +385,11 @@ TEST(XAesGcmBoringSslZeroCopyAead, EncryptOverlappingPlaintextCiphertextFails) {
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptOverlappingPlaintextCiphertextFails) {
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      NewZeroCopyXAesGcmBoringSsl(key);
+      NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string buffer(1024, '\0');

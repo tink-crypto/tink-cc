@@ -199,6 +199,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ecdsa_private_key
     tink::signature::internal::ecdsa_sign_boringssl
+    tink::signature::subtle::create_ecdsa_signer
     tink::util::statusor
 )
 
@@ -217,6 +218,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ecdsa_public_key
     tink::signature::internal::ecdsa_verify_boringssl
+    tink::signature::subtle::create_ecdsa_verifier
 )
 
 tink_cc_library(
@@ -231,6 +233,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::internal::rsa_ssa_pkcs1_sign_boringssl
+    tink::signature::subtle::create_rsa_ssa_pkcs1_signer
     tink::util::statusor
 )
 

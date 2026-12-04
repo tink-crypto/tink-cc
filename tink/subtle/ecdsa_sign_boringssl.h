@@ -29,6 +29,7 @@
 #include "tink/public_key_sign.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/ecdsa_sign_boringssl.h"
+#include "tink/signature/subtle/create_ecdsa_signer.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/statusor.h"
 
@@ -42,7 +43,7 @@ class EcdsaSignBoringSsl : public PublicKeySign {
   static absl::StatusOr<std::unique_ptr<EcdsaSignBoringSsl>> New(
       const EcdsaPrivateKey& private_key) {
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<PublicKeySign> sign,
-                          internal::NewEcdsaSignBoringSsl(private_key));
+                          CreateEcdsaPublicKeySign(private_key));
     return absl::WrapUnique(new EcdsaSignBoringSsl(std::move(sign)));
   }
 

@@ -27,6 +27,7 @@
 #include "tink/public_key_sign.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_sign_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
+#include "tink/signature/subtle/create_rsa_ssa_pkcs1_signer.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/statusor.h"
 
@@ -42,7 +43,7 @@ class RsaSsaPkcs1SignBoringSsl : public PublicKeySign {
  public:
   static absl::StatusOr<std::unique_ptr<PublicKeySign>> New(
       const RsaSsaPkcs1PrivateKey& key) {
-    return internal::NewRsaSsaPkcs1SignBoringSsl(key);
+    return CreateRsaSsaPkcs1PublicKeySign(key);
   }
 
   // Computes the signature for 'data'.

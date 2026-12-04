@@ -87,57 +87,7 @@ echo "---------- CHECKING RTTI TYPE IDS"
 # More targets will be added as -fno-rtti support expands, eventually replacing
 # this list with '...'.
 readonly TARGETS=(
-  "//tink:aead"
-  "//tink:annotations"
-  "//tink:binary_keyset_reader_test"
-  "//tink:binary_keyset_writer_test"
-  "//tink:chunked_mac"
-  "//tink:cleartext_keyset_handle"
-  "//tink:cleartext_keyset_handle_test"
-  "//tink:configuration"
-  "//tink:core/big_integer_test"
-  "//tink:core/ec_point_test"
-  "//tink:core/key_manager_impl"
-  "//tink:core/key_manager_impl_test"
-  "//tink:core/key_type_manager"
-  "//tink:core/key_type_manager_test"
-  "//tink:core/partial_key_access_token_test"
-  "//tink:core/private_key_manager_impl"
-  "//tink:core/private_key_manager_impl_test"
-  "//tink:core/private_key_type_manager"
-  "//tink:core/restricted_data_test"
-  "//tink:core/template_util_test"
-  "//tink:crypto_format_test"
-  "//tink:deterministic_aead"
-  "//tink:hybrid_decrypt"
-  "//tink:hybrid_encrypt"
-  "//tink:key"
-  "//tink:key_gen_configuration"
-  "//tink:key_manager"
-  "//tink:key_manager_test"
-  "//tink:keyset_handle"
-  "//tink:keyset_handle_builder_test"
-  "//tink:keyset_handle_test"
-  "//tink:keyset_manager"
-  "//tink:keyset_manager_test"
-  "//tink:kms_clients_test"
-  "//tink:legacy_get_keyset_info_test"
-  "//tink:mac"
-  "//tink:parameters"
-  "//tink:primitive_wrapper"
-  "//tink:private_key"
-  "//tink:proto_keyset_format"
-  "//tink:proto_keyset_format_test"
-  "//tink:proto_parameters_format"
-  "//tink:proto_parameters_format_test"
-  "//tink:public_key_sign"
-  "//tink:public_key_verify"
-  "//tink:registry"
-  "//tink:rtti"
-  "//tink:rtti_test"
-  "//tink:secret_data_test"
-  "//tink:streaming_aead"
-  "//tink:version_test"
+  "//tink:all"
   "//tink/aead:aead_key"
   "//tink/aead:aead_parameters"
   "//tink/aead:aes_ctr_hmac_aead_key"
@@ -213,7 +163,7 @@ readonly TARGETS=(
   "//tink/hybrid:hybrid_private_key"
   "//tink/hybrid:hybrid_public_key"
   "//tink/internal/..."
-  "//tink/json/internal/..."
+  "//tink/json/..."
   "//tink/jwt:jwt_ecdsa_parameters"
   "//tink/jwt:jwt_ecdsa_parameters_test"
   "//tink/jwt:jwt_ecdsa_private_key"
@@ -279,6 +229,7 @@ readonly TARGETS=(
   "//tink/mac/internal:hmac_proto_serialization_impl"
   "//tink/mac/internal:hmac_proto_serialization_impl_test"
   "//tink/mac/subtle/..."
+  "//tink/pem/..."
   "//tink/prf:aes_cmac_prf_key"
   "//tink/prf:aes_cmac_prf_parameters"
   "//tink/prf:aes_cmac_prf_parameters_test"
@@ -353,7 +304,7 @@ readonly TARGETS=(
   "//tink/streamingaead/internal/testing/..."
   "//tink/subtle/prf/..."
   "//tink/util/..."
-  "//tools:check_rtti_type_ids_test"
+  "//tools/..."
 )
 
 # --nobuild_tests_only ensures non-test targets in TARGETS are built too.
@@ -361,6 +312,13 @@ echo "---------- BUILDING AND TESTING WITH -fno-rtti"
 time bazelisk test --nobuild_tests_only \
   --cxxopt=-fno-rtti --cxxopt=-DTINK_USE_CUSTOM_RTTI \
   "${CACHE_FLAGS[@]}" -- "${TARGETS[@]}"
+
+cd examples
+
+echo "---------- BUILDING AND TESTING EXAMPLES WITH -fno-rtti"
+time bazelisk test --nobuild_tests_only \
+  --cxxopt=-fno-rtti --cxxopt=-DTINK_USE_CUSTOM_RTTI \
+  "${CACHE_FLAGS[@]}" -- ...
 EOF
 ### ======================================================= END: _do_run_test.sh
 

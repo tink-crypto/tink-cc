@@ -590,11 +590,29 @@ TEST_F(PrimitiveSetTest, EntryWithFullPrimitive) {
               Eq(DummyMac("RAW_MAC").ComputeMac("data")));
 }
 
+TEST_F(PrimitiveSetTest, EntryWithOnlyFullPrimitive) {
+  KeysetInfo::KeyInfo key_info = CreateKey(
+      12345, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_url_1");
+
+  absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
+      entry = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+          /*primitive=*/nullptr, std::make_unique<DummyMac>("FULL_MAC"),
+          key_info);
+  ASSERT_THAT(entry, IsOk());
+  EXPECT_FALSE((*entry)->has_primitive());
+  ASSERT_TRUE((*entry)->has_full_primitive());
+  EXPECT_THAT((*entry)->get_full_primitive().ComputeMac("data"),
+              Eq(DummyMac("FULL_MAC").ComputeMac("data")));
+  EXPECT_THAT((*entry)->ReleasePrimitive(), IsNull());
+  EXPECT_FALSE((*entry)->has_primitive());
+  EXPECT_TRUE((*entry)->has_full_primitive());
+}
+
 TEST_F(PrimitiveSetTest, EntryNewFailsOnInvalidArgsWithFullPrimitive) {
   KeysetInfo::KeyInfo enabled_key = CreateKey(
       12345, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_url_1");
   EXPECT_THAT(internal::PrimitiveSet<Mac>::Entry<Mac>::New(
-                  /*primitive=*/nullptr, std::make_unique<DummyMac>("FULL_MAC"),
+                  /*primitive=*/nullptr, /*full_primitive=*/nullptr,
                   enabled_key),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
@@ -603,6 +621,10 @@ TEST_F(PrimitiveSetTest, EntryNewFailsOnInvalidArgsWithFullPrimitive) {
   EXPECT_THAT(internal::PrimitiveSet<Mac>::Entry<Mac>::New(
                   std::make_unique<DummyMac>("RAW_MAC"),
                   std::make_unique<DummyMac>("FULL_MAC"), disabled_key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+                  /*primitive=*/nullptr, std::make_unique<DummyMac>("FULL_MAC"),
+                  disabled_key),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -615,6 +637,8 @@ TEST_F(PrimitiveSetTest, BuilderWithFullPrimitivesRvalue) {
       CreateKey(3, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_3");
   KeysetInfo::KeyInfo key_4 =
       CreateKey(4, OutputPrefixType::LEGACY, KeyStatusType::ENABLED, "type_4");
+  KeysetInfo::KeyInfo key_5 =
+      CreateKey(5, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_5");
 
   absl::StatusOr<internal::PrimitiveSet<Mac>> pset =
       internal::PrimitiveSet<Mac>::Builder{}
@@ -625,11 +649,14 @@ TEST_F(PrimitiveSetTest, BuilderWithFullPrimitivesRvalue) {
           .AddPrimaryPrimitive(std::make_unique<DummyMac>("RAW3"),
                                std::make_unique<DummyMac>("FULL3"), key_3)
           .AddPrimitive(std::make_unique<DummyMac>("RAW4"), key_4)
+          .AddPrimitive(/*primitive=*/nullptr,
+                        std::make_unique<DummyMac>("FULL5"), key_5)
           .Build();
   ASSERT_THAT(pset, IsOk());
 
   const internal::PrimitiveSet<Mac>::Entry<Mac>* primary = pset->get_primary();
   ASSERT_THAT(primary, NotNull());
+  ASSERT_TRUE(primary->has_primitive());
   ASSERT_TRUE(primary->has_full_primitive());
   EXPECT_THAT(primary->get_primitive().ComputeMac("data"),
               Eq(DummyMac("RAW3").ComputeMac("data")));
@@ -638,15 +665,23 @@ TEST_F(PrimitiveSetTest, BuilderWithFullPrimitivesRvalue) {
 
   std::vector<internal::PrimitiveSet<Mac>::Entry<Mac>*> ordered =
       pset->get_all_in_keyset_order();
-  ASSERT_THAT(ordered, SizeIs(4));
+  ASSERT_THAT(ordered, SizeIs(5));
+  EXPECT_TRUE(ordered[0]->has_primitive());
   ASSERT_TRUE(ordered[0]->has_full_primitive());
   EXPECT_THAT(ordered[0]->get_full_primitive().ComputeMac("data"),
               Eq(DummyMac("FULL1").ComputeMac("data")));
+  EXPECT_TRUE(ordered[1]->has_primitive());
   EXPECT_FALSE(ordered[1]->has_full_primitive());
+  EXPECT_TRUE(ordered[2]->has_primitive());
   ASSERT_TRUE(ordered[2]->has_full_primitive());
   EXPECT_THAT(ordered[2]->get_full_primitive().ComputeMac("data"),
               Eq(DummyMac("FULL3").ComputeMac("data")));
+  EXPECT_TRUE(ordered[3]->has_primitive());
   EXPECT_FALSE(ordered[3]->has_full_primitive());
+  EXPECT_FALSE(ordered[4]->has_primitive());
+  ASSERT_TRUE(ordered[4]->has_full_primitive());
+  EXPECT_THAT(ordered[4]->get_full_primitive().ComputeMac("data"),
+              Eq(DummyMac("FULL5").ComputeMac("data")));
 }
 
 TEST_F(PrimitiveSetTest, BuilderWithFullPrimitivesLvalueAndReleaseAllEntries) {
@@ -696,7 +731,7 @@ TEST_F(PrimitiveSetTest, BuilderWithFullPrimitiveErrorShortCircuit) {
 
   EXPECT_THAT(internal::PrimitiveSet<Mac>::Builder{}
                   .AddPrimitive(/*primitive=*/nullptr,
-                                std::make_unique<DummyMac>("FULL1"), valid_key)
+                                /*full_primitive=*/nullptr, valid_key)
                   .Build(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
@@ -711,6 +746,46 @@ TEST_F(PrimitiveSetTest, BuilderWithFullPrimitiveErrorShortCircuit) {
                               std::make_unique<DummyMac>("FULL3"), valid_key);
   EXPECT_THAT(std::move(builder).Build(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(PrimitiveSetTest, GetPrimitiveDiesWhenAbsent) {
+  KeysetInfo::KeyInfo key_info =
+      CreateKey(1, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_1");
+
+  absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
+      entry = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+          /*primitive=*/nullptr, std::make_unique<DummyMac>("FULL"), key_info);
+  ASSERT_THAT(entry, IsOk());
+  EXPECT_DEATH_IF_SUPPORTED((*entry)->get_primitive(), "has_primitive");
+
+  absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
+      released_entry = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+          std::make_unique<DummyMac>("RAW"), key_info);
+  ASSERT_THAT(released_entry, IsOk());
+  (*released_entry)->ReleasePrimitive();
+  EXPECT_DEATH_IF_SUPPORTED((*released_entry)->get_primitive(),
+                            "has_primitive");
+}
+
+TEST_F(PrimitiveSetTest, GetFullPrimitiveDiesWhenAbsent) {
+  KeysetInfo::KeyInfo key_info =
+      CreateKey(1, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type_1");
+
+  absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
+      entry = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+          std::make_unique<DummyMac>("RAW"), key_info);
+  ASSERT_THAT(entry, IsOk());
+  EXPECT_DEATH_IF_SUPPORTED((*entry)->get_full_primitive(),
+                            "has_full_primitive");
+
+  absl::StatusOr<std::unique_ptr<internal::PrimitiveSet<Mac>::Entry<Mac>>>
+      released_entry = internal::PrimitiveSet<Mac>::Entry<Mac>::New(
+          std::make_unique<DummyMac>("RAW"), std::make_unique<DummyMac>("FULL"),
+          key_info);
+  ASSERT_THAT(released_entry, IsOk());
+  (*released_entry)->ReleaseFullPrimitive();
+  EXPECT_DEATH_IF_SUPPORTED((*released_entry)->get_full_primitive(),
+                            "has_full_primitive");
 }
 
 }  // namespace

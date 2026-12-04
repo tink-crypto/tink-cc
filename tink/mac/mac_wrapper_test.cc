@@ -459,6 +459,25 @@ TEST(MacWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(MacWrapperTest, WrapFailsWhenOnlyFullPrimitiveIsPresent) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_key_id(1234);
+  key_info.set_status(KeyStatusType::ENABLED);
+
+  PrimitiveSet<Mac>::Builder mac_set_builder;
+  mac_set_builder.AddPrimaryPrimitive(
+      /*primitive=*/nullptr, std::make_unique<DummyMac>("full_mac"), key_info);
+  absl::StatusOr<PrimitiveSet<Mac>> mac_primitive_set =
+      std::move(mac_set_builder).Build();
+  ASSERT_THAT(mac_primitive_set, IsOk());
+
+  EXPECT_THAT(MacWrapper()
+                  .Wrap(std::make_unique<PrimitiveSet<Mac>>(
+                      *std::move(mac_primitive_set)))
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

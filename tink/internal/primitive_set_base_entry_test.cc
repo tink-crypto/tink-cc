@@ -286,7 +286,7 @@ TEST(EntryBaseTest, CreationAndAccessorsWithFullPrimitive) {
               Eq(DummyMac("FULL_MAC").ComputeMac("data")));
 }
 
-TEST(EntryBaseTest, CreationWithFullPrimitiveFailsOnNullPrimitiveAndCleansUp) {
+TEST(EntryBaseTest, CreationWithOnlyFullPrimitiveSucceedsAndCleansUp) {
   bool full_deleted = false;
   auto full_tracker = std::make_unique<LifetimeTracker>();
   full_tracker->deleted = &full_deleted;
@@ -294,9 +294,45 @@ TEST(EntryBaseTest, CreationWithFullPrimitiveFailsOnNullPrimitiveAndCleansUp) {
   KeysetInfo::KeyInfo key_info = CreateKey(
       12345, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type.url/custom");
 
+  {
+    absl::StatusOr<std::unique_ptr<PrimitiveSetBase::EntryBase>> entry_or =
+        PrimitiveSetBase::EntryBase::New(
+            PrimitiveSetBase::NullUntypedPrimitive(),
+            MakeUntyped(std::move(full_tracker)), key_info);
+    ASSERT_THAT(entry_or, IsOk());
+    EXPECT_FALSE((*entry_or)->has_untyped_primitive());
+    EXPECT_TRUE((*entry_or)->has_untyped_full_primitive());
+    EXPECT_THAT((*entry_or)->get_untyped_primitive(), IsNull());
+    EXPECT_THAT((*entry_or)->get_untyped_full_primitive(), NotNull());
+    EXPECT_THAT((*entry_or)->ReleaseUntypedPrimitive(), IsNull());
+    EXPECT_FALSE(full_deleted);
+  }
+  EXPECT_TRUE(full_deleted);
+}
+
+TEST(EntryBaseTest, CreationFailsOnBothNullPrimitives) {
+  KeysetInfo::KeyInfo key_info = CreateKey(
+      12345, OutputPrefixType::TINK, KeyStatusType::ENABLED, "type.url/custom");
+
+  EXPECT_THAT(
+      PrimitiveSetBase::EntryBase::New(PrimitiveSetBase::NullUntypedPrimitive(),
+                                       PrimitiveSetBase::NullUntypedPrimitive(),
+                                       key_info),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(EntryBaseTest, CreationWithFullPrimitiveFailsOnDisabledKeyAndCleansUp) {
+  bool full_deleted = false;
+  auto full_tracker = std::make_unique<LifetimeTracker>();
+  full_tracker->deleted = &full_deleted;
+
+  KeysetInfo::KeyInfo disabled_key =
+      CreateKey(12345, OutputPrefixType::TINK, KeyStatusType::DISABLED,
+                "type.url/custom");
+
   EXPECT_THAT(PrimitiveSetBase::EntryBase::New(
                   PrimitiveSetBase::NullUntypedPrimitive(),
-                  MakeUntyped(std::move(full_tracker)), key_info),
+                  MakeUntyped(std::move(full_tracker)), disabled_key),
               StatusIs(absl::StatusCode::kInvalidArgument));
   EXPECT_TRUE(full_deleted);
 }
@@ -569,12 +605,13 @@ TEST(PrimitiveSetBaseEntryTest, BuilderWithFullPrimitiveLvalueAndRvalue) {
       PrimitiveSetBase::Builder{}
           .AddPrimitive(MakeUntyped(std::make_unique<DummyMac>("RAW1")),
                         MakeUntyped(std::make_unique<DummyMac>("FULL1")), key_1)
-          .AddPrimaryPrimitive(MakeUntyped(std::make_unique<DummyMac>("RAW2")),
+          .AddPrimaryPrimitive(PrimitiveSetBase::NullUntypedPrimitive(),
                                MakeUntyped(std::make_unique<DummyMac>("FULL2")),
                                key_2)
           .Build();
   ASSERT_THAT(rvalue_pset, IsOk());
   ASSERT_THAT(rvalue_pset->get_primary(), NotNull());
+  EXPECT_FALSE(rvalue_pset->get_primary()->has_untyped_primitive());
   EXPECT_TRUE(rvalue_pset->get_primary()->has_untyped_full_primitive());
 
   // Lvalue Builder + error short-circuit

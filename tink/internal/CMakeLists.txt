@@ -2140,6 +2140,7 @@ tink_cc_library(
     absl::core_headers
     absl::nullability
     absl::flat_hash_map
+    absl::absl_check
     absl::memory
     absl::status
     absl::statusor

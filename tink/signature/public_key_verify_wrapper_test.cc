@@ -651,6 +651,26 @@ TEST_F(PublicKeyVerifySetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST_F(PublicKeyVerifySetWrapperTest, WrapFailsWhenOnlyFullPrimitiveIsPresent) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_key_id(1234);
+  key_info.set_status(KeyStatusType::ENABLED);
+
+  PrimitiveSet<PublicKeyVerify>::Builder builder;
+  builder.AddPrimaryPrimitive(
+      /*primitive=*/nullptr, std::make_unique<DummyPublicKeyVerify>("key"),
+      key_info);
+  absl::StatusOr<PrimitiveSet<PublicKeyVerify>> primitive_set =
+      std::move(builder).Build();
+  ASSERT_THAT(primitive_set, IsOk());
+
+  EXPECT_THAT(PublicKeyVerifyWrapper()
+                  .Wrap(std::make_unique<PrimitiveSet<PublicKeyVerify>>(
+                      *std::move(primitive_set)))
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

@@ -53,18 +53,21 @@ class PrimitiveSetBase {
   class EntryBase {
    public:
     static absl::StatusOr<std::unique_ptr<EntryBase>> New(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info);
 
     static absl::StatusOr<std::unique_ptr<EntryBase>> New(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info);
 
     virtual ~EntryBase() = default;
 
     bool has_untyped_primitive() const { return primitive_ != nullptr; }
-    void* get_untyped_primitive() const { return primitive_.get(); }
+    // Returns the primitive, or nullptr if none is present.
+    void* /*absl_nullable - not yet supported*/ get_untyped_primitive() const {
+      return primitive_.get();
+    }
     bool has_untyped_full_primitive() const {
       return full_primitive_ != nullptr;
     }
@@ -74,7 +77,9 @@ class PrimitiveSetBase {
     void* /*absl_nullable - not yet supported*/ get_untyped_full_primitive() const {
       return full_primitive_.get();
     }
-    void* ReleaseUntypedPrimitive() { return primitive_.release(); }
+    void* /*absl_nullable - not yet supported*/ ReleaseUntypedPrimitive() {
+      return primitive_.release();
+    }
     void* /*absl_nullable - not yet supported*/ ReleaseUntypedFullPrimitive() {
       return full_primitive_.release();
     }
@@ -98,12 +103,13 @@ class PrimitiveSetBase {
     absl::string_view get_key_type_url() const { return key_type_url_; }
 
    protected:
-    EntryBase(UntypedPrimitive primitive, const std::string& identifier,
+    EntryBase(/*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
+              const std::string& identifier,
               google::crypto::tink::KeyStatusType status, uint32_t key_id,
               google::crypto::tink::OutputPrefixType output_prefix_type,
               absl::string_view key_type_url);
 
-    EntryBase(UntypedPrimitive primitive,
+    EntryBase(/*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
               /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
               const std::string& identifier,
               google::crypto::tink::KeyStatusType status, uint32_t key_id,
@@ -111,7 +117,7 @@ class PrimitiveSetBase {
               absl::string_view key_type_url);
 
    private:
-    UntypedPrimitive primitive_;
+    /*absl_nullable - not yet supported*/ UntypedPrimitive primitive_;
     /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive_;
     std::string identifier_;
     uint32_t key_id_;
@@ -131,40 +137,40 @@ class PrimitiveSetBase {
    public:
     // Adds 'primitive' to this set for the specified 'key'.
     Builder& AddPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &;
     Builder&& AddPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &&;
 
     // Adds 'primitive' and optional 'full_primitive' to this set for the
     // specified 'key'.
     Builder& AddPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &;
     Builder&& AddPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &&;
 
     // Adds 'primitive' to this set for the specified 'key' and marks it
     // primary.
     Builder& AddPrimaryPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &;
     Builder&& AddPrimaryPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &&;
 
     // Adds 'primitive' and optional 'full_primitive' to this set for the
     // specified 'key' and marks it primary.
     Builder& AddPrimaryPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &;
     Builder&& AddPrimaryPrimitive(
-        UntypedPrimitive primitive,
+        /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
         /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) &&;
 
@@ -233,7 +239,7 @@ class PrimitiveSetBase {
       const CiphertextPrefixToPrimitivesMap& primitives);
 
   static absl::StatusOr<EntryBase*> AddPrimitiveImpl(
-      UntypedPrimitive primitive,
+      /*absl_nullable - not yet supported*/ UntypedPrimitive primitive,
       /*absl_nullable - not yet supported*/ UntypedPrimitive full_primitive,
       const google::crypto::tink::KeysetInfo::KeyInfo& key_info,
       CiphertextPrefixToPrimitivesMap& primitives,

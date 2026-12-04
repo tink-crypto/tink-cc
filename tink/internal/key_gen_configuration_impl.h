@@ -150,7 +150,9 @@ class KeyGenConfigurationImpl {
   }
 
   // Creates a new key from `parameters` using `config`'s `key_creator_fn_map_`.
-  // Only works for key types added to `config` via `AddKeyCreator`.
+  // Only works for key types added to `config` via `AddKeyCreator`. Returns
+  // `kInvalidArgument` if `id_requirement.has_value()` does not match
+  // `parameters.HasIdRequirement()`.
   static absl::StatusOr<std::unique_ptr<crypto::tink::Key>> CreateKey(
       const crypto::tink::Parameters& parameters,
       absl::optional<int> id_requirement,
@@ -160,6 +162,11 @@ class KeyGenConfigurationImpl {
       return absl::Status(absl::StatusCode::kUnimplemented,
                           absl::StrCat("Key creator not found for ",
                                        GetTypeIndex(parameters).name()));
+    }
+    if (parameters.HasIdRequirement() != id_requirement.has_value()) {
+      return absl::InvalidArgumentError(
+          "ID requirement must be set if and only if parameters require an "
+          "ID.");
     }
     return it->second(parameters, id_requirement);
   }

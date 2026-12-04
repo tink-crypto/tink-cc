@@ -272,6 +272,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
@@ -300,6 +301,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
@@ -532,6 +534,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::internal::aes_ctr_hmac_proto_structs
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
@@ -609,6 +612,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
@@ -881,6 +885,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::hybrid_decrypt
+    tink::core::rtti
     tink::hybrid::ecies_private_key
     tink::hybrid::internal::testing::ecies_aead_hkdf_test_vectors
     tink::hybrid::internal::testing::hybrid_test_vectors
@@ -925,6 +930,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
     tink::hybrid::ecies_public_key

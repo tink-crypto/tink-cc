@@ -35,6 +35,7 @@
 #include "tink/hybrid_decrypt.h"
 #include "tink/internal/testing/ec_test_vectors.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 #include "tink/subtle/common_enums.h"
 
 namespace crypto {
@@ -59,10 +60,11 @@ using CreateHpkeHybridDecryptTestVectorTest = TestWithParam<HybridTestVector>;
 
 TEST_P(CreateHpkeHybridDecryptTestVectorTest, DecryptTestVectors) {
   const HybridTestVector& test_vector = GetParam();
-  const HpkePrivateKey& key =
-      dynamic_cast<const HpkePrivateKey&>(*test_vector.hybrid_private_key);
+  const HpkePrivateKey* key =
+      DynamicCast<const HpkePrivateKey*>(test_vector.hybrid_private_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
-      CreateHpkeHybridDecrypt(key);
+      CreateHpkeHybridDecrypt(*key);
   ASSERT_THAT(decrypter, IsOk());
 
   EXPECT_THAT(
@@ -80,10 +82,11 @@ TEST(CreateHpkeHybridDecryptTest,
       HpkeParameters::KemId::kDhkemP256HkdfSha256,
       HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
       HpkeParameters::Variant::kTink);
-  const HpkePrivateKey& key =
-      dynamic_cast<const HpkePrivateKey&>(*test_vector.hybrid_private_key);
+  const HpkePrivateKey* key =
+      DynamicCast<const HpkePrivateKey*>(test_vector.hybrid_private_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
-      CreateHpkeHybridDecrypt(key);
+      CreateHpkeHybridDecrypt(*key);
   ASSERT_THAT(decrypter, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

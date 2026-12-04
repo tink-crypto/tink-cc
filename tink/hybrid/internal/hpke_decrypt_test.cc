@@ -38,6 +38,7 @@
 #include "tink/hybrid_decrypt.h"
 #include "tink/hybrid_encrypt.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 #include "proto/hpke.pb.h"
@@ -275,7 +276,7 @@ using HpkeDecryptTestVectorTest =
 TEST_P(HpkeDecryptTestVectorTest, DecryptWorks) {
   const internal::HybridTestVector& param = GetParam();
   const HpkePrivateKey* hpke_key =
-      dynamic_cast<HpkePrivateKey*>(param.hybrid_private_key.get());
+      DynamicCast<HpkePrivateKey*>(param.hybrid_private_key.get());
   ASSERT_THAT(hpke_key, NotNull());
   absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
       HpkeDecrypt::New(*hpke_key);
@@ -287,7 +288,7 @@ TEST_P(HpkeDecryptTestVectorTest, DecryptWorks) {
 TEST_P(HpkeDecryptTestVectorTest, DecryptDifferentContextInfoFails) {
   const internal::HybridTestVector& param = GetParam();
   const HpkePrivateKey* hpke_key =
-      dynamic_cast<HpkePrivateKey*>(param.hybrid_private_key.get());
+      DynamicCast<HpkePrivateKey*>(param.hybrid_private_key.get());
   ASSERT_THAT(hpke_key, NotNull());
   absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
       HpkeDecrypt::New(*hpke_key);

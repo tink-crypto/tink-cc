@@ -24,6 +24,8 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/jwt/jwt_ecdsa_parameters.h"
 #include "tink/jwt/jwt_ecdsa_private_key.h"
 #include "tink/partial_key_access.h"
@@ -42,6 +44,9 @@ using ::testing::Ne;
 using ::testing::NotNull;
 
 TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksBase64EncodedKeyId) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters = JwtEcdsaParameters::Create(
       JwtEcdsaParameters::KidStrategy::kBase64EncodedKeyId,
       JwtEcdsaParameters::Algorithm::kEs256);
@@ -56,6 +61,9 @@ TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksBase64EncodedKeyId) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksIgnored) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kIgnored,
                                  JwtEcdsaParameters::Algorithm::kEs384);
@@ -70,6 +78,9 @@ TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksIgnored) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksCustomKid) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kCustom,
                                  JwtEcdsaParameters::Algorithm::kEs512);
@@ -84,6 +95,9 @@ TEST(JwtEcdsaKeyCreatorTest, CreateJwtEcdsaPrivateKeyWorksCustomKid) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters = JwtEcdsaParameters::Create(
       JwtEcdsaParameters::KidStrategy::kBase64EncodedKeyId,
       JwtEcdsaParameters::Algorithm::kEs256);
@@ -95,6 +109,9 @@ TEST(JwtEcdsaKeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kCustom,
                                  JwtEcdsaParameters::Algorithm::kEs256);
@@ -107,6 +124,9 @@ TEST(JwtEcdsaKeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, UnexpectedIdRequirementForIgnoredFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kIgnored,
                                  JwtEcdsaParameters::Algorithm::kEs256);
@@ -117,6 +137,9 @@ TEST(JwtEcdsaKeyCreatorTest, UnexpectedIdRequirementForIgnoredFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, UnexpectedIdRequirementForCustomKidFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kCustom,
                                  JwtEcdsaParameters::Algorithm::kEs256);
@@ -128,6 +151,9 @@ TEST(JwtEcdsaKeyCreatorTest, UnexpectedIdRequirementForCustomKidFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, UnexpectedCustomKidForBase64KeyIdFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters = JwtEcdsaParameters::Create(
       JwtEcdsaParameters::KidStrategy::kBase64EncodedKeyId,
       JwtEcdsaParameters::Algorithm::kEs256);
@@ -139,6 +165,9 @@ TEST(JwtEcdsaKeyCreatorTest, UnexpectedCustomKidForBase64KeyIdFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, UnexpectedCustomKidForIgnoredFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters =
       JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kIgnored,
                                  JwtEcdsaParameters::Algorithm::kEs256);
@@ -151,6 +180,9 @@ TEST(JwtEcdsaKeyCreatorTest, UnexpectedCustomKidForIgnoredFails) {
 }
 
 TEST(JwtEcdsaKeyCreatorTest, SuccessiveKeysAreDistinct) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtEcdsaParameters> parameters = JwtEcdsaParameters::Create(
       JwtEcdsaParameters::KidStrategy::kBase64EncodedKeyId,
       JwtEcdsaParameters::Algorithm::kEs256);
@@ -167,6 +199,35 @@ TEST(JwtEcdsaKeyCreatorTest, SuccessiveKeysAreDistinct) {
   EXPECT_THAT(
       (*key1)->GetPublicKey().GetPublicPoint(GetPartialKeyAccess()),
       Ne((*key2)->GetPublicKey().GetPublicPoint(GetPartialKeyAccess())));
+}
+
+TEST(JwtEcdsaKeyCreatorTest,
+     CreateJwtEcdsaPrivateKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtEcdsaParameters> parameters =
+      JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kIgnored,
+                                 JwtEcdsaParameters::Algorithm::kEs256);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateJwtEcdsaPrivateKey(*parameters), IsOkAndHolds(NotNull()));
+}
+
+TEST(JwtEcdsaKeyCreatorTest,
+     CreateJwtEcdsaPrivateKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtEcdsaParameters> parameters =
+      JwtEcdsaParameters::Create(JwtEcdsaParameters::KidStrategy::kIgnored,
+                                 JwtEcdsaParameters::Algorithm::kEs256);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateJwtEcdsaPrivateKey(*parameters).status(),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

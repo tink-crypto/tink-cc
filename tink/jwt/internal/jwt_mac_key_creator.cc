@@ -23,6 +23,7 @@
 
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/jwt/jwt_hmac_key.h"
 #include "tink/jwt/jwt_hmac_parameters.h"
 #include "tink/partial_key_access.h"
@@ -35,6 +36,9 @@ namespace internal {
 absl::StatusOr<std::unique_ptr<JwtHmacKey>> CreateJwtMacKey(
     const JwtHmacParameters& parameters, std::optional<int> id_requirement,
     std::optional<std::string_view> custom_kid) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   JwtHmacKey::Builder builder =
       JwtHmacKey::Builder()
           .SetParameters(parameters)

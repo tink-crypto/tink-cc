@@ -1717,6 +1717,7 @@ tink_cc_library(
     jwt_ml_dsa_key_creator.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     absl::string_view
     tink::internal::boringssl
@@ -1724,6 +1725,7 @@ tink_cc_library(
     tink::core::restricted_data
     tink::core::secret_data
     tink::internal::call_with_core_dump_protection
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::secret_buffer
     tink::jwt::jwt_ml_dsa_parameters
@@ -1746,7 +1748,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_ml_dsa_parameters
     tink::jwt::jwt_ml_dsa_private_key
     tink::jwt::jwt_ml_dsa_proto_serialization
@@ -1977,6 +1981,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::jwt::jwt_ecdsa_parameters
     tink::jwt::jwt_ecdsa_private_key
@@ -1996,6 +2001,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_ecdsa_parameters
     tink::jwt::jwt_ecdsa_private_key
 )
@@ -2010,6 +2017,7 @@ tink_cc_library(
     absl::statusor
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
 )
@@ -2025,6 +2033,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
 )
@@ -2043,6 +2053,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -2062,6 +2073,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_rsa_ssa_pkcs1_parameters
     tink::jwt::jwt_rsa_ssa_pkcs1_private_key
 )
@@ -2080,6 +2093,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -2098,6 +2112,8 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_rsa_ssa_pss_parameters
     tink::jwt::jwt_rsa_ssa_pss_private_key
 )

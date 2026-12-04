@@ -27,6 +27,7 @@
 #include "openssl/bn.h"
 #include "tink/big_integer.h"
 #include "tink/internal/bn_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
@@ -44,6 +45,19 @@ absl::StatusOr<std::unique_ptr<JwtRsaSsaPkcs1PrivateKey>>
 CreatePrivateJwtRsaSsaPkcs1Key(const JwtRsaSsaPkcs1Parameters& parameters,
                                std::optional<int> id_requirement,
                                std::optional<std::string_view> custom_kid) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+  if (parameters.HasIdRequirement() != id_requirement.has_value()) {
+    return absl::InvalidArgumentError(
+        "ID requirement must be set if and only if parameters require an ID.");
+  }
+  if ((parameters.GetKidStrategy() ==
+       JwtRsaSsaPkcs1Parameters::KidStrategy::kCustom) !=
+      custom_kid.has_value()) {
+    return absl::InvalidArgumentError(
+        "Custom kid must be set if and only if kid strategy is kCustom.");
+  }
+
   internal::RsaPrivateKey rsa_private_key;
   internal::RsaPublicKey rsa_public_key;
   ABSL_ASSIGN_OR_RETURN(

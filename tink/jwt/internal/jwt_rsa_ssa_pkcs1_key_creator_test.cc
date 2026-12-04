@@ -24,6 +24,8 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/jwt/jwt_rsa_ssa_pkcs1_parameters.h"
 #include "tink/jwt/jwt_rsa_ssa_pkcs1_private_key.h"
 #include "tink/partial_key_access.h"
@@ -43,6 +45,9 @@ using ::testing::NotNull;
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest,
      CreatePrivateJwtRsaSsaPkcs1KeyWorksBase64EncodedKeyId) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
@@ -60,6 +65,9 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest,
 }
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest, CreatePrivateJwtRsaSsaPkcs1KeyWorksIgnored) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs384)
@@ -77,6 +85,9 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest, CreatePrivateJwtRsaSsaPkcs1KeyWorksIgnored) {
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest,
      CreatePrivateJwtRsaSsaPkcs1KeyWorksCustomKid) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs512)
@@ -95,6 +106,9 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest,
 }
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
@@ -110,6 +124,9 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
 }
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
@@ -125,6 +142,9 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
 }
 
 TEST(JwtRsaSsaPkcs1KeyCreatorTest, SuccessiveKeysAreDistinct) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
       JwtRsaSsaPkcs1Parameters::Builder()
           .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
@@ -144,6 +164,114 @@ TEST(JwtRsaSsaPkcs1KeyCreatorTest, SuccessiveKeysAreDistinct) {
 
   EXPECT_THAT((*key1)->GetPublicKey().GetModulus(GetPartialKeyAccess()),
               Ne((*key2)->GetPublicKey().GetModulus(GetPartialKeyAccess())));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest, UnexpectedIdRequirementForIgnoredFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kIgnored)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreatePrivateJwtRsaSsaPkcs1Key(*parameters, /*id_requirement=*/123),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest, UnexpectedCustomKidForBase64KeyIdFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(
+              JwtRsaSsaPkcs1Parameters::KidStrategy::kBase64EncodedKeyId)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreatePrivateJwtRsaSsaPkcs1Key(*parameters,
+                                             /*id_requirement=*/123,
+                                             /*custom_kid=*/"my_custom_kid"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest, UnexpectedIdRequirementForCustomKidFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kCustom)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreatePrivateJwtRsaSsaPkcs1Key(*parameters,
+                                             /*id_requirement=*/123,
+                                             /*custom_kid=*/"my_custom_kid"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest, UnexpectedCustomKidForIgnoredFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kIgnored)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreatePrivateJwtRsaSsaPkcs1Key(*parameters,
+                                             /*id_requirement=*/std::nullopt,
+                                             /*custom_kid=*/"my_custom_kid"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest,
+     CreatePrivateJwtRsaSsaPkcs1KeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kIgnored)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreatePrivateJwtRsaSsaPkcs1Key(*parameters),
+              IsOkAndHolds(NotNull()));
+}
+
+TEST(JwtRsaSsaPkcs1KeyCreatorTest,
+     CreatePrivateJwtRsaSsaPkcs1KeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtRsaSsaPkcs1Parameters> parameters =
+      JwtRsaSsaPkcs1Parameters::Builder()
+          .SetAlgorithm(JwtRsaSsaPkcs1Parameters::Algorithm::kRs256)
+          .SetKidStrategy(JwtRsaSsaPkcs1Parameters::KidStrategy::kIgnored)
+          .SetModulusSizeInBits(2048)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreatePrivateJwtRsaSsaPkcs1Key(*parameters).status(),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

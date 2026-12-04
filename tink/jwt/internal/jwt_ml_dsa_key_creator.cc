@@ -24,10 +24,12 @@
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "openssl/mldsa.h"
 #include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/jwt/jwt_ml_dsa_parameters.h"
@@ -155,6 +157,9 @@ absl::StatusOr<std::unique_ptr<JwtMlDsaPrivateKey>> CreateJwtMlDsa87Key(
 absl::StatusOr<std::unique_ptr<JwtMlDsaPrivateKey>> CreateJwtMlDsaKey(
     const JwtMlDsaParameters& parameters, std::optional<int> id_requirement,
     std::optional<std::string_view> custom_kid) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   switch (parameters.GetAlgorithm()) {
     case JwtMlDsaParameters::Algorithm::kMlDsa44:
       return CreateJwtMlDsa44Key(parameters, id_requirement, custom_kid);

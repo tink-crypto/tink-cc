@@ -17,14 +17,18 @@
 #include "tink/jwt/jwk_set_converter.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "google/protobuf/struct.pb.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/cleanup/cleanup.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -35,19 +39,32 @@
 #include "tink/cleartext_keyset_handle.h"
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/json/json_keyset_reader.h"
 #include "tink/jwt/internal/json_util.h"
+#include "tink/jwt/internal/testing/jwt_ml_dsa_test_vectors.h"
+#include "tink/jwt/jwt_ml_dsa_parameters.h"
+#include "tink/jwt/jwt_ml_dsa_private_key.h"
+#include "tink/jwt/jwt_ml_dsa_proto_serialization.h"
+#include "tink/jwt/jwt_ml_dsa_public_key.h"
 #include "tink/jwt/jwt_public_key_sign.h"
 #include "tink/jwt/jwt_public_key_verify.h"
 #include "tink/jwt/jwt_signature_config.h"
+#include "tink/jwt/jwt_signature_config_2026.h"
+#include "tink/jwt/jwt_signature_key_gen_config_2026.h"
 #include "tink/jwt/jwt_validator.h"
 #include "tink/jwt/raw_jwt.h"
 #include "tink/jwt/verified_jwt.h"
+#include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/keyset_reader.h"
+#include "tink/partial_key_access.h"
+#include "tink/proto_keyset_format.h"
+#include "tink/restricted_data.h"
 #include "tink/util/test_matchers.h"
 #include "proto/ecdsa.pb.h"
 #include "proto/jwt_ecdsa.pb.h"
+#include "proto/jwt_ml_dsa.pb.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.pb.h"
 
@@ -1506,6 +1523,603 @@ TEST_F(JwkSetToPublicKeysetHandleTest, WrongLengthYCoordinateRejected) {
       JwkSetToPublicKeysetHandle(MakeEs256Jwk(kCanonX, y_31_b64)).status(),
       StatusIs(absl::StatusCode::kInvalidArgument,
                HasSubstr("invalid length of y")));
+}
+
+struct MlDsaTestCase {
+  std::string name;
+  JwtMlDsaParameters::Algorithm algorithm;
+  std::string jwk_alg;
+  JwtMlDsaParameters::KidStrategy kid_strategy;
+  int key_id;
+  std::optional<std::string> custom_kid;
+  std::optional<std::string> expected_kid;
+};
+
+std::string MakeMlDsaJwkSet(
+    absl::string_view alg, absl::string_view pub_b64,
+    std::optional<absl::string_view> kid = std::nullopt) {
+  if (!kid.has_value()) {
+    return absl::StrCat(
+        R"({"keys":[{"kty":"AKP","alg":")", alg,
+        R"(","use":"sig","key_ops":["verify"],"pub":")", pub_b64, R"("}]})");
+  }
+  return absl::StrCat(
+      R"({"keys":[{"kty":"AKP","alg":")", alg,
+      R"(","use":"sig","key_ops":["verify"],"kid":")", *kid, R"(","pub":")",
+      pub_b64, R"("}]})");
+}
+
+absl::StatusOr<KeysetHandle> CreateMlDsaPrivateKeysetHandle(
+    JwtMlDsaParameters::Algorithm algorithm,
+    JwtMlDsaParameters::KidStrategy kid_strategy, int key_id,
+    std::optional<absl::string_view> custom_kid = std::nullopt) {
+  const jwt_internal::JwtMlDsaTestVector& test_vector =
+      jwt_internal::GetJwtMlDsaTestVector(algorithm);
+  absl::StatusOr<JwtMlDsaParameters> params =
+      JwtMlDsaParameters::Create(kid_strategy, algorithm);
+  if (!params.ok()) {
+    return params.status();
+  }
+  JwtMlDsaPublicKey::Builder pub_builder =
+      JwtMlDsaPublicKey::Builder()
+          .SetParameters(*params)
+          .SetPublicKeyBytes(test_vector.public_key_bytes);
+  if (kid_strategy == JwtMlDsaParameters::KidStrategy::kBase64EncodedKeyId) {
+    pub_builder.SetIdRequirement(key_id);
+  }
+  if (custom_kid.has_value()) {
+    pub_builder.SetCustomKid(*custom_kid);
+  }
+  absl::StatusOr<JwtMlDsaPublicKey> public_key =
+      pub_builder.Build(GetPartialKeyAccess());
+  if (!public_key.ok()) {
+    return public_key.status();
+  }
+  absl::StatusOr<JwtMlDsaPrivateKey> private_key = JwtMlDsaPrivateKey::Create(
+      *public_key,
+      RestrictedData(test_vector.private_seed_bytes,
+                     InsecureSecretKeyAccess::Get()),
+      GetPartialKeyAccess());
+  if (!private_key.ok()) {
+    return private_key.status();
+  }
+  KeysetHandleBuilder::Entry entry =
+      KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+          *std::move(private_key), KeyStatus::kEnabled, /*is_primary=*/true);
+  entry.SetFixedId(key_id);
+  return KeysetHandleBuilder()
+      .AddEntry(std::move(entry))
+      .Build(KeyGenConfigJwtSignature2026());
+}
+
+using JwkSetMlDsaConverterTest = testing::TestWithParam<MlDsaTestCase>;
+
+TEST_P(JwkSetMlDsaConverterTest, ToAndFromPublicKeysetHandleRoundTrips) {
+  const MlDsaTestCase& test_case = GetParam();
+  const jwt_internal::JwtMlDsaTestVector& test_vector =
+      jwt_internal::GetJwtMlDsaTestVector(test_case.algorithm);
+  std::string pub_b64 = absl::WebSafeBase64Escape(test_vector.public_key_bytes);
+  std::string jwk_set =
+      MakeMlDsaJwkSet(test_case.jwk_alg, pub_b64, test_case.expected_kid);
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
+      JwkSetToPublicKeysetHandle(jwk_set);
+  ASSERT_THAT(keyset_handle, IsOk());
+
+  absl::StatusOr<std::string> output =
+      JwkSetFromPublicKeysetHandle(**keyset_handle);
+  ASSERT_THAT(output, IsOk());
+
+  absl::StatusOr<Struct> output_struct =
+      jwt_internal::JsonStringToProtoStruct(*output);
+  ASSERT_THAT(output_struct, IsOk());
+  absl::StatusOr<Struct> expected_struct =
+      jwt_internal::JsonStringToProtoStruct(jwk_set);
+  ASSERT_THAT(expected_struct, IsOk());
+
+  std::string differences;
+  MessageDifferencer message_differencer;
+  message_differencer.ReportDifferencesToString(&differences);
+  EXPECT_TRUE(message_differencer.Compare(*output_struct, *expected_struct))
+      << differences;
+}
+
+TEST_P(JwkSetMlDsaConverterTest, SignExportImportAndVerifySucceeds) {
+  const MlDsaTestCase& test_case = GetParam();
+  absl::StatusOr<KeysetHandle> private_handle = CreateMlDsaPrivateKeysetHandle(
+      test_case.algorithm, test_case.kid_strategy, test_case.key_id,
+      test_case.custom_kid);
+  ASSERT_THAT(private_handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      private_handle->GetPublicKeysetHandle(KeyGenConfigJwtSignature2026());
+  ASSERT_THAT(public_handle, IsOk());
+
+  absl::StatusOr<std::string> exported_jwk_set =
+      JwkSetFromPublicKeysetHandle(**public_handle);
+  ASSERT_THAT(exported_jwk_set, IsOk());
+  EXPECT_THAT(GetFieldFromFirstKeyInJwkSet(*exported_jwk_set, "kty"),
+              IsOkAndHolds("AKP"));
+  EXPECT_THAT(GetFieldFromFirstKeyInJwkSet(*exported_jwk_set, "alg"),
+              IsOkAndHolds(test_case.jwk_alg));
+  if (test_case.expected_kid.has_value()) {
+    EXPECT_THAT(GetFieldFromFirstKeyInJwkSet(*exported_jwk_set, "kid"),
+                IsOkAndHolds(*test_case.expected_kid));
+  } else {
+    EXPECT_THAT(GetFieldFromFirstKeyInJwkSet(*exported_jwk_set, "kid"),
+                Not(IsOk()));
+  }
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> imported_public_handle =
+      JwkSetToPublicKeysetHandle(*exported_jwk_set);
+  ASSERT_THAT(imported_public_handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> sign =
+      private_handle->GetPrimitive<JwtPublicKeySign>(ConfigJwtSignature2026());
+  ASSERT_THAT(sign, IsOk());
+  absl::StatusOr<std::unique_ptr<JwtPublicKeyVerify>> verify =
+      (*imported_public_handle)
+          ->GetPrimitive<JwtPublicKeyVerify>(ConfigJwtSignature2026());
+  ASSERT_THAT(verify, IsOk());
+
+  absl::StatusOr<RawJwt> raw_jwt =
+      RawJwtBuilder().SetIssuer("issuer").WithoutExpiration().Build();
+  ASSERT_THAT(raw_jwt, IsOk());
+  absl::StatusOr<std::string> compact = (*sign)->SignAndEncode(*raw_jwt);
+  ASSERT_THAT(compact, IsOk());
+
+  absl::StatusOr<JwtValidator> validator = JwtValidatorBuilder()
+                                               .ExpectIssuer("issuer")
+                                               .AllowMissingExpiration()
+                                               .Build();
+  ASSERT_THAT(validator, IsOk());
+  absl::StatusOr<VerifiedJwt> verified_jwt =
+      (*verify)->VerifyAndDecode(*compact, *validator);
+  ASSERT_THAT(verified_jwt, IsOk());
+  EXPECT_THAT(verified_jwt->GetIssuer(), IsOkAndHolds("issuer"));
+
+  // A JWK for the same public key with a different kid must not verify a
+  // token whose header carries the original kid.
+  if (test_case.expected_kid.has_value()) {
+    std::string pub_b64 = absl::WebSafeBase64Escape(
+        jwt_internal::GetJwtMlDsaTestVector(test_case.algorithm)
+            .public_key_bytes);
+    absl::StatusOr<std::unique_ptr<KeysetHandle>> wrong_kid_handle =
+        JwkSetToPublicKeysetHandle(
+            MakeMlDsaJwkSet(test_case.jwk_alg, pub_b64, "wrong-kid"));
+    ASSERT_THAT(wrong_kid_handle, IsOk());
+    absl::StatusOr<std::unique_ptr<JwtPublicKeyVerify>> wrong_kid_verify =
+        (*wrong_kid_handle)
+            ->GetPrimitive<JwtPublicKeyVerify>(ConfigJwtSignature2026());
+    ASSERT_THAT(wrong_kid_verify, IsOk());
+    EXPECT_THAT((*wrong_kid_verify)->VerifyAndDecode(*compact, *validator),
+                Not(IsOk()));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    JwkSetMlDsaConverterTests, JwkSetMlDsaConverterTest,
+    testing::ValuesIn<MlDsaTestCase>({
+        // Key ID 0x01020304 -> base64url "AQIDBA".
+        {"ML_DSA_44_TinkKid", JwtMlDsaParameters::Algorithm::kMlDsa44,
+         "ML-DSA-44", JwtMlDsaParameters::KidStrategy::kBase64EncodedKeyId,
+         /*key_id=*/0x01020304, /*custom_kid=*/std::nullopt,
+         /*expected_kid=*/"AQIDBA"},
+        {"ML_DSA_44_CustomKid", JwtMlDsaParameters::Algorithm::kMlDsa44,
+         "ML-DSA-44", JwtMlDsaParameters::KidStrategy::kCustom, /*key_id=*/42,
+         /*custom_kid=*/"custom-pqc-kid", /*expected_kid=*/"custom-pqc-kid"},
+        {"ML_DSA_44_IgnoredKid", JwtMlDsaParameters::Algorithm::kMlDsa44,
+         "ML-DSA-44", JwtMlDsaParameters::KidStrategy::kIgnored, /*key_id=*/42,
+         /*custom_kid=*/std::nullopt, /*expected_kid=*/std::nullopt},
+        {"ML_DSA_65_TinkKid", JwtMlDsaParameters::Algorithm::kMlDsa65,
+         "ML-DSA-65", JwtMlDsaParameters::KidStrategy::kBase64EncodedKeyId,
+         /*key_id=*/0x01020304, /*custom_kid=*/std::nullopt,
+         /*expected_kid=*/"AQIDBA"},
+        {"ML_DSA_65_CustomKid", JwtMlDsaParameters::Algorithm::kMlDsa65,
+         "ML-DSA-65", JwtMlDsaParameters::KidStrategy::kCustom, /*key_id=*/42,
+         /*custom_kid=*/"custom-pqc-kid", /*expected_kid=*/"custom-pqc-kid"},
+        {"ML_DSA_65_IgnoredKid", JwtMlDsaParameters::Algorithm::kMlDsa65,
+         "ML-DSA-65", JwtMlDsaParameters::KidStrategy::kIgnored, /*key_id=*/42,
+         /*custom_kid=*/std::nullopt, /*expected_kid=*/std::nullopt},
+        {"ML_DSA_87_TinkKid", JwtMlDsaParameters::Algorithm::kMlDsa87,
+         "ML-DSA-87", JwtMlDsaParameters::KidStrategy::kBase64EncodedKeyId,
+         /*key_id=*/0x01020304, /*custom_kid=*/std::nullopt,
+         /*expected_kid=*/"AQIDBA"},
+        {"ML_DSA_87_CustomKid", JwtMlDsaParameters::Algorithm::kMlDsa87,
+         "ML-DSA-87", JwtMlDsaParameters::KidStrategy::kCustom, /*key_id=*/42,
+         /*custom_kid=*/"custom-pqc-kid", /*expected_kid=*/"custom-pqc-kid"},
+        {"ML_DSA_87_IgnoredKid", JwtMlDsaParameters::Algorithm::kMlDsa87,
+         "ML-DSA-87", JwtMlDsaParameters::KidStrategy::kIgnored, /*key_id=*/42,
+         /*custom_kid=*/std::nullopt, /*expected_kid=*/std::nullopt},
+    }),
+    [](const testing::TestParamInfo<JwkSetMlDsaConverterTest::ParamType>&
+           info) { return info.param.name; });
+
+TEST(JwkSetMixedClassicalAndMlDsaTest,
+     VerifyClassicalAndMlDsaJwtsAgainstMixedJwkSetSucceeds) {
+  const jwt_internal::JwtMlDsaTestVector& mldsa44_vector =
+      jwt_internal::CreateJwtMlDsa44TestVector();
+  std::string mldsa44_pub_b64 =
+      absl::WebSafeBase64Escape(mldsa44_vector.public_key_bytes);
+
+  std::string mixed_jwk_set = absl::StrCat(
+      R"({"keys":[)"
+      R"({"kty":"RSA","n":"vmUOa62TYrxj7N8rZVAzoEdSnmsRQaNWBMAdB8adGa8n4ycGiYWoGv0uZWc8vH2jn6l3Pa_72bb2IHf3-KD2UaTwLk1x3yShXybEoS5ZF9bemzrn2ohNixGoN7Ofj7wPb61Z-F1Nv53nq308z-RI1WeyIH-9HjuIcuUxaWY0VevsXzCehMJP5g7kVzyl55bYcRi28didkVazrzVgNG35yNNMEL32oW1Vfvvp7hfQHtxSwkFOPzJgzIPHbJFbxALGrrgXHsoq7UtDQdS9vvoEp4_JzQhCtnCEKahgkTwOWyT96OlRGYiPJSFHWTujy1Qnd6OKc8LGEspAX4oD6Zl-YQ","e":"AQAB","use":"sig","alg":"RS256","key_ops":["verify"],"kid":"TCGiGw"},)"
+      R"({"kty":"EC","crv":"P-256","x":"wO6uIxh8SkKOO8VjZXNRTteRcwCPE4_4JElKyaa0fcQ","y":"7oRiYhnmkP6nqrdXWgtsWUWq5uFRLJkhyVFiWPRB278","use":"sig","alg":"ES256","key_ops":["verify"],"kid":"EhuduQ"},)"
+      R"({"kty":"AKP","alg":"ML-DSA-44","use":"sig","key_ops":["verify"],"kid":"mldsa44-kid-1","pub":")",
+      mldsa44_pub_b64, R"("}]})");
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> mixed_public_handle =
+      JwkSetToPublicKeysetHandle(mixed_jwk_set);
+  ASSERT_THAT(mixed_public_handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<JwtPublicKeyVerify>> verify =
+      (*mixed_public_handle)
+          ->GetPrimitive<JwtPublicKeyVerify>(ConfigJwtSignature2026());
+  ASSERT_THAT(verify, IsOk());
+
+  absl::StatusOr<RawJwt> raw_jwt =
+      RawJwtBuilder().SetIssuer("mixed-issuer").WithoutExpiration().Build();
+  ASSERT_THAT(raw_jwt, IsOk());
+  absl::StatusOr<JwtValidator> validator = JwtValidatorBuilder()
+                                               .ExpectIssuer("mixed-issuer")
+                                               .AllowMissingExpiration()
+                                               .Build();
+  ASSERT_THAT(validator, IsOk());
+
+  // 1. Verify RS256 and ES256 tokens against the mixed keyset.
+  for (absl::string_view classical_private_key :
+       {kRs256PrivateKey, kEs256PrivateKey}) {
+    absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+        JsonKeysetReader::New(classical_private_key);
+    ASSERT_THAT(reader, IsOk());
+    absl::StatusOr<std::unique_ptr<KeysetHandle>> private_handle =
+        CleartextKeysetHandle::Read(std::move(*reader));
+    ASSERT_THAT(private_handle, IsOk());
+    absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> sign =
+        (*private_handle)
+            ->GetPrimitive<JwtPublicKeySign>(ConfigJwtSignature2026());
+    ASSERT_THAT(sign, IsOk());
+    absl::StatusOr<std::string> token = (*sign)->SignAndEncode(*raw_jwt);
+    ASSERT_THAT(token, IsOk());
+    EXPECT_THAT((*verify)->VerifyAndDecode(*token, *validator), IsOk());
+  }
+
+  // 2. Verify ML-DSA-44 token against the mixed keyset.
+  absl::StatusOr<KeysetHandle> mldsa_private = CreateMlDsaPrivateKeysetHandle(
+      JwtMlDsaParameters::Algorithm::kMlDsa44,
+      JwtMlDsaParameters::KidStrategy::kCustom, /*key_id=*/7, "mldsa44-kid-1");
+  ASSERT_THAT(mldsa_private, IsOk());
+  absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> mldsa_sign =
+      mldsa_private->GetPrimitive<JwtPublicKeySign>(ConfigJwtSignature2026());
+  ASSERT_THAT(mldsa_sign, IsOk());
+  absl::StatusOr<std::string> mldsa_token =
+      (*mldsa_sign)->SignAndEncode(*raw_jwt);
+  ASSERT_THAT(mldsa_token, IsOk());
+  EXPECT_THAT((*verify)->VerifyAndDecode(*mldsa_token, *validator), IsOk());
+
+  // 3. Verify a token signed with a freshly generated (different) ML-DSA-44 key
+  // fails verification.
+  absl::StatusOr<JwtMlDsaParameters> other_params = JwtMlDsaParameters::Create(
+      JwtMlDsaParameters::KidStrategy::kIgnored,
+      JwtMlDsaParameters::Algorithm::kMlDsa44);
+  ASSERT_THAT(other_params, IsOk());
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> other_private =
+      KeysetHandle::GenerateNewFromParameters(*other_params,
+                                              KeyGenConfigJwtSignature2026());
+  ASSERT_THAT(other_private, IsOk());
+  absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> other_sign =
+      (*other_private)
+          ->GetPrimitive<JwtPublicKeySign>(ConfigJwtSignature2026());
+  ASSERT_THAT(other_sign, IsOk());
+  absl::StatusOr<std::string> other_token =
+      (*other_sign)->SignAndEncode(*raw_jwt);
+  ASSERT_THAT(other_token, IsOk());
+  EXPECT_THAT((*verify)->VerifyAndDecode(*other_token, *validator),
+              Not(IsOk()));
+
+  // 4. Exporting the mixed KeysetHandle round-trips all 3 keys identically.
+  absl::StatusOr<std::string> re_exported =
+      JwkSetFromPublicKeysetHandle(**mixed_public_handle);
+  ASSERT_THAT(re_exported, IsOk());
+  absl::StatusOr<Struct> output_struct =
+      jwt_internal::JsonStringToProtoStruct(*re_exported);
+  ASSERT_THAT(output_struct, IsOk());
+  absl::StatusOr<Struct> expected_struct =
+      jwt_internal::JsonStringToProtoStruct(mixed_jwk_set);
+  ASSERT_THAT(expected_struct, IsOk());
+  std::string differences;
+  MessageDifferencer message_differencer;
+  message_differencer.ReportDifferencesToString(&differences);
+  EXPECT_TRUE(message_differencer.Compare(*output_struct, *expected_struct))
+      << differences;
+}
+
+TEST(JwkSetMlDsaValidationTest,
+     MlDsa44CorrectlySetsProtoFieldsAndWithoutOptionalsSucceeds) {
+  const jwt_internal::JwtMlDsaTestVector& vector =
+      jwt_internal::CreateJwtMlDsa44TestVector();
+  std::string pub_b64 = absl::WebSafeBase64Escape(vector.public_key_bytes);
+
+  std::string minimal_jwk = absl::StrCat(
+      R"({"keys":[{"kty":"AKP","alg":"ML-DSA-44","pub":")", pub_b64, R"("}]})");
+  EXPECT_THAT(JwkSetToPublicKeysetHandle(minimal_jwk), IsOk());
+
+  std::string with_kid_jwk =
+      MakeMlDsaJwkSet("ML-DSA-44", pub_b64, "DfpE4Q-mldsa");
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      JwkSetToPublicKeysetHandle(with_kid_jwk);
+  ASSERT_THAT(public_handle, IsOk());
+  absl::StatusOr<google::crypto::tink::Keyset> keyset =
+      CleartextKeysetHandle::GetKeysetOrError(**public_handle,
+                                              InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(keyset, IsOk());
+  ASSERT_THAT(keyset->key_size(), Eq(1));
+  EXPECT_THAT(keyset->key(0).output_prefix_type(),
+              Eq(google::crypto::tink::OutputPrefixType::RAW));
+  EXPECT_THAT(keyset->key(0).key_data().type_url(),
+              Eq("type.googleapis.com/google.crypto.tink.JwtMlDsaPublicKey"));
+  google::crypto::tink::JwtMlDsaPublicKey proto_key;
+  ASSERT_TRUE(proto_key.ParseFromString(keyset->key(0).key_data().value()));
+  EXPECT_THAT(proto_key.algorithm(),
+              Eq(google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA44));
+  EXPECT_THAT(proto_key.key_value(), Eq(vector.public_key_bytes));
+  EXPECT_THAT(proto_key.custom_kid().value(), Eq("DfpE4Q-mldsa"));
+}
+
+TEST(JwkSetMlDsaValidationTest, InvalidMlDsaJwkInputsRejected) {
+  const jwt_internal::JwtMlDsaTestVector& mldsa44 =
+      jwt_internal::CreateJwtMlDsa44TestVector();
+  std::string pub44_b64 = absl::WebSafeBase64Escape(mldsa44.public_key_bytes);
+  std::string seed_b64 = absl::WebSafeBase64Escape(mldsa44.private_seed_bytes);
+
+  // Missing kty.
+  EXPECT_THAT(JwkSetToPublicKeysetHandle(absl::StrCat(
+                  R"({"keys":[{"alg":"ML-DSA-44","pub":")", pub44_b64,
+                  R"("}]})")),
+              Not(IsOk()));
+
+  // Wrong kty ("OKP" or "RSA").
+  for (absl::string_view bad_kty : {"OKP", "RSA"}) {
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(absl::StrCat(
+                    R"({"keys":[{"kty":")", bad_kty,
+                    R"(","alg":"ML-DSA-44","pub":")", pub44_b64, R"("}]})")),
+                Not(IsOk()))
+        << bad_kty;
+  }
+
+  // Missing alg.
+  EXPECT_THAT(JwkSetToPublicKeysetHandle(absl::StrCat(
+                  R"({"keys":[{"kty":"AKP","pub":")", pub44_b64, R"("}]})")),
+              Not(IsOk()));
+
+  // Algs shorter than the 2-character prefix used to dispatch on key type.
+  for (absl::string_view short_alg : {"", "M"}) {
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(
+                    MakeMlDsaJwkSet(short_alg, pub44_b64))
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("invalid alg prefix")))
+        << short_alg;
+  }
+
+  // Unsupported or non-JWT "ML"-prefixed algs (including ML-KEM and Composite
+  // ML-DSA) are rejected.
+  for (absl::string_view bad_ml_alg :
+       {"ML", "ML-DSA-99", "ML-KEM-768", "MLDSA44-RSA2048-PSS-SHA256"}) {
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(
+                    MakeMlDsaJwkSet(bad_ml_alg, pub44_b64))
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("invalid alg")))
+        << bad_ml_alg;
+  }
+
+  // Missing or non-string pub, non-string kid, private key material ("priv"),
+  // and invalid use / key_ops. Each case lists the JWK members that follow
+  // "kty" and "alg".
+  std::string pub_member = absl::StrCat(R"("pub":")", pub44_b64, R"(")");
+  struct InvalidMembersCase {
+    absl::string_view name;
+    std::string members;
+    absl::string_view expected_error;
+  };
+  const std::vector<InvalidMembersCase> invalid_members_cases = {
+      {"MissingPub", R"("use":"sig")", "not found"},
+      {"NumberPub", R"("pub":123)", "is not a string"},
+      {"NullPub", R"("pub":null)", "is not a string"},
+      {"NumberKid", absl::StrCat(R"("kid":123,)", pub_member),
+       "is not a string"},
+      {"NullKid", absl::StrCat(R"("kid":null,)", pub_member),
+       "is not a string"},
+      {"PrivateKey",
+       absl::StrCat(pub_member, R"(,"priv":")", seed_b64, R"(")"),
+       "private keys cannot be converted"},
+      {"WrongUse", absl::StrCat(R"("use":"enc",)", pub_member),
+       "unexpected value"},
+      {"NumberUse", absl::StrCat(R"("use":123,)", pub_member),
+       "is not a string"},
+      {"StringKeyOps", absl::StrCat(R"("key_ops":"verify",)", pub_member),
+       "key_ops is not a list"},
+      {"NumberKeyOps", absl::StrCat(R"("key_ops":123,)", pub_member),
+       "key_ops is not a list"},
+      {"WrongKeyOps", absl::StrCat(R"("key_ops":["sign"],)", pub_member),
+       "key_ops is not equal to"},
+      {"MultipleKeyOps",
+       absl::StrCat(R"("key_ops":["verify","sign"],)", pub_member),
+       "key_ops size is not 1"},
+      {"NumberKeyOpsItem", absl::StrCat(R"("key_ops":[123],)", pub_member),
+       "key_ops item is not a string"},
+  };
+  for (const InvalidMembersCase& test_case : invalid_members_cases) {
+    SCOPED_TRACE(test_case.name);
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(absl::StrCat(
+                                               R"({"keys":[{"kty":"AKP",)",
+                                               R"("alg":"ML-DSA-44",)",
+                                               test_case.members, "}]}"))
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr(test_case.expected_error)));
+  }
+
+  // Wrong decoded pub lengths (1311 bytes, 1313 bytes, and cross-parameter
+  // mismatch: 1312-byte ML-DSA-44 key declared as ML-DSA-65 or ML-DSA-87).
+  std::string short_pub =
+      absl::WebSafeBase64Escape(mldsa44.public_key_bytes.substr(1));
+  std::string long_pub = absl::WebSafeBase64Escape(
+      absl::StrCat(std::string(1, '\0'), mldsa44.public_key_bytes));
+  for (const auto& [alg, bad_pub] :
+       std::vector<std::pair<absl::string_view, absl::string_view>>{
+           {"ML-DSA-44", short_pub},
+           {"ML-DSA-44", long_pub},
+           {"ML-DSA-65", pub44_b64},
+           {"ML-DSA-87", pub44_b64},
+       }) {
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(MakeMlDsaJwkSet(alg, bad_pub))
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("invalid length of pub")))
+        << alg;
+  }
+
+  // Non-canonical base64url is rejected per RFC 7515 §2 and RFC 4648 §3.5:
+  // padding ('=' or '.'), embedded whitespace, standard base64 '+' / '/', and
+  // non-zero trailing pad bits.
+  std::string raw_with_url_chars(1312, '\xfb');
+  raw_with_url_chars[1] = '\xff';
+  std::string url_b64 = absl::WebSafeBase64Escape(raw_with_url_chars);
+  ASSERT_NE(url_b64.find('-'), std::string::npos);
+  ASSERT_NE(url_b64.find('_'), std::string::npos);
+  // 1312 bytes leave one trailing byte, so the last of the 1750 characters
+  // carries 2 data bits and 4 zero pad bits: 0b110000 is 'w'.
+  ASSERT_THAT(url_b64.size(), Eq(1750));
+  ASSERT_THAT(url_b64.back(), Eq('w'));
+  ASSERT_THAT(JwkSetToPublicKeysetHandle(MakeMlDsaJwkSet("ML-DSA-44", url_b64)),
+              IsOk());
+
+  std::string plus_b64 = url_b64;
+  plus_b64[plus_b64.find('-')] = '+';
+  std::string slash_b64 = url_b64;
+  slash_b64[slash_b64.find('_')] = '/';
+  std::string space_b64 = url_b64;
+  space_b64.insert(10, " ");
+  // "\\n" is a JSON escape that decodes to a newline inside the pub string.
+  std::string newline_b64 = url_b64;
+  newline_b64.insert(10, "\\n");
+  std::string non_zero_pad_b64 = url_b64;
+  non_zero_pad_b64.back() = 'x';  // 0b110001: lowest pad bit set.
+  for (const auto& [name, bad_pub] :
+       std::vector<std::pair<absl::string_view, std::string>>{
+           {"EqualsPadding", absl::StrCat(url_b64, "==")},
+           {"DotPadding", absl::StrCat(url_b64, "..")},
+           {"EmbeddedSpace", space_b64},
+           {"EmbeddedNewline", newline_b64},
+           {"PlusCharacter", plus_b64},
+           {"SlashCharacter", slash_b64},
+           {"NonZeroPadBits", non_zero_pad_b64},
+       }) {
+    EXPECT_THAT(JwkSetToPublicKeysetHandle(
+                    MakeMlDsaJwkSet("ML-DSA-44", bad_pub))
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("failed to decode pub")))
+        << name;
+  }
+}
+
+absl::StatusOr<KeysetHandle> MlDsaPublicKeyProtoToKeyset(
+    absl::string_view serialized_public_key_proto,
+    google::crypto::tink::OutputPrefixType output_prefix_type) {
+  google::crypto::tink::Keyset keyset;
+  keyset.set_primary_key_id(101);
+  google::crypto::tink::Keyset::Key* key = keyset.add_key();
+  key->set_key_id(101);
+  key->set_status(google::crypto::tink::KeyStatusType::ENABLED);
+  key->set_output_prefix_type(output_prefix_type);
+  key->mutable_key_data()->set_type_url(
+      "type.googleapis.com/google.crypto.tink.JwtMlDsaPublicKey");
+  key->mutable_key_data()->set_value(serialized_public_key_proto);
+  key->mutable_key_data()->set_key_material_type(
+      google::crypto::tink::KeyData::ASYMMETRIC_PUBLIC);
+  return ParseKeysetWithoutSecretFromProtoKeysetFormat(
+      keyset.SerializeAsString());
+}
+
+TEST(JwkSetMlDsaExportValidationTest,
+     MlDsaPublicKeyToKeyStructRejectsInvalidExportKeysets) {
+  // Temporarily clear MutableSerializationRegistry so parsing the keyset falls
+  // back to LegacyProtoKey and JwkSetFromPublicKeysetHandle directly exercises
+  // MlDsaPublicKeyToKeyStruct's defensive validation branches.
+  internal::MutableSerializationRegistry::GlobalInstance().Reset();
+  absl::Cleanup restore_registry = [] {
+    ASSERT_THAT(JwtSignatureRegister(), IsOk());
+    ASSERT_THAT(RegisterJwtMlDsaProtoSerialization(), IsOk());
+  };
+
+  const jwt_internal::JwtMlDsaTestVector& mldsa44 =
+      jwt_internal::CreateJwtMlDsa44TestVector();
+  auto serialize_proto =
+      [](uint32_t version, google::crypto::tink::JwtMlDsaAlgorithm algorithm,
+         absl::string_view key_value,
+         std::optional<absl::string_view> custom_kid = std::nullopt) {
+        google::crypto::tink::JwtMlDsaPublicKey proto;
+        proto.set_version(version);
+        proto.set_algorithm(algorithm);
+        proto.set_key_value(key_value);
+        if (custom_kid.has_value()) {
+          proto.mutable_custom_kid()->set_value(*custom_kid);
+        }
+        return proto.SerializeAsString();
+      };
+
+  struct InvalidExportCase {
+    absl::string_view name;
+    std::string serialized_proto;
+    google::crypto::tink::OutputPrefixType output_prefix_type;
+    absl::string_view expected_error;
+  };
+  const std::vector<InvalidExportCase> cases = {
+      {"UnparseableProto", "not_a_valid_proto_\xff\xff",
+       google::crypto::tink::OutputPrefixType::RAW,
+       "parse JwtMlDsaPublicKey failed"},
+      {"UnsupportedVersion",
+       serialize_proto(1, google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA44,
+                       mldsa44.public_key_bytes),
+       google::crypto::tink::OutputPrefixType::RAW,
+       "only version 0 is supported"},
+      {"UnknownAlgorithm",
+       serialize_proto(0,
+                       google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA_UNKNOWN,
+                       mldsa44.public_key_bytes),
+       google::crypto::tink::OutputPrefixType::RAW,
+       "unknown JwtMlDsaAlgorithm"},
+      {"TruncatedKeyBytes",
+       serialize_proto(0, google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA44,
+                       mldsa44.public_key_bytes.substr(1)),
+       google::crypto::tink::OutputPrefixType::RAW,
+       "invalid JwtMlDsaPublicKey size"},
+      {"CrossAlgorithmKeySizeMismatch",
+       serialize_proto(0, google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA65,
+                       mldsa44.public_key_bytes),
+       google::crypto::tink::OutputPrefixType::RAW,
+       "invalid JwtMlDsaPublicKey size"},
+      {"TinkPrefixWithCustomKid",
+       serialize_proto(0, google::crypto::tink::JwtMlDsaAlgorithm::ML_DSA44,
+                       mldsa44.public_key_bytes, "forbidden-kid"),
+       google::crypto::tink::OutputPrefixType::TINK,
+       "TINK keys are not allowed to have a custom_kid"},
+  };
+
+  for (const InvalidExportCase& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    absl::StatusOr<KeysetHandle> handle = MlDsaPublicKeyProtoToKeyset(
+        test_case.serialized_proto, test_case.output_prefix_type);
+    ASSERT_THAT(handle, IsOk());
+    EXPECT_THAT(
+        JwkSetFromPublicKeysetHandle(*handle).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument,
+                 HasSubstr(test_case.expected_error)));
+  }
 }
 
 }  // namespace

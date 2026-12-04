@@ -42,6 +42,7 @@
 #include "tink/subtle/common_enums.h"
 #include "tink/util/keyset_util.h"
 #include "proto/jwt_ecdsa.pb.h"
+#include "proto/jwt_ml_dsa.pb.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 #include "proto/jwt_rsa_ssa_pss.pb.h"
 #include "proto/tink.pb.h"
@@ -51,6 +52,8 @@ namespace tink {
 
 using ::google::crypto::tink::JwtEcdsaAlgorithm;
 using ::google::crypto::tink::JwtEcdsaPublicKey;
+using ::google::crypto::tink::JwtMlDsaAlgorithm;
+using ::google::crypto::tink::JwtMlDsaPublicKey;
 using ::google::crypto::tink::JwtRsaSsaPkcs1Algorithm;
 using ::google::crypto::tink::JwtRsaSsaPkcs1PublicKey;
 using ::google::crypto::tink::JwtRsaSsaPssAlgorithm;
@@ -65,6 +68,10 @@ using ::google::protobuf::Struct;
 using ::google::protobuf::Value;
 
 namespace {
+
+constexpr size_t kMlDsa44PublicKeyBytes = 1312;
+constexpr size_t kMlDsa65PublicKeyBytes = 1952;
+constexpr size_t kMlDsa87PublicKeyBytes = 2592;
 
 bool HasItem(const Struct& key_struct, absl::string_view name) {
   return key_struct.fields().find(std::string(name)) !=
@@ -386,6 +393,79 @@ absl::StatusOr<KeyData> EsPublicKeyDataFromKeyStruct(const Struct& key_struct) {
   return key_data_proto;
 }
 
+// RFC 9964 defines JOSE/JWK representations for ML-DSA using the "AKP"
+// (Algorithm Key Pair) key type:
+// https://www.rfc-editor.org/rfc/rfc9964.html
+absl::StatusOr<KeyData> MlDsaPublicKeyDataFromKeyStruct(
+    const Struct& key_struct) {
+  JwtMlDsaPublicKey public_key_proto;
+  public_key_proto.set_version(0);
+
+  absl::StatusOr<std::string> alg = GetStringItem(key_struct, "alg");
+  if (!alg.ok()) {
+    return alg.status();
+  }
+  size_t expected_pub_size;
+  if (*alg == "ML-DSA-44") {
+    public_key_proto.set_algorithm(JwtMlDsaAlgorithm::ML_DSA44);
+    expected_pub_size = kMlDsa44PublicKeyBytes;
+  } else if (*alg == "ML-DSA-65") {
+    public_key_proto.set_algorithm(JwtMlDsaAlgorithm::ML_DSA65);
+    expected_pub_size = kMlDsa65PublicKeyBytes;
+  } else if (*alg == "ML-DSA-87") {
+    public_key_proto.set_algorithm(JwtMlDsaAlgorithm::ML_DSA87);
+    expected_pub_size = kMlDsa87PublicKeyBytes;
+  } else {
+    return absl::Status(absl::StatusCode::kInvalidArgument, "invalid alg");
+  }
+
+  if (HasItem(key_struct, "priv")) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "private keys cannot be converted");
+  }
+  absl::Status status_kty = ExpectStringItem(key_struct, "kty", "AKP");
+  if (!status_kty.ok()) {
+    return status_kty;
+  }
+  absl::Status status_use = ValidateUseIsSig(key_struct);
+  if (!status_use.ok()) {
+    return status_use;
+  }
+  absl::Status status_key_ops = ValidateKeyOpsIsVerify(key_struct);
+  if (!status_key_ops.ok()) {
+    return status_key_ops;
+  }
+
+  absl::StatusOr<std::string> pub = GetStringItem(key_struct, "pub");
+  if (!pub.ok()) {
+    return pub.status();
+  }
+  std::string decoded_pub;
+  if (!jwt_internal::StrictWebSafeBase64Unescape(*pub, &decoded_pub)) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "failed to decode pub");
+  }
+  if (decoded_pub.size() != expected_pub_size) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "invalid length of pub");
+  }
+  public_key_proto.set_key_value(decoded_pub);
+
+  if (HasItem(key_struct, "kid")) {
+    absl::StatusOr<std::string> kid = GetStringItem(key_struct, "kid");
+    if (!kid.ok()) {
+      return kid.status();
+    }
+    public_key_proto.mutable_custom_kid()->set_value(*kid);
+  }
+  KeyData key_data_proto;
+  key_data_proto.set_type_url(
+      "type.googleapis.com/google.crypto.tink.JwtMlDsaPublicKey");
+  key_data_proto.set_value(public_key_proto.SerializeAsString());
+  key_data_proto.set_key_material_type(KeyData::ASYMMETRIC_PUBLIC);
+  return key_data_proto;
+}
+
 // RFC 7518 specifies a fixed sized encoding for the x and y coordinates from
 // SEC 1 https://datatracker.ietf.org/doc/html/rfc7518#section-6.2.1.2
 absl::StatusOr<std::pair<std::string, std::string>> Sec1EncodeCoordinates(
@@ -478,6 +558,13 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> JwkSetToPublicKeysetHandle(
     } else if (alg_prefix == "ES") {
       absl::StatusOr<KeyData> key_data =
           EsPublicKeyDataFromKeyStruct(key_struct);
+      if (!key_data.ok()) {
+        return key_data.status();
+      }
+      *key->mutable_key_data() = *key_data;
+    } else if (alg_prefix == "ML") {
+      absl::StatusOr<KeyData> key_data =
+          MlDsaPublicKeyDataFromKeyStruct(key_struct);
       if (!key_data.ok()) {
         return key_data.status();
       }
@@ -638,6 +725,66 @@ absl::StatusOr<Struct> PsPublicKeyToKeyStruct(const Keyset_Key& key) {
   return output_key;
 }
 
+namespace {
+
+absl::StatusOr<Struct> MlDsaPublicKeyToKeyStruct(const Keyset_Key& key) {
+  JwtMlDsaPublicKey public_key;
+  if (!public_key.ParseFromString(key.key_data().value())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "parse JwtMlDsaPublicKey failed");
+  }
+  if (public_key.version() != 0) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "only version 0 is supported");
+  }
+
+  Struct output_key;
+  size_t expected_pub_size;
+  switch (public_key.algorithm()) {
+    case JwtMlDsaAlgorithm::ML_DSA44:
+      AddStringEntry(&output_key, "alg", "ML-DSA-44");
+      expected_pub_size = kMlDsa44PublicKeyBytes;
+      break;
+    case JwtMlDsaAlgorithm::ML_DSA65:
+      AddStringEntry(&output_key, "alg", "ML-DSA-65");
+      expected_pub_size = kMlDsa65PublicKeyBytes;
+      break;
+    case JwtMlDsaAlgorithm::ML_DSA87:
+      AddStringEntry(&output_key, "alg", "ML-DSA-87");
+      expected_pub_size = kMlDsa87PublicKeyBytes;
+      break;
+    default:
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "unknown JwtMlDsaAlgorithm");
+  }
+  if (public_key.key_value().size() != expected_pub_size) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "invalid JwtMlDsaPublicKey size");
+  }
+
+  AddStringEntry(&output_key, "kty", "AKP");
+  AddStringEntry(&output_key, "pub",
+                 absl::WebSafeBase64Escape(public_key.key_value()));
+  AddStringEntry(&output_key, "use", "sig");
+  AddKeyOpsVerifyEntry(&output_key);
+
+  std::optional<std::string> kid =
+      jwt_internal::GetKid(key.key_id(), key.output_prefix_type());
+  if (kid.has_value()) {
+    if (public_key.has_custom_kid()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "TINK keys are not allowed to have a custom_kid value");
+    }
+    AddStringEntry(&output_key, "kid", kid.value());
+  } else if (public_key.has_custom_kid()) {
+    AddStringEntry(&output_key, "kid", public_key.custom_kid().value());
+  }
+  return output_key;
+}
+
+}  // namespace
+
 absl::StatusOr<std::string> JwkSetFromPublicKeysetHandle(
     const KeysetHandle& keyset_handle) {
   std::stringbuf keyset_buf;
@@ -693,6 +840,13 @@ absl::StatusOr<std::string> JwkSetFromPublicKeysetHandle(
                "type.googleapis.com/"
                "google.crypto.tink.JwtRsaSsaPssPublicKey") {
       absl::StatusOr<Struct> output_key = PsPublicKeyToKeyStruct(key);
+      if (!output_key.ok()) {
+        return output_key.status();
+      }
+      *keys_list->add_values()->mutable_struct_value() = *output_key;
+    } else if (key.key_data().type_url() ==
+               "type.googleapis.com/google.crypto.tink.JwtMlDsaPublicKey") {
+      absl::StatusOr<Struct> output_key = MlDsaPublicKeyToKeyStruct(key);
       if (!output_key.ok()) {
         return output_key.status();
       }

@@ -103,6 +103,7 @@ tink_cc_library(
     tink::subtle::common_enums
     tink::util::keyset_util
     tink::proto::jwt_ecdsa_cc_proto
+    tink::proto::jwt_ml_dsa_cc_proto
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::jwt_rsa_ssa_pss_cc_proto
     tink::proto::tink_cc_proto
@@ -602,28 +603,42 @@ tink_cc_test(
     jwk_set_converter_test.cc
   DEPS
     tink::jwt::jwk_set_converter
+    tink::jwt::jwt_ml_dsa_parameters
+    tink::jwt::jwt_ml_dsa_private_key
+    tink::jwt::jwt_ml_dsa_proto_serialization
+    tink::jwt::jwt_ml_dsa_public_key
     tink::jwt::jwt_public_key_sign
     tink::jwt::jwt_public_key_verify
     tink::jwt::jwt_signature_config
+    tink::jwt::jwt_signature_config_2026
+    tink::jwt::jwt_signature_key_gen_config_2026
     tink::jwt::jwt_validator
     tink::jwt::raw_jwt
     tink::jwt::verified_jwt
     protobuf::libprotobuf
     GTest::gmock
+    absl::cleanup
     absl::status
     absl::status_matchers
     absl::statusor
     absl::strings
     tink::core::cleartext_keyset_handle
     tink::core::insecure_secret_key_access
+    tink::core::key_status
     tink::core::keyset_handle
     tink::core::keyset_reader
+    tink::core::partial_key_access
+    tink::core::proto_keyset_format
+    tink::core::restricted_data
     tink::config::global_registry
+    tink::internal::mutable_serialization_registry
     tink::json::json_keyset_reader
     tink::jwt::internal::json_util
+    tink::jwt::internal::testing::jwt_ml_dsa_test_vectors
     tink::util::test_matchers
     tink::proto::ecdsa_cc_proto
     tink::proto::jwt_ecdsa_cc_proto
+    tink::proto::jwt_ml_dsa_cc_proto
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::tink_cc_proto
 )

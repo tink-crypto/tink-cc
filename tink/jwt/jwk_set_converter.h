@@ -30,19 +30,22 @@ namespace tink {
 // Converts a Json Web Key (JWK) set into a Tink KeysetHandle.
 //
 // It requires that all keys in the set have the "alg" field set. Currently,
-// only public keys for algorithms RS256, RS384, RS512, ES256, ES384 and ES512
-// are supported.
+// only public keys for algorithms RS256, RS384, RS512, PS256, PS384, PS512,
+// ES256, ES384, ES512, ML-DSA-44, ML-DSA-65, and ML-DSA-87 are supported.
 //
-// JWK is defined in https://www.rfc-editor.org/rfc/rfc7517.txt.
+// JWK is defined in https://www.rfc-editor.org/rfc/rfc7517.txt, and AKP keys
+// for ML-DSA are defined in https://www.rfc-editor.org/rfc/rfc9964.html.
 absl::StatusOr<std::unique_ptr<KeysetHandle>> JwkSetToPublicKeysetHandle(
     absl::string_view jwk_set);
 
 // Converts a Tink KeysetHandle with JWT keys into a Json Web Key (JWK) set.
 //
-// Currently only public keys for algorithms ES256, ES384 and ES512 are
+// Currently only public keys for algorithms RS256, RS384, RS512, PS256, PS384,
+// PS512, ES256, ES384, ES512, ML-DSA-44, ML-DSA-65, and ML-DSA-87 are
 // supported.
 //
-// JWK is defined in https://www.rfc-editor.org/rfc/rfc7517.txt.
+// JWK is defined in https://www.rfc-editor.org/rfc/rfc7517.txt, and AKP keys
+// for ML-DSA are defined in https://www.rfc-editor.org/rfc/rfc9964.html.
 absl::StatusOr<std::string> JwkSetFromPublicKeysetHandle(
     const KeysetHandle& keyset_handle);
 

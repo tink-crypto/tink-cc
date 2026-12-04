@@ -333,6 +333,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_sign
+    tink::core::rtti
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
@@ -392,6 +393,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
@@ -709,6 +711,7 @@ tink_cc_test(
     absl::strings
     absl::time
     benchmark::benchmark_main
+    tink::core::rtti
     tink::jwt::jwt_validator
     tink::jwt::raw_jwt
     tink::jwt::verified_jwt
@@ -1141,6 +1144,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1216,6 +1220,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1292,6 +1297,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1358,6 +1364,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1367,7 +1374,6 @@ tink_cc_test(
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
     tink::subtle::random
-    tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::jwt_hmac_cc_proto
 )
@@ -1696,6 +1702,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization

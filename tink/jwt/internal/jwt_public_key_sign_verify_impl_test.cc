@@ -40,6 +40,7 @@
 #include "tink/jwt/jwt_validator.h"
 #include "tink/jwt/raw_jwt.h"
 #include "tink/jwt/verified_jwt.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -64,7 +65,7 @@ const EcdsaPrivateKey& GetP256PrivateKey() {
           EcdsaParameters::HashType::kSha256,
           EcdsaParameters::SignatureEncoding::kIeeeP1363,
           EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK_NE(private_key, nullptr);
   return *private_key;

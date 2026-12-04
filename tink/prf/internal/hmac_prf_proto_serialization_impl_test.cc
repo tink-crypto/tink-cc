@@ -40,6 +40,7 @@
 #include "tink/prf/hmac_prf_key.h"
 #include "tink/prf/hmac_prf_parameters.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/common.pb.h"
@@ -276,7 +277,7 @@ TEST_P(HmacPrfProtoSerializationTest, SerializeParametersWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -305,7 +306,7 @@ TEST_P(HmacPrfProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -528,7 +529,7 @@ TEST_P(HmacPrfProtoSerializationTest, SerializeKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -570,7 +571,7 @@ TEST_P(HmacPrfProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

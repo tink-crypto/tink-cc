@@ -33,6 +33,7 @@
 #include "tink/prf/aes_cmac_prf_key.h"
 #include "tink/prf/aes_cmac_prf_parameters.h"
 #include "tink/prf/internal/aes_cmac_prf_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -63,7 +64,7 @@ TEST_P(AesCmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
       CreateAesCmacPrfKey(expected_key.GetParameters(), std::nullopt);
   ASSERT_THAT(key, IsOk());
 
-  const auto* aes_cmac_prf_key = dynamic_cast<const AesCmacPrfKey*>(key->get());
+  const auto* aes_cmac_prf_key = DynamicCast<const AesCmacPrfKey*>(key->get());
   ASSERT_NE(aes_cmac_prf_key, nullptr);
   EXPECT_THAT(aes_cmac_prf_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(aes_cmac_prf_key->GetParameters(),

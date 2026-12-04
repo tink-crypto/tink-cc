@@ -33,6 +33,7 @@
 #include "tink/prf/hmac_prf_key.h"
 #include "tink/prf/hmac_prf_parameters.h"
 #include "tink/prf/internal/hmac_prf_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -63,7 +64,7 @@ TEST_P(HmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
       CreateHmacPrfKey(expected_key.GetParameters(), std::nullopt);
   ASSERT_THAT(key, IsOk());
 
-  const auto* hmac_prf_key = dynamic_cast<const HmacPrfKey*>(key->get());
+  const auto* hmac_prf_key = DynamicCast<const HmacPrfKey*>(key->get());
   ASSERT_NE(hmac_prf_key, nullptr);
   EXPECT_THAT(hmac_prf_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(hmac_prf_key->GetParameters(), Eq(expected_key.GetParameters()));

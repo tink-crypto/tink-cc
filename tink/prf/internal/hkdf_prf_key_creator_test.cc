@@ -33,6 +33,7 @@
 #include "tink/prf/hkdf_prf_key.h"
 #include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/internal/hkdf_prf_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -63,7 +64,7 @@ TEST_P(HkdfPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
       CreateHkdfPrfKey(expected_key.GetParameters(), std::nullopt);
   ASSERT_THAT(key, IsOk());
 
-  const auto* hkdf_prf_key = dynamic_cast<const HkdfPrfKey*>(key->get());
+  const auto* hkdf_prf_key = DynamicCast<const HkdfPrfKey*>(key->get());
   ASSERT_NE(hkdf_prf_key, nullptr);
   EXPECT_THAT(hkdf_prf_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(hkdf_prf_key->GetParameters(), Eq(expected_key.GetParameters()));

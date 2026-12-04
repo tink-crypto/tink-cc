@@ -51,6 +51,7 @@
 #include "tink/proto_keyset_format.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "proto/tink.pb.h"
 
@@ -181,7 +182,7 @@ TEST_F(PrfConfigTest, AesCmacPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(before_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -204,7 +205,7 @@ TEST_F(PrfConfigTest, AesCmacPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const AesCmacPrfKey*>(
+  EXPECT_THAT(DynamicCast<const AesCmacPrfKey*>(
                   after_handle->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -273,7 +274,7 @@ TEST_F(PrfConfigTest, HmacPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(before_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -300,7 +301,7 @@ TEST_F(PrfConfigTest, HmacPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const HmacPrfKey*>(
+  EXPECT_THAT(DynamicCast<const HmacPrfKey*>(
                   after_handle->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -370,7 +371,7 @@ TEST_F(PrfConfigTest, HkdfPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(before_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   before_handle->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -398,7 +399,7 @@ TEST_F(PrfConfigTest, HkdfPrfProtoKeySerializationRegistered) {
   absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const HkdfPrfKey*>(
+  EXPECT_THAT(DynamicCast<const HkdfPrfKey*>(
                   after_handle->GetPrimary().GetKey().get()),
               NotNull());
 

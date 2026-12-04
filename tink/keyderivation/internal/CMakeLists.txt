@@ -54,6 +54,7 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::partial_key_access
     tink::core::registry
+    tink::core::rtti
     tink::aead::aead_key_templates
     tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_gcm_key
@@ -436,6 +437,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::aes_eax_parameters
     tink::aead::aes_gcm_parameters

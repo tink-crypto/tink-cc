@@ -188,6 +188,7 @@ tink_cc_test(
     tink::core::proto_parameters_format
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_config
     tink::aead::aead_key_templates
     tink::aead::aes_gcm_key_manager
@@ -383,6 +384,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_parameters
     tink::internal::internal_insecure_secret_key_access
     tink::internal::mutable_serialization_registry

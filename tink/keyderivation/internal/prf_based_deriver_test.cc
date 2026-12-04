@@ -41,6 +41,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/prf/hkdf_prf_key_manager.h"
 #include "tink/registry.h"
+#include "tink/rtti.h"
 #include "tink/subtle/prf/streaming_prf.h"
 #include "tink/subtle/random.h"
 #include "tink/util/statusor.h"
@@ -128,7 +129,7 @@ TEST_F(PrfBasedDeriverTest, DeriveKeysetPlaceholders) {
 
   // Verify placeholders.
   KeysetHandle::Entry primary = (*handle)->GetPrimary();
-  const AesGcmKey* key = dynamic_cast<const AesGcmKey*>(primary.GetKey().get());
+  const AesGcmKey* key = DynamicCast<const AesGcmKey*>(primary.GetKey().get());
   ASSERT_THAT(key, NotNull());
   EXPECT_THAT(key->GetParameters().GetVariant(),
               Eq(AesGcmParameters::Variant::kNoPrefix));
@@ -289,7 +290,7 @@ TEST_F(PrfBasedDeriverRfcVectorTest, AesGcm) {
       (*deriver)->DeriveKeyset(salt_);
   ASSERT_THAT(handle, IsOk());
   const AesGcmKey* key =
-      dynamic_cast<const AesGcmKey*>((*handle)->GetPrimary().GetKey().get());
+      DynamicCast<const AesGcmKey*>((*handle)->GetPrimary().GetKey().get());
   ASSERT_THAT(key, NotNull());
   std::string key_bytes =
       test::HexEncode(key->GetKeyBytes(GetPartialKeyAccess())

@@ -81,6 +81,7 @@
 #include "tink/prf/internal/hmac_prf_test_vectors.h"
 #include "tink/prf/prf_key.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -167,7 +168,7 @@ KeyTemplate ToKeyTemplate(const Parameters& parameters) {
           parameters);
   ABSL_CHECK_OK(serialization);
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ABSL_CHECK_NE(proto_serialization, nullptr);
   return ToProtoKeyTemplate(proto_serialization->GetKeyTemplate());
 }
@@ -178,7 +179,7 @@ KeyData ToKeyData(const Key& key) {
           key, GetInsecureSecretKeyAccessInternal());
   ABSL_CHECK_OK(serialization);
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ABSL_CHECK_NE(proto_serialization, nullptr);
   KeyData key_data;
   key_data.set_type_url(proto_serialization->TypeUrl());
@@ -456,7 +457,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -478,7 +479,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -620,7 +621,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -655,7 +656,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

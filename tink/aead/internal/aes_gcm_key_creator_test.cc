@@ -32,6 +32,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -121,7 +122,7 @@ TEST_P(AesGcmKeyCreatorTest, CreateKey) {
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesGcmKey(test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
-  AesGcmKey* aes_gcm_key = dynamic_cast<AesGcmKey*>(key->get());
+  AesGcmKey* aes_gcm_key = DynamicCast<AesGcmKey*>(key->get());
   ASSERT_NE(aes_gcm_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(aes_gcm_key->GetIdRequirement(),

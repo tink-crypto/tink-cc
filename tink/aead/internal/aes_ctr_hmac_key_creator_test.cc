@@ -32,6 +32,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -170,7 +171,7 @@ TEST_P(AesCtrHmacKeyCreatorTest, CreateKey) {
       CreateAesCtrHmacKey(test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
   AesCtrHmacAeadKey* aes_ctr_hmac_key =
-      dynamic_cast<AesCtrHmacAeadKey*>(key->get());
+      DynamicCast<AesCtrHmacAeadKey*>(key->get());
   ASSERT_NE(aes_ctr_hmac_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(aes_ctr_hmac_key->GetIdRequirement(),

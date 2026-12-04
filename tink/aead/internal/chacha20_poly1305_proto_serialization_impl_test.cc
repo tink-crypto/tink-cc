@@ -40,6 +40,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "proto/chacha20_poly1305.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -130,7 +131,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest,
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const ChaCha20Poly1305Parameters* Chacha20_poly1305_params =
-      dynamic_cast<const ChaCha20Poly1305Parameters*>(params->get());
+      DynamicCast<const ChaCha20Poly1305Parameters*>(params->get());
   ASSERT_THAT(Chacha20_poly1305_params, NotNull());
   EXPECT_THAT(Chacha20_poly1305_params->GetVariant(), Eq(test_case.variant));
 }
@@ -153,7 +154,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const ChaCha20Poly1305Parameters* Chacha20_poly1305_params =
-      dynamic_cast<const ChaCha20Poly1305Parameters*>(params->get());
+      DynamicCast<const ChaCha20Poly1305Parameters*>(params->get());
   ASSERT_THAT(Chacha20_poly1305_params, NotNull());
   EXPECT_THAT(Chacha20_poly1305_params->GetVariant(), Eq(test_case.variant));
 }
@@ -212,7 +213,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -243,7 +244,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -362,7 +363,7 @@ TEST_F(ChaCha20Poly1305ProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
   ASSERT_THAT(key, IsOk());
 
   const ChaCha20Poly1305Key* Chacha20_poly1305_key =
-      dynamic_cast<const ChaCha20Poly1305Key*>(key->get());
+      DynamicCast<const ChaCha20Poly1305Key*>(key->get());
   ASSERT_THAT(Chacha20_poly1305_key, NotNull());
   EXPECT_THAT(Chacha20_poly1305_key->GetParameters().GetVariant(),
               Eq(ChaCha20Poly1305Parameters::Variant::kCrunchy));
@@ -466,7 +467,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
@@ -508,7 +509,7 @@ TEST_P(ChaCha20Poly1305ProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));

@@ -32,6 +32,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -151,7 +152,7 @@ TEST_P(AesEaxKeyCreatorTest, CreateKey) {
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesEaxKey(test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
-  AesEaxKey* aes_eax_key = dynamic_cast<AesEaxKey*>(key->get());
+  AesEaxKey* aes_eax_key = DynamicCast<AesEaxKey*>(key->get());
   ASSERT_NE(aes_eax_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(aes_eax_key->GetIdRequirement(),

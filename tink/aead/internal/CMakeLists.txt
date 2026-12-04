@@ -586,6 +586,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::internal::mutable_serialization_registry
@@ -646,6 +647,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::chacha20_poly1305_key
     tink::aead::chacha20_poly1305_parameters
     tink::internal::mutable_serialization_registry
@@ -705,6 +707,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
     tink::internal::mutable_serialization_registry
@@ -762,6 +765,7 @@ tink_cc_test(
     tink::core::key
     tink::core::parameters
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
     tink::internal::mutable_serialization_registry
@@ -823,6 +827,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::internal::mutable_serialization_registry
@@ -884,6 +889,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::internal::mutable_serialization_registry
@@ -943,6 +949,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::internal::mutable_serialization_registry
@@ -1008,6 +1015,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
     tink::internal::mutable_serialization_registry
@@ -1048,6 +1056,7 @@ tink_cc_test(
     tink::core::key
     tink::core::parameters
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_parameters
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::aes_eax_parameters
@@ -1656,6 +1665,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::internal::fips_utils
@@ -1696,6 +1706,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::internal::fips_utils
@@ -1736,6 +1747,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
     tink::internal::fips_utils
@@ -1776,6 +1788,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::internal::fips_utils
@@ -1816,6 +1829,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::internal::fips_utils
@@ -1856,6 +1870,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::partial_key_access
+    tink::core::rtti
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
     tink::internal::fips_utils
@@ -1995,6 +2010,7 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::aead::chacha20_poly1305_key
     tink::aead::chacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
@@ -2033,6 +2049,7 @@ tink_cc_test(
     absl::string_view
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
     tink::internal::fips_utils
@@ -2069,6 +2086,7 @@ tink_cc_test(
     absl::string_view
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::aead::aead_parameters
     tink::aead::aes_gcm_parameters
     tink::aead::legacy_kms_envelope_aead_key

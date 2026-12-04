@@ -32,6 +32,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -95,7 +96,7 @@ TEST_P(XChaCha20Poly1305KeyCreatorTest, CreateKey) {
       test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
   XChaCha20Poly1305Key* xchacha20_poly1305_key =
-      dynamic_cast<XChaCha20Poly1305Key*>(key->get());
+      DynamicCast<XChaCha20Poly1305Key*>(key->get());
   ASSERT_NE(xchacha20_poly1305_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(xchacha20_poly1305_key->GetIdRequirement(),

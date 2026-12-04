@@ -41,6 +41,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -116,7 +117,7 @@ TEST_P(LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* envelope_key =
-      dynamic_cast<const LegacyKmsEnvelopeAeadKey*>(key->get());
+      DynamicCast<const LegacyKmsEnvelopeAeadKey*>(key->get());
   ASSERT_NE(envelope_key, nullptr);
   EXPECT_THAT(envelope_key->GetIdRequirement(), Eq(test_case.id_requirement));
   EXPECT_THAT(envelope_key->GetParameters(), Eq(test_case.parameters));

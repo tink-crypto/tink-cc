@@ -37,6 +37,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/proto_keyset_format.h"
 #include "tink/registry.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
@@ -157,9 +158,11 @@ TEST_F(StreamingAeadConfigTest,
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesCtrHmacStreamingKey& key =
-      dynamic_cast<const AesCtrHmacStreamingKey&>(
-          *internal::GetAesCtrHmacStreamingTestVector(32).streamingaead_key);
+  const AesCtrHmacStreamingKey* key =
+      DynamicCast<const AesCtrHmacStreamingKey*>(
+          internal::GetAesCtrHmacStreamingTestVector(32)
+              .streamingaead_key.get());
+  ASSERT_THAT(key, Not(IsNull()));
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -172,7 +175,7 @@ TEST_F(StreamingAeadConfigTest,
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
-  AesCtrHmacStreamingParameters parameters = key.GetParameters();
+  AesCtrHmacStreamingParameters parameters = key->GetParameters();
 
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeParameters<internal::ProtoParametersSerialization>(
@@ -199,9 +202,11 @@ TEST_F(StreamingAeadConfigTest,
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesCtrHmacStreamingKey& key =
-      dynamic_cast<const AesCtrHmacStreamingKey&>(
-          *internal::GetAesCtrHmacStreamingTestVector(32).streamingaead_key);
+  const AesCtrHmacStreamingKey* key =
+      DynamicCast<const AesCtrHmacStreamingKey*>(
+          internal::GetAesCtrHmacStreamingTestVector(32)
+              .streamingaead_key.get());
+  ASSERT_THAT(key, Not(IsNull()));
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(
@@ -218,13 +223,13 @@ TEST_F(StreamingAeadConfigTest,
   absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(before_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   before_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
                   .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
-                      key, KeyStatus::kEnabled, /*is_primary=*/true))
+                      *key, KeyStatus::kEnabled, /*is_primary=*/true))
                   .Build()
                   .status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
@@ -235,13 +240,13 @@ TEST_F(StreamingAeadConfigTest,
   absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const AesCtrHmacStreamingKey*>(
+  EXPECT_THAT(DynamicCast<const AesCtrHmacStreamingKey*>(
                   after_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
                   .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
-                      key, KeyStatus::kEnabled, /*is_primary=*/true))
+                      *key, KeyStatus::kEnabled, /*is_primary=*/true))
                   .Build(),
               IsOk());
 }
@@ -252,9 +257,11 @@ TEST_F(StreamingAeadConfigTest,
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmHkdfStreamingKey& key =
-      dynamic_cast<const AesGcmHkdfStreamingKey&>(
-          *internal::GetAesGcmHkdfStreamingTestVector(16).streamingaead_key);
+  const AesGcmHkdfStreamingKey* key =
+      DynamicCast<const AesGcmHkdfStreamingKey*>(
+          internal::GetAesGcmHkdfStreamingTestVector(16)
+              .streamingaead_key.get());
+  ASSERT_THAT(key, Not(IsNull()));
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -267,7 +274,7 @@ TEST_F(StreamingAeadConfigTest,
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
-  AesGcmHkdfStreamingParameters parameters = key.GetParameters();
+  AesGcmHkdfStreamingParameters parameters = key->GetParameters();
 
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeParameters<internal::ProtoParametersSerialization>(
@@ -294,9 +301,11 @@ TEST_F(StreamingAeadConfigTest,
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmHkdfStreamingKey& key =
-      dynamic_cast<const AesGcmHkdfStreamingKey&>(
-          *internal::GetAesGcmHkdfStreamingTestVector(16).streamingaead_key);
+  const AesGcmHkdfStreamingKey* key =
+      DynamicCast<const AesGcmHkdfStreamingKey*>(
+          internal::GetAesGcmHkdfStreamingTestVector(16)
+              .streamingaead_key.get());
+  ASSERT_THAT(key, Not(IsNull()));
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> generated_handle =
       KeysetHandle::GenerateNew(StreamingAeadKeyTemplates::Aes128GcmHkdf4KB(),
@@ -312,13 +321,13 @@ TEST_F(StreamingAeadConfigTest,
   absl::StatusOr<KeysetHandle> before_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(before_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   before_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
                   .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
-                      key, KeyStatus::kEnabled, /*is_primary=*/true))
+                      *key, KeyStatus::kEnabled, /*is_primary=*/true))
                   .Build()
                   .status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
@@ -329,13 +338,13 @@ TEST_F(StreamingAeadConfigTest,
   absl::StatusOr<KeysetHandle> after_handle = ParseKeysetFromProtoKeysetFormat(
       serialized_keyset->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(after_handle, IsOk());
-  EXPECT_THAT(dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  EXPECT_THAT(DynamicCast<const AesGcmHkdfStreamingKey*>(
                   after_handle->GetPrimary().GetKey().get()),
               Not(IsNull()));
 
   EXPECT_THAT(KeysetHandleBuilder()
                   .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
-                      key, KeyStatus::kEnabled, /*is_primary=*/true))
+                      *key, KeyStatus::kEnabled, /*is_primary=*/true))
                   .Build(),
               IsOk());
 }

@@ -25,6 +25,7 @@ cc_test(
     deps = [
         ":create_aes_ctr_hmac_streaming_aead",
         "//tink:input_stream",
+        "//tink:rtti",
         "//tink:streaming_aead",
         "//tink/streamingaead:aes_ctr_hmac_streaming_key",
         "//tink/streamingaead/internal/testing:aes_ctr_hmac_streaming_test_vectors",
@@ -59,6 +60,7 @@ cc_test(
     deps = [
         ":create_aes_gcm_hkdf_streaming_aead",
         "//tink:input_stream",
+        "//tink:rtti",
         "//tink:streaming_aead",
         "//tink/streamingaead:aes_gcm_hkdf_streaming_key",
         "//tink/streamingaead/internal/testing:aes_gcm_hkdf_streaming_test_vectors",

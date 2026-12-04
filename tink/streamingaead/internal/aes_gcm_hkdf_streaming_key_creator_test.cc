@@ -29,6 +29,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_key.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_parameters.h"
 #include "tink/streamingaead/internal/testing/aes_gcm_hkdf_streaming_test_vectors.h"
@@ -52,7 +53,7 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -61,7 +62,7 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* streaming_key =
-      dynamic_cast<const AesGcmHkdfStreamingKey*>(key->get());
+      DynamicCast<const AesGcmHkdfStreamingKey*>(key->get());
   ASSERT_NE(streaming_key, nullptr);
   EXPECT_THAT(streaming_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(streaming_key->GetParameters(),
@@ -73,7 +74,7 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest,
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -92,7 +93,7 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest,
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
   KeyGenConfiguration key_creator_config;
@@ -116,7 +117,7 @@ TEST(AesGcmHkdfStreamingKeyCreatorTest, CreateKeyWithIdRequirementFails) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetAesGcmHkdfStreamingTestVector(32).streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
   EXPECT_THAT(CreateAesGcmHkdfStreamingKey(expected_key->GetParameters(), 123),
@@ -125,7 +126,7 @@ TEST(AesGcmHkdfStreamingKeyCreatorTest, CreateKeyWithIdRequirementFails) {
 
 TEST(AesGcmHkdfStreamingKeyCreatorTest, CreateKeyFailsInFipsOnlyMode) {
   ScopedFipsRestriction fips_restriction;
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetAesGcmHkdfStreamingTestVector(32).streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
   EXPECT_THAT(

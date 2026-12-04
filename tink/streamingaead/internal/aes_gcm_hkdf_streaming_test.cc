@@ -36,6 +36,7 @@
 #include "tink/internal/test_random_access_stream.h"
 #include "tink/output_stream.h"
 #include "tink/random_access_stream.h"
+#include "tink/rtti.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_key.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_parameters.h"
@@ -74,7 +75,7 @@ TEST_P(AesGcmHkdfStreamingTest, DecryptTestVectors) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -101,7 +102,7 @@ TEST_P(AesGcmHkdfStreamingTest, DecryptTestVectorsRandomAccessStream) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -127,7 +128,7 @@ TEST_P(AesGcmHkdfStreamingTest, EncryptThenDecrypt) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -146,7 +147,7 @@ TEST_P(AesGcmHkdfStreamingTest, EncryptThenDecryptLongPlaintext) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -167,7 +168,7 @@ TEST_P(AesGcmHkdfStreamingTest, EncryptUsesFreshSaltPerStream) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -216,7 +217,7 @@ TEST(AesGcmHkdfStreamingTest, NewEncryptingStreamNullDestinationFails) {
   }
   const StreamingAeadTestVector& test_vector =
       GetAesGcmHkdfStreamingTestVector(16);
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       test_vector.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -235,7 +236,7 @@ TEST(AesGcmHkdfStreamingTest, SizeIsUnauthenticated) {
   }
   const StreamingAeadTestVector& test_vector =
       GetAesGcmHkdfStreamingTestVector(16);
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       test_vector.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -265,7 +266,7 @@ TEST(AesGcmHkdfStreamingTest, FipsOnly) {
   }
   const StreamingAeadTestVector& test_vector =
       GetAesGcmHkdfStreamingTestVector(16);
-  const auto* key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  const auto* key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       test_vector.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 

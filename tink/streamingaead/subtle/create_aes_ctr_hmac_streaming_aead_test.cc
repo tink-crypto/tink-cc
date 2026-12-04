@@ -27,6 +27,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/input_stream.h"
+#include "tink/rtti.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/internal/testing/aes_ctr_hmac_streaming_test_vectors.h"
@@ -58,7 +59,7 @@ INSTANTIATE_TEST_SUITE_P(CreateAesCtrHmacStreamingAeadTest,
 
 TEST_P(CreateAesCtrHmacStreamingAeadTest, DecryptTestVectors) {
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesCtrHmacStreamingKey*>(
+  const auto* key = DynamicCast<const AesCtrHmacStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -82,7 +83,7 @@ TEST_P(CreateAesCtrHmacStreamingAeadTest, DecryptTestVectors) {
 
 TEST_P(CreateAesCtrHmacStreamingAeadTest, EncryptThenDecrypt) {
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesCtrHmacStreamingKey*>(
+  const auto* key = DynamicCast<const AesCtrHmacStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 

@@ -53,6 +53,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -117,6 +118,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -245,6 +247,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::input_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::internal::fips_utils
     tink::streamingaead::aes_ctr_hmac_streaming_key
@@ -298,6 +301,7 @@ tink_cc_test(
     tink::core::input_stream
     tink::core::output_stream
     tink::core::random_access_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::internal::fips_utils
     tink::internal::test_random_access_stream
@@ -412,6 +416,7 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::partial_key_access
+    tink::core::rtti
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
     tink::internal::testing::scoped_fips_restriction
@@ -448,6 +453,7 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
     tink::internal::testing::scoped_fips_restriction

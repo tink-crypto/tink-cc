@@ -34,6 +34,7 @@
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_parameters.h"
 
@@ -129,7 +130,7 @@ TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* streaming_key =
-      dynamic_cast<const AesCtrHmacStreamingKey*>(key->get());
+      DynamicCast<const AesCtrHmacStreamingKey*>(key->get());
   ASSERT_NE(streaming_key, nullptr);
   EXPECT_THAT(streaming_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(streaming_key->GetParameters(), Eq(parameters));

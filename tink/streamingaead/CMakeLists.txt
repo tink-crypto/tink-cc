@@ -494,6 +494,7 @@ tink_cc_test(
     tink::core::keyset_handle_builder
     tink::core::proto_keyset_format
     tink::core::registry
+    tink::core::rtti
     tink::core::secret_data
     tink::core::streaming_aead
     tink::config::global_registry
@@ -667,6 +668,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -737,6 +739,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization

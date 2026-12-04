@@ -24,6 +24,7 @@
 #include "absl/status/statusor.h"
 #include "tink/daead/aes_siv_key.h"
 #include "tink/daead/aes_siv_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -34,6 +35,7 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Key>> CreateAesSivKey(
     const AesSivParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   RestrictedData key_bytes(parameters.KeySizeInBytes());
   ABSL_ASSIGN_OR_RETURN(AesSivKey key,
                         AesSivKey::Create(parameters, key_bytes, id_requirement,

@@ -628,6 +628,7 @@ cc_library(
         "//tink:partial_key_access",
         "//tink:restricted_data",
         "//tink:rtti",
+        "//tink/internal:fips_utils",
         "//tink/keyderivation:prf_based_key_derivation_key",
         "//tink/keyderivation:prf_based_key_derivation_parameters",
         "//tink/prf:hkdf_prf_key",
@@ -641,6 +642,7 @@ cc_library(
 cc_test(
     name = "prf_based_key_derivation_key_creator_test",
     srcs = ["prf_based_key_derivation_key_creator_test.cc"],
+    tags = ["fips"],
     deps = [
         ":prf_based_key_derivation_key_creator",
         ":prf_based_key_derivation_test_vectors",
@@ -648,7 +650,9 @@ cc_test(
         "//tink:key_gen_configuration",
         "//tink:rtti",
         "//tink/aead:xchacha20_poly1305_parameters",
+        "//tink/internal:fips_utils",
         "//tink/internal:key_gen_configuration_impl",
+        "//tink/internal/testing:scoped_fips_restriction",
         "//tink/keyderivation:prf_based_key_derivation_key",
         "//tink/keyderivation:prf_based_key_derivation_parameters",
         "//tink/prf:hkdf_prf_key",

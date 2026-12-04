@@ -23,6 +23,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/keyderivation/prf_based_key_derivation_key.h"
 #include "tink/keyderivation/prf_based_key_derivation_parameters.h"
@@ -39,6 +40,7 @@ namespace internal {
 absl::StatusOr<std::unique_ptr<Key>> CreatePrfBasedKeyDerivationKey(
     const PrfBasedKeyDerivationParameters& parameters,
     std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   const auto* hkdf_prf_parameters =
       DynamicCast<const HkdfPrfParameters*>(&parameters.GetPrfParameters());
   if (hkdf_prf_parameters == nullptr) {

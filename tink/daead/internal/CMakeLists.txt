@@ -252,6 +252,7 @@ tink_cc_library(
     tink::core::restricted_data
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
+    tink::internal::fips_utils
 )
 
 tink_cc_test(
@@ -270,7 +271,9 @@ tink_cc_test(
     tink::core::rtti
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(

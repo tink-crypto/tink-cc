@@ -28,7 +28,9 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/partial_key_access.h"
@@ -117,6 +119,9 @@ struct TestCase {
 using AesCtrHmacStreamingKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCtrHmacStreamingParameters& parameters = GetParam().parameters;
 
   absl::StatusOr<std::unique_ptr<Key>> key =
@@ -135,6 +140,9 @@ TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest,
        CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCtrHmacStreamingParameters& parameters = GetParam().parameters;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 =
@@ -149,6 +157,9 @@ TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest,
 
 TEST_P(AesCtrHmacStreamingKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCtrHmacStreamingParameters& parameters = GetParam().parameters;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(
@@ -177,9 +188,19 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<TestCase>& info) { return info.param.name; });
 
 TEST(AesCtrHmacStreamingKeyCreatorTest, CreateKeyWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(
       CreateAesCtrHmacStreamingKey(Aes256CtrHmacStreamingParameters(), 123),
       StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesCtrHmacStreamingKeyCreatorTest, CreateKeyFailsInFipsOnlyMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesCtrHmacStreamingKey(Aes256CtrHmacStreamingParameters(),
+                                           std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

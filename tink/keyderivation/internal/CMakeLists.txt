@@ -625,6 +625,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
+    tink::internal::fips_utils
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::prf::hkdf_prf_key
@@ -648,7 +649,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::rtti
     tink::aead::xchacha20_poly1305_parameters
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::prf::hkdf_prf_key

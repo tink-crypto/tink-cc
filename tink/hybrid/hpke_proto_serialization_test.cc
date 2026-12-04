@@ -44,6 +44,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/common_enums.h"
 #include "proto/hpke.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -186,7 +187,7 @@ TEST_P(HpkeProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*parameters)->HasIdRequirement(), test_case.id.has_value());
 
   const HpkeParameters* hpke_parameters =
-      dynamic_cast<const HpkeParameters*>(parameters->get());
+      DynamicCast<const HpkeParameters*>(parameters->get());
   ASSERT_THAT(hpke_parameters, NotNull());
   EXPECT_THAT(hpke_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(hpke_parameters->GetKemId(), Eq(test_case.kem_id));
@@ -217,7 +218,7 @@ TEST_F(HpkeProtoSerializationTest, ParseLegacyAsCrunchy) {
   EXPECT_THAT((*parameters)->HasIdRequirement(), IsTrue());
 
   const HpkeParameters* hpke_parameters =
-      dynamic_cast<const HpkeParameters*>(parameters->get());
+      DynamicCast<const HpkeParameters*>(parameters->get());
   ASSERT_THAT(hpke_parameters, NotNull());
   EXPECT_THAT(hpke_parameters->GetVariant(),
               Eq(HpkeParameters::Variant::kCrunchy));
@@ -355,7 +356,7 @@ TEST_P(HpkeProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -523,7 +524,7 @@ TEST_P(HpkeProtoSerializationTest, SerializePublicKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -807,7 +808,7 @@ TEST_P(HpkeProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
@@ -894,7 +895,7 @@ TEST_P(SerializationTest, SerializesCorrectly) {
                                                InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialization.status(), IsOk());
   ProtoKeySerialization* proto_serialization =
-      dynamic_cast<ProtoKeySerialization*>(serialization->get());
+      DynamicCast<ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, Not(IsNull()));
   EXPECT_THAT(*proto_serialization,
               EqualsProtoKeySerialization(test_key.proto_key_serialization));
@@ -911,13 +912,22 @@ TEST_P(ParseTest, ParserCorrectly) {
   EXPECT_TRUE(**key == *test_key.key);
 }
 
+const HpkePrivateKey& GetHpkePrivateKey(HpkeParameters::KemId kem_id,
+                                        HpkeParameters::KdfId kdf_id,
+                                        HpkeParameters::AeadId aead_id,
+                                        HpkeParameters::Variant variant) {
+  const HpkePrivateKey* private_key = DynamicCast<const HpkePrivateKey*>(
+      GetHpkeTestVector(kem_id, kdf_id, aead_id, variant)
+          .hybrid_private_key.get());
+  ABSL_CHECK_NE(private_key, nullptr);
+  return *private_key;
+}
+
 KeyAndSerialization PrivateKeyAndSerializationNistP256() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1017,12 +1027,10 @@ KeyAndSerialization PrivateKeyAndSerializationNistP521() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationX25519() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemX25519HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1046,12 +1054,9 @@ KeyAndSerialization PrivateKeyAndSerializationX25519() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationXWing() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kXWing,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kXWing, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm128, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1073,12 +1078,9 @@ KeyAndSerialization PrivateKeyAndSerializationXWing() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationMlKem768() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kMlKem768,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kMlKem768, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm128, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1100,12 +1102,9 @@ KeyAndSerialization PrivateKeyAndSerializationMlKem768() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationMlKem1024() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kMlKem1024,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm256,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kMlKem1024, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm256, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1127,12 +1126,10 @@ KeyAndSerialization PrivateKeyAndSerializationMlKem1024() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationTink() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kTink)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kTink);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1156,12 +1153,10 @@ KeyAndSerialization PrivateKeyAndSerializationTink() {
 }
 
 KeyAndSerialization PrivateKeyAndSerializationCrunchy() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kCrunchy)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kCrunchy);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",
@@ -1185,12 +1180,10 @@ KeyAndSerialization PrivateKeyAndSerializationCrunchy() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationNistP256() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1270,12 +1263,10 @@ KeyAndSerialization PublicKeyAndSerializationNistP521() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationX25519() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemX25519HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1295,12 +1286,9 @@ KeyAndSerialization PublicKeyAndSerializationX25519() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationXWing() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kXWing,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kXWing, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm128, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1319,12 +1307,9 @@ KeyAndSerialization PublicKeyAndSerializationXWing() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationMlKem768() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kMlKem768,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kMlKem768, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm128, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1343,12 +1328,9 @@ KeyAndSerialization PublicKeyAndSerializationMlKem768() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationMlKem1024() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kMlKem1024,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm256,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kMlKem1024, HpkeParameters::KdfId::kHkdfSha256,
+      HpkeParameters::AeadId::kAesGcm256, HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1367,12 +1349,10 @@ KeyAndSerialization PublicKeyAndSerializationMlKem1024() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationTink() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kTink)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kTink);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1392,12 +1372,10 @@ KeyAndSerialization PublicKeyAndSerializationTink() {
 }
 
 KeyAndSerialization PublicKeyAndSerializationCrunchy() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kCrunchy)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kCrunchy);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePublicKey",
@@ -1419,12 +1397,10 @@ KeyAndSerialization PublicKeyAndSerializationCrunchy() {
 // We check that some non-standard feature of proto are respected (unknown
 // fields, overwritten fields, explicitly serialized versions)
 KeyAndSerialization PrivateKeyWithNonStandardSerialization() {
-  const auto& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
-                         HpkeParameters::KdfId::kHkdfSha256,
-                         HpkeParameters::AeadId::kAesGcm128,
-                         HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey& private_key = GetHpkePrivateKey(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kNoPrefix);
 
   ProtoKeySerialization serialization = SerializeMessage(
       "type.googleapis.com/google.crypto.tink.HpkePrivateKey",

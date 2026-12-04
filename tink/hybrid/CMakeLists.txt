@@ -502,6 +502,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::config::global_registry
     tink::config::tink_fips
     tink::hybrid::internal::hpke_private_key_manager
@@ -791,6 +792,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -911,6 +913,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::internal::aes_ctr_hmac_proto_structs
     tink::hybrid::internal::testing::ecies_aead_hkdf_test_vectors
     tink::internal::bn_encoding_util

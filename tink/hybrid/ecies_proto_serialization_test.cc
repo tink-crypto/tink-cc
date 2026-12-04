@@ -48,6 +48,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/enums.h"
 #include "proto/aes_ctr.pb.h"
@@ -308,7 +309,7 @@ TEST_P(EciesProtoSerializationTest, ParseParametersSucceeds) {
   EXPECT_THAT((*parameters)->HasIdRequirement(), test_case.id.has_value());
 
   const EciesParameters* ecies_parameters =
-      dynamic_cast<const EciesParameters*>(parameters->get());
+      DynamicCast<const EciesParameters*>(parameters->get());
   ASSERT_THAT(ecies_parameters, NotNull());
   EXPECT_THAT(ecies_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(ecies_parameters->GetCurveType(), Eq(test_case.curve_type));
@@ -342,7 +343,7 @@ TEST_F(EciesProtoSerializationTest, ParseLegacyAsCrunchySucceeds) {
   ASSERT_THAT(parameters, IsOk());
 
   const EciesParameters* ecies_parameters =
-      dynamic_cast<const EciesParameters*>(parameters->get());
+      DynamicCast<const EciesParameters*>(parameters->get());
   ASSERT_THAT(ecies_parameters, NotNull());
   EXPECT_THAT(ecies_parameters->GetVariant(),
               Eq(EciesParameters::Variant::kCrunchy));
@@ -485,7 +486,7 @@ TEST_F(EciesProtoSerializationTest, ParseParametersWithMissingSaltSucceeds) {
   ASSERT_THAT(parameters, IsOk());
 
   const EciesParameters* ecies_parameters =
-      dynamic_cast<const EciesParameters*>(parameters->get());
+      DynamicCast<const EciesParameters*>(parameters->get());
   ASSERT_THAT(ecies_parameters, NotNull());
   EXPECT_THAT(ecies_parameters->GetSalt(), Eq(std::nullopt));
 }
@@ -899,7 +900,7 @@ TEST_P(EciesProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -1149,7 +1150,7 @@ TEST_P(EciesProtoSerializationTest, SerializePublicKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -1535,7 +1536,7 @@ TEST_P(EciesProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));

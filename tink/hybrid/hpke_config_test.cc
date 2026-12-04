@@ -48,6 +48,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/hpke.pb.h"
 #include "proto/tink.pb.h"
 
@@ -102,13 +103,14 @@ TEST_F(HpkeConfigTest, HpkeProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const HpkePrivateKey& key = dynamic_cast<const HpkePrivateKey&>(
-      *internal::GetHpkeTestVector(
-           HpkeParameters::KemId::kDhkemX25519HkdfSha256,
-           HpkeParameters::KdfId::kHkdfSha256,
-           HpkeParameters::AeadId::kAesGcm128,
-           HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey* key = DynamicCast<const HpkePrivateKey*>(
+      internal::GetHpkeTestVector(
+          HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+          HpkeParameters::KdfId::kHkdfSha256,
+          HpkeParameters::AeadId::kAesGcm128,
+          HpkeParameters::Variant::kNoPrefix)
+          .hybrid_private_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -124,7 +126,7 @@ TEST_F(HpkeConfigTest, HpkeProtoParamsSerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeParameters<internal::ProtoParametersSerialization>(
-              key.GetPublicKey().GetParameters());
+              key->GetPublicKey().GetParameters());
   ASSERT_THAT(serialized_params.status(),
               StatusIs(absl::StatusCode::kNotFound));
 
@@ -138,7 +140,7 @@ TEST_F(HpkeConfigTest, HpkeProtoParamsSerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params2 =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeParameters<internal::ProtoParametersSerialization>(
-              key.GetPublicKey().GetParameters());
+              key->GetPublicKey().GetParameters());
   ASSERT_THAT(serialized_params2, IsOk());
 }
 
@@ -147,14 +149,15 @@ TEST_F(HpkeConfigTest, HpkeProtoPublicKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const HpkePrivateKey& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *internal::GetHpkeTestVector(
-           HpkeParameters::KemId::kDhkemX25519HkdfSha256,
-           HpkeParameters::KdfId::kHkdfSha256,
-           HpkeParameters::AeadId::kAesGcm128,
-           HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
-  const HpkePublicKey& public_key = private_key.GetPublicKey();
+  const HpkePrivateKey* private_key = DynamicCast<const HpkePrivateKey*>(
+      internal::GetHpkeTestVector(
+          HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+          HpkeParameters::KdfId::kHkdfSha256,
+          HpkeParameters::AeadId::kAesGcm128,
+          HpkeParameters::Variant::kNoPrefix)
+          .hybrid_private_key.get());
+  ASSERT_NE(private_key, nullptr);
+  const HpkePublicKey& public_key = private_key->GetPublicKey();
 
   HpkeParams params;
   params.set_kem(HpkeKem::DHKEM_X25519_HKDF_SHA256);
@@ -204,13 +207,14 @@ TEST_F(HpkeConfigTest, HpkeProtoPrivateKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const HpkePrivateKey& private_key = dynamic_cast<const HpkePrivateKey&>(
-      *internal::GetHpkeTestVector(
-           HpkeParameters::KemId::kDhkemX25519HkdfSha256,
-           HpkeParameters::KdfId::kHkdfSha256,
-           HpkeParameters::AeadId::kAesGcm128,
-           HpkeParameters::Variant::kNoPrefix)
-           .hybrid_private_key);
+  const HpkePrivateKey* private_key = DynamicCast<const HpkePrivateKey*>(
+      internal::GetHpkeTestVector(
+          HpkeParameters::KemId::kDhkemX25519HkdfSha256,
+          HpkeParameters::KdfId::kHkdfSha256,
+          HpkeParameters::AeadId::kAesGcm128,
+          HpkeParameters::Variant::kNoPrefix)
+          .hybrid_private_key.get());
+  ASSERT_NE(private_key, nullptr);
 
   HpkeParams params;
   params.set_kem(HpkeKem::DHKEM_X25519_HKDF_SHA256);
@@ -219,13 +223,13 @@ TEST_F(HpkeConfigTest, HpkeProtoPrivateKeySerializationRegistered) {
   google::crypto::tink::HpkePublicKey public_key_proto;
   public_key_proto.set_version(0);
   public_key_proto.set_public_key(
-      private_key.GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()));
+      private_key->GetPublicKey().GetPublicKeyBytes(GetPartialKeyAccess()));
   *public_key_proto.mutable_params() = params;
 
   google::crypto::tink::HpkePrivateKey private_key_proto;
   private_key_proto.set_version(0);
   private_key_proto.set_private_key(
-      private_key.GetPrivateKeyBytes(GetPartialKeyAccess())
+      private_key->GetPrivateKeyBytes(GetPartialKeyAccess())
           .GetSecret(InsecureSecretKeyAccess::Get()));
   *private_key_proto.mutable_public_key() = public_key_proto;
 
@@ -235,7 +239,7 @@ TEST_F(HpkeConfigTest, HpkeProtoPrivateKeySerializationRegistered) {
           RestrictedData(private_key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kAsymmetricPrivate,
-          OutputPrefixTypeTP::kRaw, private_key.GetIdRequirement());
+          OutputPrefixTypeTP::kRaw, private_key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =
@@ -246,7 +250,7 @@ TEST_F(HpkeConfigTest, HpkeProtoPrivateKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              private_key, InsecureSecretKeyAccess::Get());
+              *private_key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key.status(), StatusIs(absl::StatusCode::kNotFound));
 
   ASSERT_THAT(RegisterHpke(), IsOk());
@@ -259,7 +263,7 @@ TEST_F(HpkeConfigTest, HpkeProtoPrivateKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key2 =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              private_key, InsecureSecretKeyAccess::Get());
+              *private_key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key2, IsOk());
 }
 

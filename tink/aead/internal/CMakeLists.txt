@@ -593,7 +593,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::tink_cc_tinkpb
     tink::proto::xchacha20_poly1305_cc_proto
@@ -654,7 +653,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::chacha20_poly1305_cc_proto
     tink::proto::tink_cc_tinkpb
@@ -714,7 +712,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::tink_cc_tinkpb
     tink::proto::x_aes_gcm_cc_proto
@@ -772,7 +769,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::proto::kms_aead_cc_proto
     tink::proto::tink_cc_tinkpb
 )
@@ -834,7 +830,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::aes_gcm_cc_proto
     tink::proto::tink_cc_tinkpb
@@ -896,7 +891,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::aes_gcm_siv_cc_proto
     tink::proto::tink_cc_tinkpb
@@ -956,7 +950,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto
@@ -1022,7 +1015,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::proto::aes_eax_cc_proto
     tink::proto::tink_cc_tinkpb
@@ -1069,7 +1061,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::proto::aes_cmac_cc_proto
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto

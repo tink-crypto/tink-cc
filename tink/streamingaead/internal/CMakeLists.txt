@@ -58,13 +58,13 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_gcm_hkdf_streaming_cc_proto
     tink::proto::common_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -122,7 +122,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_parameters
     tink::subtle::random
@@ -130,6 +129,7 @@ tink_cc_test(
     tink::proto::aes_ctr_hmac_streaming_cc_proto
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

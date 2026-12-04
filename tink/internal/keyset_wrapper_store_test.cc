@@ -295,7 +295,7 @@ TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceSucceeds) {
               IsOk());
 }
 
-TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceWithOfferFullSucceeds) {
+TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceWithPreferFullSucceeds) {
   RegistryImpl registry;
   absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
       const KeyData&)>>
@@ -305,16 +305,16 @@ TEST(KeysetWrapperStoreTest, AddSameWrapperTwiceWithOfferFullSucceeds) {
   KeysetWrapperStore store;
   ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
-                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
               IsOk());
   EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
-                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
               IsOk());
 }
 
 TEST(KeysetWrapperStoreTest,
-     AddSameWrapperLegacyThenOfferFullReturnsAlreadyExists) {
+     AddSameWrapperLegacyThenPreferFullReturnsAlreadyExists) {
   RegistryImpl registry;
   absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
       const KeyData&)>>
@@ -328,12 +328,12 @@ TEST(KeysetWrapperStoreTest,
               IsOk());
   EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
-                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
               StatusIs(absl::StatusCode::kAlreadyExists));
 }
 
 TEST(KeysetWrapperStoreTest,
-     AddSameWrapperOfferFullThenLegacyReturnsAlreadyExists) {
+     AddSameWrapperPreferFullThenLegacyReturnsAlreadyExists) {
   RegistryImpl registry;
   absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
       const KeyData&)>>
@@ -343,7 +343,7 @@ TEST(KeysetWrapperStoreTest,
   KeysetWrapperStore store;
   ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
-                  FakePrimitiveGetterFromKey(), PrimitiveMode::kOfferFull)),
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
               IsOk());
   EXPECT_THAT((store.Add<FakePrimitive, FakePrimitive>(
                   std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,

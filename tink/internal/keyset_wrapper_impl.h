@@ -34,7 +34,6 @@
 #include "tink/internal/primitive_mode.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/proto_key_serialization.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/restricted_data.h"
@@ -79,7 +78,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       switch (primitive_mode_) {
         case PrimitiveMode::kLegacyOnly:
           break;
-        case PrimitiveMode::kOfferFull: {
+        case PrimitiveMode::kPreferFull: {
           // TODO: b/570907312 - Eventually make the full primitive required,
           // and the legacy primitive optional?
           absl::optional<int> id_requirement = std::nullopt;
@@ -112,52 +111,67 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
             break;
           }
           full_primitive = primitive_getter_from_key_(**full_key);
-          // `full_primitive` is optional in `kOfferFull` mode; if creation
-          // fails, it is left unset below.
+          // `full_primitive` is optional in `kPreferFull` mode; if creation
+          // fails with `kNotFound`, it falls back to the legacy primitive
+          // below.
           break;
         }
       }
 
-      // Build the mandatory legacy (raw) primitive.
-      absl::StatusOr<internal::ProtoKeySerialization> serialization =
-          internal::ProtoKeySerialization::Create(
-              proto_key.key_data().type_url(),
-              RestrictedData(proto_key.key_data().value(),
-                             internal::GetInsecureSecretKeyAccessInternal()),
-              static_cast<
-                  google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP>(
-                  proto_key.key_data().key_material_type()),
-              google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
-              /*id_requirement=*/std::nullopt);
-      if (!serialization.ok()) {
-        return serialization.status();
-      }
-      absl::StatusOr<std::unique_ptr<const Key>> key =
-          internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
-              *serialization, internal::GetInsecureSecretKeyAccessInternal());
       absl::StatusOr<std::unique_ptr<P>> primitive;
-      if (key.ok()) {
-        primitive = primitive_getter_from_key_(*key.value());
-      }
+      switch (primitive_mode_) {
+        case PrimitiveMode::kPreferFull:
+          if (full_primitive.ok()) {
+            break;
+          }
+          if (full_primitive.status().code() != absl::StatusCode::kNotFound) {
+            return full_primitive.status();
+          }
+          [[fallthrough]];
+        case PrimitiveMode::kLegacyOnly: {
+          // Build the legacy (raw) primitive.
+          absl::StatusOr<internal::ProtoKeySerialization> serialization =
+              internal::ProtoKeySerialization::Create(
+                  proto_key.key_data().type_url(),
+                  RestrictedData(
+                      proto_key.key_data().value(),
+                      internal::GetInsecureSecretKeyAccessInternal()),
+                  static_cast<google::crypto::tink::internal::KeyDataTP::
+                                  KeyMaterialTypeTP>(
+                      proto_key.key_data().key_material_type()),
+                  google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+                  /*id_requirement=*/std::nullopt);
+          if (!serialization.ok()) {
+            return serialization.status();
+          }
+          absl::StatusOr<std::unique_ptr<const Key>> key =
+              internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+                  *serialization,
+                  internal::GetInsecureSecretKeyAccessInternal());
+          if (key.ok()) {
+            primitive = primitive_getter_from_key_(*key.value());
+          }
 
-      // Try the legacy way.
-      if (!key.ok() ||
-          primitive.status().code() == absl::StatusCode::kNotFound) {
-        primitive = primitive_getter_(proto_key.key_data());
-      }
-      if (!primitive.ok()) {
-        // `primitive` is mandatory.
-        return primitive.status();
+          // Try the legacy way.
+          if (!key.ok() ||
+              primitive.status().code() == absl::StatusCode::kNotFound) {
+            primitive = primitive_getter_(proto_key.key_data());
+          }
+          if (!primitive.ok()) {
+            // `primitive` is mandatory.
+            return primitive.status();
+          }
+        }
       }
 
       if (keyset.primary_key_id() == proto_key.key_id()) {
         primitives_builder.AddPrimaryPrimitive(
-            std::move(primitive).value(),
+            primitive.ok() ? std::move(primitive).value() : nullptr,
             full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
             KeyInfoFromKey(proto_key));
       } else {
         primitives_builder.AddPrimitive(
-            std::move(primitive).value(),
+            primitive.ok() ? std::move(primitive).value() : nullptr,
             full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
             KeyInfoFromKey(proto_key));
       }

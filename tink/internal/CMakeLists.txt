@@ -68,7 +68,6 @@ tink_cc_library(
     tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
-    tink::internal::tink_proto_structs
     absl::flat_hash_map
     absl::any_invocable
     absl::status
@@ -256,7 +255,6 @@ tink_cc_test(
     tink::internal::primitive_set
     GTest::gmock
     absl::flat_hash_map
-    absl::memory
     absl::status
     absl::status_matchers
     absl::statusor
@@ -273,7 +271,6 @@ tink_cc_test(
     tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
-    tink::util::secret_data
     tink::util::test_keyset_handle
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
@@ -1213,10 +1210,8 @@ tink_cc_test(
     tink::core::template_util
     tink::core::input_stream
     tink::core::insecure_secret_key_access
-    tink::core::key
     tink::core::key_manager
     tink::core::keyset_handle
-    tink::core::parameters
     tink::core::partial_key_access
     tink::core::primitive_wrapper
     tink::core::public_key_sign

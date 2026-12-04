@@ -25,7 +25,6 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/container/flat_hash_map.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -49,7 +48,6 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
@@ -524,7 +522,7 @@ TEST_P(KeysetWrapperImplTest, PopulatesFullPrimitiveFromKey) {
   MockWrapper<Aead, Aead> wrapper;
   auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
       &wrapper, &GetPrimitiveFromTestOnlyKeyData, &GetPrimitiveFromTestOnlyKey,
-      PrimitiveMode::kOfferFull);
+      PrimitiveMode::kPreferFull);
 
   std::unique_ptr<PrimitiveSet<Aead>> captured_set;
   EXPECT_CALL(wrapper, Wrap(testing::_))
@@ -542,21 +540,13 @@ TEST_P(KeysetWrapperImplTest, PopulatesFullPrimitiveFromKey) {
   ASSERT_EQ(captured_set->get_all().size(), 2);
 
   for (const PrimitiveSet<Aead>::Entry<Aead>* entry : captured_set->get_all()) {
+    EXPECT_FALSE(entry->has_primitive());
     ASSERT_TRUE(entry->has_full_primitive());
-    absl::StatusOr<std::string> raw_ciphertext =
-        entry->get_primitive().Encrypt("plaintext", "ad");
-    ASSERT_THAT(raw_ciphertext, IsOk());
     absl::StatusOr<std::string> full_ciphertext =
         entry->get_full_primitive().Encrypt("plaintext", "ad");
     ASSERT_THAT(full_ciphertext, IsOk());
-    EXPECT_EQ(*full_ciphertext,
-              absl::StrCat(entry->get_identifier(), *raw_ciphertext));
     EXPECT_THAT(entry->get_full_primitive().Decrypt(*full_ciphertext, "ad"),
                 IsOkAndHolds("plaintext"));
-    if (!entry->get_identifier().empty()) {
-      EXPECT_THAT(entry->get_full_primitive().Decrypt(*raw_ciphertext, "ad"),
-                  Not(IsOk()));
-    }
   }
 }
 
@@ -592,7 +582,7 @@ TEST_P(KeysetWrapperImplTest, FallbackToKeyDataDoesNotPopulateFullPrimitive) {
       [](const Key&) -> absl::StatusOr<std::unique_ptr<Aead>> {
         return absl::Status(absl::StatusCode::kNotFound, "Not implemented.");
       },
-      PrimitiveMode::kOfferFull);
+      PrimitiveMode::kPreferFull);
 
   std::unique_ptr<PrimitiveSet<Aead>> captured_set;
   EXPECT_CALL(wrapper, Wrap(testing::_))
@@ -696,19 +686,24 @@ absl::StatusOr<Keyset> CreateTestOnlyKeyset(
   return TestKeysetHandle::GetKeyset(*handle);
 }
 
-TEST_P(KeysetWrapperImplTest, BuildsFullPrimitiveFirstInOfferFullMode) {
+TEST_P(KeysetWrapperImplTest, BuildsOnlyFullPrimitiveInPreferFullMode) {
   absl::StatusOr<Keyset> keyset = CreateTestOnlyKeyset(GetParam(), {111, 222});
   ASSERT_THAT(keyset, IsOk());
 
   std::vector<std::optional<int>> observed_id_requirements;
+  int key_data_getter_calls = 0;
   MockWrapper<Aead, Aead> wrapper;
   auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
-      &wrapper, &GetPrimitiveFromTestOnlyKeyData,
+      &wrapper,
+      [&key_data_getter_calls](const google::crypto::tink::KeyData& key_data) {
+        ++key_data_getter_calls;
+        return GetPrimitiveFromTestOnlyKeyData(key_data);
+      },
       [&observed_id_requirements](const Key& key) {
         observed_id_requirements.push_back(key.GetIdRequirement());
         return GetPrimitiveFromTestOnlyKey(key);
       },
-      PrimitiveMode::kOfferFull);
+      PrimitiveMode::kPreferFull);
 
   EXPECT_CALL(wrapper, Wrap(testing::_))
       .WillOnce([](std::unique_ptr<PrimitiveSet<Aead>> pset) {
@@ -717,59 +712,20 @@ TEST_P(KeysetWrapperImplTest, BuildsFullPrimitiveFirstInOfferFullMode) {
 
   ASSERT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}), IsOk());
   if (GetParam() == TestOnlyParameters::Variant::kTink) {
-    EXPECT_THAT(observed_id_requirements,
-                ElementsAre(111, std::nullopt, 222, std::nullopt));
+    EXPECT_THAT(observed_id_requirements, ElementsAre(111, 222));
   } else {
     EXPECT_THAT(observed_id_requirements,
-                ElementsAre(std::nullopt, std::nullopt, std::nullopt,
-                            std::nullopt));
+                ElementsAre(std::nullopt, std::nullopt));
   }
+  EXPECT_EQ(key_data_getter_calls, 0);
 }
 
 TEST(KeysetWrapperImpl2Test,
-     PopulatesFullPrimitiveEvenWhenLegacyPrimitiveFallsBackToKeyData) {
-  absl::StatusOr<Keyset> keyset =
-      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111, 222});
-  ASSERT_THAT(keyset, IsOk());
-
-  MockWrapper<Aead, Aead> wrapper;
-  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
-      &wrapper, &GetPrimitiveFromTestOnlyKeyData,
-      [](const Key& key) -> absl::StatusOr<std::unique_ptr<Aead>> {
-        if (!key.GetIdRequirement().has_value()) {
-          return absl::Status(absl::StatusCode::kNotFound,
-                              "Not implemented for raw keys.");
-        }
-        return GetPrimitiveFromTestOnlyKey(key);
-      },
-      PrimitiveMode::kOfferFull);
-
-  std::unique_ptr<PrimitiveSet<Aead>> captured_set;
-  EXPECT_CALL(wrapper, Wrap(testing::_))
-      .WillOnce([&captured_set](std::unique_ptr<PrimitiveSet<Aead>> pset) {
-        captured_set = std::move(pset);
-        return std::make_unique<::crypto::tink::test::DummyAead>("wrapped");
-      });
-
-  ASSERT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}), IsOk());
-  ASSERT_NE(captured_set, nullptr);
-  ASSERT_EQ(captured_set->get_all().size(), 2);
-  for (const PrimitiveSet<Aead>::Entry<Aead>* entry : captured_set->get_all()) {
-    ASSERT_TRUE(entry->has_full_primitive());
-    absl::StatusOr<std::string> full_ciphertext =
-        entry->get_full_primitive().Encrypt("plaintext", "ad");
-    ASSERT_THAT(full_ciphertext, IsOk());
-    EXPECT_THAT(entry->get_full_primitive().Decrypt(*full_ciphertext, "ad"),
-                IsOkAndHolds("plaintext"));
-  }
-}
-
-TEST(KeysetWrapperImpl2Test,
-     OfferFullWithoutRegisteredParserFallsBackToKeyDataWithoutFullPrimitive) {
+     PreferFullWithoutRegisteredParserFallsBackToKeyDataWithoutFullPrimitive) {
   MockWrapper<InputPrimitive, OutputPrimitive> wrapper;
   auto wrapper_impl =
       std::make_unique<KeysetWrapperImpl<InputPrimitive, OutputPrimitive>>(
-          &wrapper, &CreateIn, &CreateInFromKey, PrimitiveMode::kOfferFull);
+          &wrapper, &CreateIn, &CreateInFromKey, PrimitiveMode::kPreferFull);
   Keyset keyset = CreateKeyset({{111, "one"}, {222, "two"}});
   keyset.set_primary_key_id(222);
 
@@ -792,7 +748,7 @@ TEST(KeysetWrapperImpl2Test,
 }
 
 TEST(KeysetWrapperImpl2Test,
-     OfferFullIgnoresFullPrimitiveErrorWhenLegacyPrimitiveSucceeds) {
+     PreferFullPropagatesFullPrimitiveErrorEvenWhenLegacyPrimitiveSucceeds) {
   absl::StatusOr<Keyset> keyset =
       CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
   ASSERT_THAT(keyset, IsOk());
@@ -807,7 +763,49 @@ TEST(KeysetWrapperImpl2Test,
         }
         return GetPrimitiveFromTestOnlyKey(key);
       },
-      PrimitiveMode::kOfferFull);
+      PrimitiveMode::kPreferFull);
+
+  EXPECT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Full primitive error")));
+}
+
+TEST(KeysetWrapperImpl2Test,
+     PreferFullPropagatesParseKeyErrorEvenWhenLegacyPrimitiveSucceeds) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+  // WITH_ID_REQUIREMENT is rejected by TestOnlyProtoSerialization::ParseKey
+  // with kInvalidArgument, while kLegacyOnly rewrites the prefix to kRaw.
+  keyset->mutable_key(0)->set_output_prefix_type(
+      google::crypto::tink::OutputPrefixType::WITH_ID_REQUIREMENT);
+
+  MockWrapper<Aead, Aead> wrapper;
+  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
+      &wrapper, &GetPrimitiveFromTestOnlyKeyData, &GetPrimitiveFromTestOnlyKey,
+      PrimitiveMode::kPreferFull);
+
+  EXPECT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(KeysetWrapperImpl2Test,
+     PreferFullFallsBackToLegacyKeyPrimitiveOnNotFound) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+
+  MockWrapper<Aead, Aead> wrapper;
+  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
+      &wrapper, &GetPrimitiveFromTestOnlyKeyData,
+      [](const Key& key) -> absl::StatusOr<std::unique_ptr<Aead>> {
+        if (key.GetIdRequirement().has_value()) {
+          return absl::Status(absl::StatusCode::kNotFound,
+                              "Full primitive not found");
+        }
+        return GetPrimitiveFromTestOnlyKey(key);
+      },
+      PrimitiveMode::kPreferFull);
 
   std::unique_ptr<PrimitiveSet<Aead>> captured_set;
   EXPECT_CALL(wrapper, Wrap(testing::_))
@@ -820,25 +818,36 @@ TEST(KeysetWrapperImpl2Test,
   ASSERT_NE(captured_set, nullptr);
   ASSERT_EQ(captured_set->get_all().size(), 1);
   EXPECT_FALSE(captured_set->get_primary()->has_full_primitive());
+  ASSERT_TRUE(captured_set->get_primary()->has_primitive());
+  absl::StatusOr<std::string> raw_ciphertext =
+      captured_set->get_primary()->get_primitive().Encrypt("plaintext", "ad");
+  ASSERT_THAT(raw_ciphertext, IsOk());
+  EXPECT_THAT(captured_set->get_primary()->get_primitive().Decrypt(
+                  *raw_ciphertext, "ad"),
+              IsOkAndHolds("plaintext"));
 }
 
 TEST_P(KeysetWrapperImplTest,
-       OfferFullPropagatesMandatoryLegacyPrimitiveError) {
+       PreferFullPropagatesMandatoryLegacyPrimitiveError) {
   absl::StatusOr<Keyset> keyset = CreateTestOnlyKeyset(GetParam(), {111});
   ASSERT_THAT(keyset, IsOk());
 
   MockWrapper<Aead, Aead> wrapper;
   auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
-      &wrapper, &GetPrimitiveFromTestOnlyKeyData,
-      [](const Key&) -> absl::StatusOr<std::unique_ptr<Aead>> {
+      &wrapper,
+      [](const google::crypto::tink::KeyData&)
+          -> absl::StatusOr<std::unique_ptr<Aead>> {
         return absl::Status(absl::StatusCode::kInvalidArgument,
-                            "Getter failed intentionally");
+                            "Legacy getter failed intentionally");
       },
-      PrimitiveMode::kOfferFull);
+      [](const Key&) -> absl::StatusOr<std::unique_ptr<Aead>> {
+        return absl::Status(absl::StatusCode::kNotFound, "Not found");
+      },
+      PrimitiveMode::kPreferFull);
 
   EXPECT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}),
               StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("Getter failed intentionally")));
+                       HasSubstr("Legacy getter failed intentionally")));
 }
 
 // A test keyset wrapper implementation that returns a configured primitive or

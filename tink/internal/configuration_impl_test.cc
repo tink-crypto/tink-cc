@@ -46,10 +46,8 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_key.h"
-#include "tink/key.h"
 #include "tink/key_manager.h"
 #include "tink/keyset_handle.h"
-#include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/public_key_sign.h"
@@ -780,7 +778,7 @@ TEST(ConfigurationImplTest, AddPrimitiveWrapperDefaultsToLegacyOnly) {
 }
 
 TEST(ConfigurationImplTest,
-     AddPrimitiveWrapperOfferFullPopulatesFullPrimitive) {
+     AddPrimitiveWrapperPreferFullPopulatesFullPrimitive) {
   ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
 
   Keyset keyset;
@@ -795,7 +793,7 @@ TEST(ConfigurationImplTest,
   Configuration config;
   ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
                   std::make_unique<FakeFullPrimitiveWrapper>(), config,
-                  PrimitiveMode::kOfferFull),
+                  PrimitiveMode::kPreferFull),
               IsOk());
   ASSERT_THAT(
       (ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,

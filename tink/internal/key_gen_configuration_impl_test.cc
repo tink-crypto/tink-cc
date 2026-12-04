@@ -158,6 +158,16 @@ TEST(KeyGenConfigurationImplTest, AddKeyCreator) {
               IsOk());
 }
 
+TEST(KeyGenConfigurationImplTest, AddKeyCreatorForSameParametersTwiceFails) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              IsOk());
+  EXPECT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              StatusIs(absl::StatusCode::kUnimplemented));
+}
+
 TEST(KeyGenConfigurationImplTest, GetKeyTypeInfoStore) {
   KeyGenConfiguration config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyTypeManager(

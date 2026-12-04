@@ -63,12 +63,14 @@
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
 #include "tink/internal/testing/test_only_public_key.h"
+#include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_reader.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/primitive_wrapper.h"
+#include "tink/private_key.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
@@ -77,6 +79,7 @@
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -2087,6 +2090,113 @@ TEST_F(KeysetHandleKeyClassTest,
   EXPECT_THAT(handle->GetPublicKeysetHandle(config).status(),
               StatusIs(absl::StatusCode::kInternal,
                        "config public key serializer failure"));
+}
+
+// A `PrivateKey` whose public key is a `LegacyProtoKey` (with no registered
+// key serializer), exercising the legacy fallback in `GetPublicKeysetHandle`.
+class FakePrivateKeyWithLegacyPublicKey final : public PrivateKey {
+ public:
+  explicit FakePrivateKeyWithLegacyPublicKey(
+      internal::LegacyProtoKey public_key)
+      : public_key_(std::move(public_key)) {}
+
+  const Key& GetPublicKey() const override { return public_key_; }
+
+  const Parameters& GetParameters() const override {
+    return public_key_.GetParameters();
+  }
+
+  absl::optional<int32_t> GetIdRequirement() const override {
+    return public_key_.GetIdRequirement();
+  }
+
+  bool operator==(const Key& other) const override {
+    const FakePrivateKeyWithLegacyPublicKey* that =
+        DynamicCast<const FakePrivateKeyWithLegacyPublicKey*>(&other);
+    if (that == nullptr) {
+      return false;
+    }
+    return public_key_ == that->public_key_;
+  }
+
+  std::unique_ptr<Key> Clone() const override {
+    return std::make_unique<FakePrivateKeyWithLegacyPublicKey>(*this);
+  }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(PrivateKey);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30080);
+
+  internal::LegacyProtoKey public_key_;
+};
+
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandleFallsBackToLegacyPublicKeySerialization) {
+  constexpr absl::string_view kPrivateTypeUrl = "some.fake.private.key.type";
+  constexpr absl::string_view kPublicTypeUrl = "some.legacy.public.key.type";
+  constexpr absl::string_view kPublicKeyBytes = "legacy_public_key_bytes";
+
+  absl::StatusOr<internal::ProtoKeySerialization> public_serialization =
+      internal::ProtoKeySerialization::Create(
+          kPublicTypeUrl,
+          RestrictedData(kPublicKeyBytes, InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPublic,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kTink,
+          /*id_requirement=*/123);
+  ASSERT_THAT(public_serialization, IsOk());
+  absl::StatusOr<internal::LegacyProtoKey> legacy_public_key =
+      internal::LegacyProtoKey::Create(*public_serialization,
+                                       InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(legacy_public_key, IsOk());
+
+  auto parse_private_key =
+      [legacy_public_key = *legacy_public_key](
+          const internal::ProtoKeySerialization&,
+          absl::optional<SecretKeyAccessToken>)
+      -> absl::StatusOr<FakePrivateKeyWithLegacyPublicKey> {
+    return FakePrivateKeyWithLegacyPublicKey(legacy_public_key);
+  };
+  internal::KeyParserImpl<internal::ProtoKeySerialization,
+                          FakePrivateKeyWithLegacyPublicKey>
+      private_key_parser(kPrivateTypeUrl, parse_private_key);
+
+  Keyset keyset;
+  KeyData key_data;
+  key_data.set_type_url(std::string(kPrivateTypeUrl));
+  key_data.set_value("private_key_bytes");
+  key_data.set_key_material_type(KeyData::ASYMMETRIC_PRIVATE);
+  AddKeyData(key_data, /*key_id=*/123, OutputPrefixType::TINK,
+             KeyStatusType::ENABLED, &keyset);
+  keyset.set_primary_key_id(123);
+
+  ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
+                  .RegisterKeyParser(&private_key_parser),
+              IsOk());
+  std::unique_ptr<KeysetHandle> handle =
+      TestKeysetHandle::GetKeysetHandle(keyset);
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(KeyGenConfiguration{});
+  // Reset before `private_key_parser` goes out of scope.
+  internal::MutableSerializationRegistry::GlobalInstance().Reset();
+
+  ASSERT_THAT(public_handle, IsOk());
+  ASSERT_THAT(**public_handle, SizeIs(1));
+  EXPECT_THAT((**public_handle)[0].GetId(), Eq(123));
+  EXPECT_THAT((**public_handle)[0].GetStatus(), Eq(KeyStatus::kEnabled));
+  EXPECT_THAT((**public_handle)[0].IsPrimary(), IsTrue());
+  EXPECT_EQ(*(**public_handle)[0].GetKey(), *legacy_public_key);
+
+  const Keyset& public_keyset = TestKeysetHandle::GetKeyset(**public_handle);
+  ASSERT_EQ(public_keyset.key_size(), 1);
+  EXPECT_EQ(public_keyset.primary_key_id(), 123);
+  EXPECT_EQ(public_keyset.key(0).key_id(), 123);
+  EXPECT_EQ(public_keyset.key(0).status(), KeyStatusType::ENABLED);
+  EXPECT_EQ(public_keyset.key(0).output_prefix_type(), OutputPrefixType::TINK);
+  EXPECT_EQ(public_keyset.key(0).key_data().type_url(), kPublicTypeUrl);
+  EXPECT_EQ(public_keyset.key(0).key_data().value(), kPublicKeyBytes);
+  EXPECT_EQ(public_keyset.key(0).key_data().key_material_type(),
+            KeyData::ASYMMETRIC_PUBLIC);
 }
 
 // Tests of the legacy path, through key managers.

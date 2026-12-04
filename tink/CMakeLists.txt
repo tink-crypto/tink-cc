@@ -892,6 +892,7 @@ tink_cc_test(
     tink::core::template_util
     tink::core::input_stream
     tink::core::insecure_secret_key_access
+    tink::core::key
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
@@ -900,6 +901,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::primitive_wrapper
+    tink::core::private_key
     tink::core::registry
     tink::core::restricted_data
     tink::core::rtti
@@ -934,6 +936,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -1029,10 +1032,14 @@ tink_cc_test(
     tink::core::cleartext_keyset_handle
     tink::core::insecure_secret_key_access_testonly
     tink::core::keyset_handle
+    tink::core::keyset_reader
     GTest::gmock
+    absl::flat_hash_map
     absl::status
     absl::status_matchers
+    absl::statusor
     protobuf::libprotobuf
+    tink::internal::legacy_annotations
     tink::util::status
     tink::util::test_keyset_handle
     tink::util::test_matchers

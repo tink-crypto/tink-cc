@@ -862,6 +862,31 @@ TEST_F(KeysetHandleBuilderTest, CreateBuilderEntryFromKey) {
   ASSERT_THAT(handle.status(), IsOk());
 }
 
+TEST_F(KeysetHandleBuilderTest, BuildKeepsKeyObjectOfEntryCreatedFromKey) {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  RestrictedData secret = RestrictedData(kTestOnlyKeySizeInBytes);
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, secret, /*id_requirement=*/123, GetPartialKeyAccess());
+  ASSERT_THAT(key.status(), IsOk());
+  auto shared_key = std::make_shared<const TestOnlySymmetricKey>(*key);
+
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              shared_key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+
+  ASSERT_THAT(handle.status(), IsOk());
+  // The entry holds the very `Key` object passed to the builder, not a key
+  // deserialized from its proto serialization.
+  EXPECT_EQ((*handle)[0].GetKey().get(), shared_key.get());
+  EXPECT_THAT((*handle)[0].GetId(), Eq(123));
+  EXPECT_THAT((*handle)[0].GetStatus(), Eq(KeyStatus::kEnabled));
+  EXPECT_THAT((*handle)[0].IsPrimary(), IsTrue());
+}
+
 TEST_F(KeysetHandleBuilderTest,
        MergeTwoKeysetsWithTheSameIdButNoIdRequirementWorks) {
   absl::StatusOr<TestOnlyParameters> params =
@@ -1030,6 +1055,10 @@ TEST_F(KeysetHandleBuilderTest, UsePrimitiveFromLegacyProtoKey) {
   absl::StatusOr<KeysetHandle> handle =
       KeysetHandleBuilder().AddEntry(std::move(entry)).Build();
   ASSERT_THAT(handle.status(), IsOk());
+  // `Build` parses the serialization held by the `LegacyProtoKey`.
+  EXPECT_NE(
+      DynamicCast<const TestOnlySymmetricKey*>((*handle)[0].GetKey().get()),
+      nullptr);
 
   absl::StatusOr<std::unique_ptr<Aead>> aead =
       handle->GetPrimitive<crypto::tink::Aead>(ConfigGlobalRegistry());

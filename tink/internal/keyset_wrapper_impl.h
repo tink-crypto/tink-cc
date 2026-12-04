@@ -17,6 +17,7 @@
 #ifndef TINK_INTERNAL_KEYSET_WRAPPER_IMPL_H_
 #define TINK_INTERNAL_KEYSET_WRAPPER_IMPL_H_
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,6 +28,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "absl/types/span.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/key_info.h"
 #include "tink/internal/keyset_wrapper.h"
@@ -65,11 +67,20 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       const google::crypto::tink::Keyset& keyset,
       const absl::flat_hash_map<std::string, std::string>& annotations)
       const override {
+    return Wrap(keyset, /*keys=*/{}, annotations);
+  }
+
+  absl::StatusOr<std::unique_ptr<Q>> Wrap(
+      const google::crypto::tink::Keyset& keyset,
+      absl::Span<const Key* const> keys,
+      const absl::flat_hash_map<std::string, std::string>& annotations)
+      const override {
     absl::Status status = ValidateKeyset(keyset);
     if (!status.ok()) return status;
     typename PrimitiveSet<P>::Builder primitives_builder;
     primitives_builder.AddAnnotations(annotations);
-    for (const google::crypto::tink::Keyset::Key& proto_key : keyset.key()) {
+    for (int i = 0; i < keyset.key_size(); ++i) {
+      const google::crypto::tink::Keyset::Key& proto_key = keyset.key(i);
       if (proto_key.status() != google::crypto::tink::KeyStatusType::ENABLED) {
         continue;
       }
@@ -81,6 +92,16 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
         case PrimitiveMode::kPreferFull: {
           // TODO: b/570907312 - Eventually make the full primitive required,
           // and the legacy primitive optional?
+          if (static_cast<size_t>(i) < keys.size() && keys[i] != nullptr) {
+            // Create the full primitive directly from the entry's `Key` object,
+            // without deserializing the key from its proto serialization, so
+            // that the primitive can share whatever the `Key` object owns.
+            full_primitive = primitive_getter_from_key_(*keys[i]);
+            if (full_primitive.status().code() != absl::StatusCode::kNotFound) {
+              break;
+            }
+            // Unknown `Key` type (e.g. a `LegacyProtoKey`): use the proto key.
+          }
           absl::optional<int> id_requirement = std::nullopt;
           if (proto_key.output_prefix_type() !=
               google::crypto::tink::OutputPrefixType::RAW) {

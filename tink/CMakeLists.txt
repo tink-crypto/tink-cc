@@ -926,6 +926,7 @@ tink_cc_test(
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
     tink::internal::parameters_parser
+    tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization

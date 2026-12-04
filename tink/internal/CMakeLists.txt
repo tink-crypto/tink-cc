@@ -17,6 +17,7 @@ tink_cc_library(
   DEPS
     absl::flat_hash_map
     absl::statusor
+    absl::span
     tink::util::statusor
     tink::proto::tink_cc_proto
 )
@@ -73,6 +74,7 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::optional
+    absl::span
     tink::core::key
     tink::core::primitive_wrapper
     tink::core::restricted_data

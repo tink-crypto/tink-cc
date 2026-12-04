@@ -67,8 +67,10 @@ using ::google::crypto::tink::Keyset;
 using ::testing::ElementsAre;
 using ::testing::Eq;
 using ::testing::HasSubstr;
+using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::Pair;
+using ::testing::SizeIs;
 using ::testing::UnorderedElementsAre;
 
 struct InputPrimitive {
@@ -955,6 +957,99 @@ TEST(KeysetWrapperImplWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
 
   EXPECT_THAT(Wrapper().Wrap(std::move(primitive_set)).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+// Tests of `Wrap` with the `Key` objects of the keys. The key-based primitive
+// getter records the keys it is called with and does not know `unknown_key_`.
+// The primitive wrapper captures the primitive set it is given.
+class KeysetWrapperImplWithKeysTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    absl::StatusOr<TestOnlyParameters> params =
+        TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+    ASSERT_THAT(params, IsOk());
+    absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+        *params,
+        RestrictedData("0123456789abcdef", InsecureSecretKeyAccess::Get()),
+        /*id_requirement=*/111, GetPartialKeyAccess());
+    ASSERT_THAT(key, IsOk());
+    key_ = *key;
+    ON_CALL(wrapper_, Wrap)
+        .WillByDefault(
+            [this](
+                std::unique_ptr<PrimitiveSet<InputPrimitive>> primitive_set) {
+              primitive_set_ = std::move(primitive_set);
+              return GetOutputPrimitiveForTesting();
+            });
+  }
+
+  KeysetWrapperImpl<InputPrimitive, OutputPrimitive> WrapperImpl(
+      PrimitiveMode primitive_mode) {
+    return KeysetWrapperImpl<InputPrimitive, OutputPrimitive>(
+        &wrapper_, &CreateIn,
+        [this](
+            const Key& key) -> absl::StatusOr<std::unique_ptr<InputPrimitive>> {
+          received_keys_.push_back(&key);
+          if (&key == unknown_key_) {
+            return absl::NotFoundError("no primitive getter for this key");
+          }
+          return std::make_unique<InputPrimitive>("from key");
+        },
+        primitive_mode);
+  }
+
+  std::optional<TestOnlySymmetricKey> key_;
+  testing::NiceMock<MockWrapper<InputPrimitive, OutputPrimitive>> wrapper_;
+  std::unique_ptr<PrimitiveSet<InputPrimitive>> primitive_set_;
+  std::vector<const Key*> received_keys_;
+  const Key* unknown_key_ = nullptr;
+};
+
+TEST_F(KeysetWrapperImplWithKeysTest, IgnoresKeysInLegacyOnlyMode) {
+  // The proto key cannot be deserialized, so only `key_` could be passed to
+  // the key-based primitive getter.
+  Keyset keyset = CreateKeyset({{111, "unregistered"}});
+  keyset.set_primary_key_id(111);
+  std::vector<const Key*> keys = {&*key_};
+
+  absl::StatusOr<std::unique_ptr<OutputPrimitive>> wrapped =
+      WrapperImpl(PrimitiveMode::kLegacyOnly)
+          .Wrap(keyset, keys, /*annotations=*/{});
+
+  ASSERT_THAT(wrapped, IsOk());
+  EXPECT_THAT(received_keys_, IsEmpty());
+  ASSERT_NE(primitive_set_, nullptr);
+  EXPECT_FALSE(primitive_set_->get_primary()->has_full_primitive());
+  EXPECT_EQ(primitive_set_->get_primary()->get_primitive().value,
+            "unregistered");
+}
+
+TEST_F(KeysetWrapperImplWithKeysTest,
+       FallsBackToProtoKeyIfNoPrimitiveGetterForKey) {
+  // The key-based primitive getter does not know the `key_` object itself, but
+  // it knows the keys deserialized from its proto serialization, as for a
+  // `LegacyProtoKey` entry whose proto serialization got registered later.
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+              *key_, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(handle, IsOk());
+  unknown_key_ = &*key_;
+  std::vector<const Key*> keys = {&*key_};
+
+  absl::StatusOr<std::unique_ptr<OutputPrimitive>> wrapped =
+      WrapperImpl(PrimitiveMode::kPreferFull)
+          .Wrap(TestKeysetHandle::GetKeyset(*handle), keys, /*annotations=*/{});
+
+  ASSERT_THAT(wrapped, IsOk());
+  // `key_`, then the key deserialized from its proto serialization.
+  EXPECT_THAT(received_keys_, SizeIs(2));
+  ASSERT_NE(primitive_set_, nullptr);
+  ASSERT_TRUE(primitive_set_->get_primary()->has_full_primitive());
+  EXPECT_EQ(primitive_set_->get_primary()->get_full_primitive().value,
+            "from key");
 }
 
 }  // namespace

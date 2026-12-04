@@ -33,11 +33,13 @@
 #include "absl/types/optional.h"
 #include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/keyset_handle_builder_entry.h"
+#include "tink/internal/legacy_proto_key.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
@@ -210,12 +212,31 @@ absl::StatusOr<KeysetHandle> KeysetHandleBuilder::Build(
                         "No primary set in this keyset.");
   }
   keyset->set_primary_key_id(*primary_id);
-  absl::StatusOr<std::vector<std::shared_ptr<const KeysetHandle::Entry>>>
-      entries = KeysetHandle::GetEntriesFromKeyset(*keyset, config);
-  if (!entries.ok()) {
-    return entries.status();
+  std::vector<std::shared_ptr<const KeysetHandle::Entry>> entries;
+  entries.reserve(entries_.size());
+  for (size_t i = 0; i < entries_.size(); ++i) {
+    const Keyset::Key& proto_key = keyset->key(i);
+    // An entry created from a `Key` object holds that very object, sharing
+    // whatever it owns, rather than a key deserialized from its proto
+    // serialization. A `LegacyProtoKey` only holds a proto serialization, which
+    // is deserialized below.
+    if (std::shared_ptr<const Key> key = entries_[i].entry_->GetKey();
+        key != nullptr &&
+        DynamicCast<const internal::LegacyProtoKey*>(key.get()) == nullptr) {
+      entries.push_back(std::make_shared<const KeysetHandle::Entry>(
+          KeysetHandle::Entry(std::move(key), entries_[i].GetStatus(),
+                              proto_key.key_id(), entries_[i].IsPrimary())));
+      continue;
+    }
+    absl::StatusOr<KeysetHandle::Entry> entry =
+        KeysetHandle::CreateEntry(proto_key, keyset->primary_key_id(), config);
+    if (!entry.ok()) {
+      return entry.status();
+    }
+    entries.push_back(
+        std::make_shared<const KeysetHandle::Entry>(*std::move(entry)));
   }
-  return KeysetHandle(std::move(keyset), *std::move(entries),
+  return KeysetHandle(std::move(keyset), std::move(entries),
                       std::move(annotations_));
 }
 

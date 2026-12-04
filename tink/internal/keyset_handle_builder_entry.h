@@ -83,6 +83,10 @@ class KeysetHandleBuilderEntry {
       crypto::tink::util::SecretProto<google::crypto::tink::Keyset::Key>>
   CreateKeysetKey(int32_t id, const KeyGenConfiguration& config) = 0;
 
+  // Returns the `Key` object this entry was created from, or null if it was
+  // not created from a `Key` object.
+  virtual std::shared_ptr<const Key> GetKey() const { return nullptr; }
+
  protected:
   KeyStatus key_status_ = KeyStatus::kDisabled;
 
@@ -106,6 +110,8 @@ class KeyEntry : public KeysetHandleBuilderEntry {
   absl::StatusOr<
       crypto::tink::util::SecretProto<google::crypto::tink::Keyset::Key>>
   CreateKeysetKey(int32_t id, const KeyGenConfiguration& config) override;
+
+  std::shared_ptr<const Key> GetKey() const override { return key_; }
 
  private:
   std::shared_ptr<const Key> key_;

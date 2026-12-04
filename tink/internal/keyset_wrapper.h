@@ -21,11 +21,15 @@
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/statusor.h"
+#include "absl/types/span.h"
 #include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
 namespace tink {
+
+class Key;
+
 namespace internal {
 
 // Keyset wrappers wrap a Tink Keyset into a set of primitives. These are
@@ -55,6 +59,16 @@ class UntypedKeysetWrapper {
       const google::crypto::tink::Keyset& keyset,
       const absl::flat_hash_map<std::string, std::string>& annotations)
       const = 0;
+
+  // Like `WrapVoid(keyset, annotations)`, but also takes the `Key` objects of
+  // the keys, parallel to `keyset.key()`, so that the keys need not be
+  // deserialized from their proto serialization.
+  virtual absl::StatusOr<void*> WrapVoid(
+      const google::crypto::tink::Keyset& keyset,
+      absl::Span<const Key* const> /*keys*/,
+      const absl::flat_hash_map<std::string, std::string>& annotations) const {
+    return WrapVoid(keyset, annotations);
+  }
 };
 
 // Strongly-typed interface for wrapping a Keyset into a specific primitive.
@@ -68,6 +82,16 @@ class KeysetWrapper {
       const google::crypto::tink::Keyset& keyset,
       const absl::flat_hash_map<std::string, std::string>& annotations)
       const = 0;
+
+  // Like `Wrap(keyset, annotations)`, but also takes the `Key` objects of the
+  // keys, parallel to `keyset.key()`, so that the keys need not be deserialized
+  // from their proto serialization.
+  virtual absl::StatusOr<std::unique_ptr<Primitive>> Wrap(
+      const google::crypto::tink::Keyset& keyset,
+      absl::Span<const Key* const> /*keys*/,
+      const absl::flat_hash_map<std::string, std::string>& annotations) const {
+    return Wrap(keyset, annotations);
+  }
 };
 
 // Adapter that wraps a typed `KeysetWrapper<Primitive>` into an
@@ -88,6 +112,19 @@ class UntypedKeysetWrapperImpl : public UntypedKeysetWrapper {
       const override {
     absl::StatusOr<std::unique_ptr<Primitive>> primitive =
         keyset_wrapper_->Wrap(keyset, annotations);
+    if (!primitive.ok()) {
+      return primitive.status();
+    }
+    return static_cast<void*>(primitive->release());
+  }
+
+  absl::StatusOr<void*> WrapVoid(
+      const google::crypto::tink::Keyset& keyset,
+      absl::Span<const Key* const> keys,
+      const absl::flat_hash_map<std::string, std::string>& annotations)
+      const override {
+    absl::StatusOr<std::unique_ptr<Primitive>> primitive =
+        keyset_wrapper_->Wrap(keyset, keys, annotations);
     if (!primitive.ok()) {
       return primitive.status();
     }

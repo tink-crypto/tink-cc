@@ -821,7 +821,14 @@ absl::StatusOr<void*> KeysetHandle::GetPrimitiveVoid(
   if (!wrapper.ok()) {
     return wrapper.status();
   }
-  return (*wrapper)->WrapVoid(*keyset_, GetLegacyAnnotations());
+  std::vector<const Key*> keys;
+  if (entries_.size() == static_cast<size_t>(keyset_->key_size())) {
+    keys.reserve(entries_.size());
+    for (const std::shared_ptr<const Entry>& entry : entries_) {
+      keys.push_back(entry->GetKey().get());
+    }
+  }
+  return (*wrapper)->WrapVoid(*keyset_, keys, GetLegacyAnnotations());
 }
 
 }  // namespace tink

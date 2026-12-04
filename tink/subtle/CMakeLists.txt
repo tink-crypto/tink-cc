@@ -620,12 +620,14 @@ tink_cc_library(
     decrypting_random_access_stream.h
   DEPS
     tink::subtle::stream_segment_decrypter
+    absl::algorithm_container
     absl::core_headers
     absl::memory
     absl::status
     absl::statusor
     absl::strings
     absl::synchronization
+    absl::span
     tink::core::random_access_stream
     tink::util::buffer
     tink::util::errors

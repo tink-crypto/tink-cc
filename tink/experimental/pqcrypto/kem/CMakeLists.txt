@@ -190,6 +190,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::experimental::pqcrypto::kem::internal::ml_kem_test_util
     tink::internal::mutable_serialization_registry

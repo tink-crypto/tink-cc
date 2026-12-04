@@ -33,6 +33,7 @@
 #include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/internal/aes_cmac_test_vectors.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -56,7 +57,7 @@ TEST_P(AesCmacKeyCreatorParameterizedTest, CreateKeyWorks) {
       expected_key.GetParameters(), expected_key.GetIdRequirement());
   ASSERT_THAT(key, IsOk());
 
-  const auto* aes_cmac_key = dynamic_cast<const AesCmacKey*>(key->get());
+  const auto* aes_cmac_key = DynamicCast<const AesCmacKey*>(key->get());
   ASSERT_NE(aes_cmac_key, nullptr);
   EXPECT_THAT(aes_cmac_key->GetIdRequirement(),
               Eq(expected_key.GetIdRequirement()));

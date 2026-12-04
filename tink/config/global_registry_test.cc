@@ -34,6 +34,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/registry.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
@@ -58,6 +59,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30079);
+
   std::string s_;
 };
 

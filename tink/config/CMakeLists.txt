@@ -258,6 +258,7 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::primitive_wrapper
     tink::core::registry
+    tink::core::rtti
     tink::internal::primitive_set
     tink::util::status
     tink::util::statusor

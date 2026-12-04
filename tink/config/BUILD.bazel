@@ -232,6 +232,7 @@ cc_test(
         "//tink:keyset_handle",
         "//tink:primitive_wrapper",
         "//tink:registry",
+        "//tink:rtti",
         "//tink/internal:primitive_set",
         "//tink/util:status",
         "//tink/util:statusor",

@@ -646,6 +646,7 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::partial_key_access
+    tink::core::rtti
     tink::internal::key_gen_configuration_impl
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
@@ -679,6 +680,7 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::internal::key_gen_configuration_impl
     tink::mac::hmac_key
     tink::mac::hmac_parameters

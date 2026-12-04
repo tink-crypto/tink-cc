@@ -256,6 +256,7 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 30076 //third_party/tink/cc/core/keyset_handle_test.cc
 30077 //third_party/tink/cc/core/keyset_handle_test.cc
 30078 //third_party/tink/cc/internal/key_type_info_store_test.cc
+30079 //third_party/tink/cc/config/global_registry_test.cc
 EOF
 )"
 readonly DEFAULT_EXPECTED_IDS

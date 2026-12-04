@@ -31,6 +31,7 @@
 #include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_parameters.h"
 #include "tink/mac/internal/hmac_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -58,7 +59,7 @@ TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyWorks) {
       expected_key.GetParameters(), expected_key.GetIdRequirement());
   ASSERT_THAT(key, IsOk());
 
-  const auto* hmac_key = dynamic_cast<const HmacKey*>(key->get());
+  const auto* hmac_key = DynamicCast<const HmacKey*>(key->get());
   ASSERT_NE(hmac_key, nullptr);
   EXPECT_THAT(hmac_key->GetIdRequirement(),
               Eq(expected_key.GetIdRequirement()));

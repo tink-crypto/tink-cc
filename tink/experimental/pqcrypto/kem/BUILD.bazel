@@ -188,6 +188,7 @@ cc_test(
         "//tink:parameters",
         "//tink:partial_key_access",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink:secret_key_access_token",
         "//tink/experimental/pqcrypto/kem/internal:ml_kem_test_util",
         "//tink/internal:mutable_serialization_registry",

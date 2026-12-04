@@ -25,7 +25,9 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/mac/hmac_key.h"
@@ -53,6 +55,9 @@ struct TestCase {
 using HmacKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key = CreateHmacKey(
@@ -68,6 +73,9 @@ TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyWorks) {
 }
 
 TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 = CreateHmacKey(
@@ -81,6 +89,9 @@ TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
 }
 
 TEST_P(HmacKeyCreatorParameterizedTest, CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacKey& expected_key = GetParam().expected_key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<HmacParameters>(
@@ -126,6 +137,9 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<TestCase>& info) { return info.param.name; });
 
 TEST(HmacKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacParameters& tink_params =
       GetHmacTestVector(40, HmacParameters::HashType::kSha256,
                         HmacParameters::Variant::kTink)
@@ -135,12 +149,40 @@ TEST(HmacKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
 }
 
 TEST(HmacKeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacParameters& no_prefix_params =
       GetHmacTestVector(16, HmacParameters::HashType::kSha256,
                         HmacParameters::Variant::kNoPrefix)
           .key.GetParameters();
   EXPECT_THAT(CreateHmacKey(no_prefix_params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HmacKeyCreatorTest, CreateKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<HmacParameters> params = HmacParameters::Create(
+      /*key_size_in_bytes=*/32, /*cryptographic_tag_size_in_bytes=*/16,
+      HmacParameters::HashType::kSha256, HmacParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateHmacKey(*params, /*id_requirement=*/123), IsOk());
+}
+
+TEST(HmacKeyCreatorTest, CreateKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<HmacParameters> params = HmacParameters::Create(
+      /*key_size_in_bytes=*/32, /*cryptographic_tag_size_in_bytes=*/16,
+      HmacParameters::HashType::kSha256, HmacParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateHmacKey(*params, /*id_requirement=*/123),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

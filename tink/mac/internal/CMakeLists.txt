@@ -627,6 +627,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
 )
@@ -647,7 +648,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::partial_key_access
     tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
 )
@@ -663,6 +666,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::mac::hmac_key
     tink::mac::hmac_parameters
 )
@@ -681,7 +685,9 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::mac::hmac_key
     tink::mac::hmac_parameters
 )

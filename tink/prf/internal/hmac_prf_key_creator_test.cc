@@ -25,7 +25,9 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/prf/hmac_prf_key.h"
@@ -52,6 +54,9 @@ struct TestCase {
 using HmacPrfKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(HmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key =
@@ -65,6 +70,9 @@ TEST_P(HmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
 }
 
 TEST_P(HmacPrfKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 =
@@ -79,6 +87,9 @@ TEST_P(HmacPrfKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
 
 TEST_P(HmacPrfKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacPrfKey& expected_key = GetParam().expected_key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<HmacPrfParameters>(
@@ -117,11 +128,38 @@ INSTANTIATE_TEST_SUITE_P(HmacPrfKeyCreatorParameterizedTests,
                          });
 
 TEST(HmacPrfKeyCreatorTest, CreateKeyWithIdRequirementFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only supported in FIPS mode with BoringCrypto";
+  }
   const HmacPrfParameters& params =
       GetHmacPrfTestVector(40, HmacPrfParameters::HashType::kSha256)
           .key.GetParameters();
   EXPECT_THAT(CreateHmacPrfKey(params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HmacPrfKeyCreatorTest, CreateKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<HmacPrfParameters> params =
+      HmacPrfParameters::Create(40, HmacPrfParameters::HashType::kSha256);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateHmacPrfKey(*params, /*id_requirement=*/std::nullopt),
+              IsOk());
+}
+
+TEST(HmacPrfKeyCreatorTest, CreateKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<HmacPrfParameters> params =
+      HmacPrfParameters::Create(40, HmacPrfParameters::HashType::kSha256);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateHmacPrfKey(*params, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

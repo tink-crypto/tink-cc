@@ -352,6 +352,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::prf::aes_cmac_prf_key
     tink::prf::aes_cmac_prf_parameters
 )
@@ -369,7 +370,9 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::prf::aes_cmac_prf_key
     tink::prf::aes_cmac_prf_parameters
 )
@@ -386,6 +389,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::prf::hkdf_prf_key
     tink::prf::hkdf_prf_parameters
 )
@@ -403,7 +407,9 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::prf::hkdf_prf_key
     tink::prf::hkdf_prf_parameters
 )
@@ -420,6 +426,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::prf::hmac_prf_key
     tink::prf::hmac_prf_parameters
 )
@@ -437,7 +444,9 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::prf::hmac_prf_key
     tink::prf::hmac_prf_parameters
 )

@@ -25,7 +25,9 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/prf/aes_cmac_prf_key.h"
@@ -52,6 +54,9 @@ struct TestCase {
 using AesCmacPrfKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(AesCmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key =
@@ -67,6 +72,9 @@ TEST_P(AesCmacPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(AesCmacPrfKeyCreatorParameterizedTest,
        CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 =
@@ -81,6 +89,9 @@ TEST_P(AesCmacPrfKeyCreatorParameterizedTest,
 
 TEST_P(AesCmacPrfKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacPrfKey& expected_key = GetParam().expected_key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<AesCmacPrfParameters>(
@@ -107,10 +118,22 @@ INSTANTIATE_TEST_SUITE_P(AesCmacPrfKeyCreatorParameterizedTests,
                          });
 
 TEST(AesCmacPrfKeyCreatorTest, CreateKeyWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacPrfParameters& params =
       GetAesCmacPrfTestVector(32).key.GetParameters();
   EXPECT_THAT(CreateAesCmacPrfKey(params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesCmacPrfKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<AesCmacPrfParameters> params =
+      AesCmacPrfParameters::Create(32);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateAesCmacPrfKey(*params, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

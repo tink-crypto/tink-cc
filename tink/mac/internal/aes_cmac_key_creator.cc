@@ -22,6 +22,7 @@
 
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/mac/aes_cmac_key.h"
 #include "tink/mac/aes_cmac_parameters.h"
@@ -34,6 +35,7 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Key>> CreateAesCmacKey(
     const AesCmacParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   RestrictedData key_bytes(parameters.KeySizeInBytes());
   ABSL_ASSIGN_OR_RETURN(
       AesCmacKey key,

@@ -30,6 +30,7 @@
 #include "tink/aead/chacha20_poly1305_parameters.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/chacha20_poly1305_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -50,9 +51,10 @@ using CreateChaCha20Poly1305AeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateChaCha20Poly1305AeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const ChaCha20Poly1305Key& key =
-      dynamic_cast<const ChaCha20Poly1305Key&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(key);
+  const ChaCha20Poly1305Key* key =
+      DynamicCast<const ChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -62,15 +64,16 @@ TEST_P(CreateChaCha20Poly1305AeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateChaCha20Poly1305AeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const ChaCha20Poly1305Key& key =
-      dynamic_cast<const ChaCha20Poly1305Key&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(key);
+  const ChaCha20Poly1305Key* key =
+      DynamicCast<const ChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -84,9 +87,10 @@ TEST(CreateChaCha20Poly1305AeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetChaCha20Poly1305TestVector(ChaCha20Poly1305Parameters::Variant::kTink);
-  const ChaCha20Poly1305Key& key =
-      dynamic_cast<const ChaCha20Poly1305Key&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(key);
+  const ChaCha20Poly1305Key* key =
+      DynamicCast<const ChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateChaCha20Poly1305Aead(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

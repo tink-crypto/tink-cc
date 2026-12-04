@@ -31,6 +31,7 @@
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -51,10 +52,11 @@ using CreateAesCtrHmacAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateAesCtrHmacAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(key);
-  if (key.GetParameters().GetAesKeySizeInBytes() == 24) {
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(*key);
+  if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
   }
@@ -67,10 +69,11 @@ TEST_P(CreateAesCtrHmacAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesCtrHmacAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(key);
-  if (key.GetParameters().GetAesKeySizeInBytes() == 24) {
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(*key);
+  if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
   }
@@ -79,7 +82,7 @@ TEST_P(CreateAesCtrHmacAeadTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -93,9 +96,10 @@ TEST(CreateAesCtrHmacAeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesCtrHmacAeadTestVector(16, AesCtrHmacAeadParameters::Variant::kTink);
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(key);
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesCtrHmacAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

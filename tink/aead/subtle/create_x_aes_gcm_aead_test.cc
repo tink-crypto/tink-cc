@@ -30,6 +30,7 @@
 #include "tink/aead/internal/testing/x_aes_gcm_test_vectors.h"
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -50,9 +51,10 @@ using CreateXAesGcmAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateXAesGcmAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -62,15 +64,16 @@ TEST_P(CreateXAesGcmAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateXAesGcmAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -84,9 +87,10 @@ TEST(CreateXAesGcmAeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
-  const XAesGcmKey& key =
-      dynamic_cast<const XAesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(key);
+  const XAesGcmKey* key =
+      DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateXAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

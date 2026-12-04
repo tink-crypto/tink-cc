@@ -133,6 +133,7 @@ readonly TARGETS=(
   "//tink/aead/internal:aead_from_zero_copy_test"
   "//tink/aead/internal:zero_copy_aead"
   "//tink/aead/internal/testing/..."
+  "//tink/aead/subtle/..."
   "//tink/config/..."
   "//tink/daead/..."
   "//tink/experimental/..."

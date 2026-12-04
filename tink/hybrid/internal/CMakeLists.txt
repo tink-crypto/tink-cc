@@ -742,6 +742,7 @@ tink_cc_library(
     tink::hybrid::ecies_private_key
     tink::hybrid::ecies_public_key
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::subtle::common_enums
 )
 
@@ -761,7 +762,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -781,6 +784,7 @@ tink_cc_library(
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::mlkem_util
     tink::internal::ssl_unique_ptr
     tink::internal::xwing_util
@@ -802,7 +806,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(

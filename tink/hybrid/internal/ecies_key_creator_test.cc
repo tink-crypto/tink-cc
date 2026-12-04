@@ -27,7 +27,9 @@
 #include "tink/hybrid/ecies_parameters.h"
 #include "tink/hybrid/ecies_private_key.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/partial_key_access.h"
@@ -43,6 +45,9 @@ using ::absl_testing::StatusIs;
 using ::testing::NotNull;
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP256) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP256)
@@ -61,6 +66,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP256) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksX25519) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kX25519)
@@ -78,6 +86,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksX25519) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP384) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP384)
@@ -96,6 +107,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP384) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP521) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP521)
@@ -114,6 +128,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyWorksNistP521) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithMissingIdRequirement) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP256)
@@ -130,6 +147,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithMissingIdRequirement) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithUnexpectedIdRequirement) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kX25519)
@@ -145,6 +165,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyFailsWithUnexpectedIdRequirement) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP256)
@@ -172,6 +195,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeys) {
 }
 
 TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeysX25519) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kX25519)
@@ -198,6 +224,9 @@ TEST(EciesKeyCreatorTest, CreateEciesKeyGeneratesDistinctKeysX25519) {
 }
 
 TEST(EciesKeyCreatorTest, CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<EciesParameters> parameters =
       EciesParameters::Builder()
           .SetCurveType(EciesParameters::CurveType::kNistP256)
@@ -218,6 +247,22 @@ TEST(EciesKeyCreatorTest, CreateKeyWithKeyGenConfigurationWorks) {
   ASSERT_THAT(key, IsOkAndHolds(NotNull()));
   EXPECT_EQ((*key)->GetParameters(), *parameters);
   EXPECT_EQ((*key)->GetIdRequirement(), 123);
+}
+
+TEST(EciesKeyCreatorTest, CreateEciesKeyFailsInFipsOnlyMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<EciesParameters> parameters =
+      EciesParameters::Builder()
+          .SetCurveType(EciesParameters::CurveType::kNistP256)
+          .SetHashType(EciesParameters::HashType::kSha256)
+          .SetNistCurvePointFormat(EciesParameters::PointFormat::kUncompressed)
+          .SetDemId(EciesParameters::DemId::kAes128GcmRaw)
+          .SetVariant(EciesParameters::Variant::kTink)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateEciesKey(*parameters, /*id_requirement=*/123),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

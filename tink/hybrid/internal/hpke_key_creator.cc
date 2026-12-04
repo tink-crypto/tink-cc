@@ -31,6 +31,7 @@
 #include "tink/hybrid/hpke_public_key.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/mlkem_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/internal/xwing_util.h"
@@ -44,6 +45,7 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<HpkePrivateKey>> CreatePrivateHpkeKey(
     const HpkeParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   switch (parameters.GetKemId()) {
     case HpkeParameters::KemId::kDhkemX25519HkdfSha256: {
       ABSL_ASSIGN_OR_RETURN(std::unique_ptr<internal::X25519Key> key,

@@ -31,6 +31,7 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -58,7 +59,7 @@ TEST_P(AesSivKeyCreatorParameterizedTest, CreateKeyWorks) {
       expected_key.GetParameters(), expected_key.GetIdRequirement());
   ASSERT_THAT(key, IsOk());
 
-  const auto* aes_siv_key = dynamic_cast<const AesSivKey*>(key->get());
+  const auto* aes_siv_key = DynamicCast<const AesSivKey*>(key->get());
   ASSERT_NE(aes_siv_key, nullptr);
   EXPECT_THAT(aes_siv_key->GetIdRequirement(),
               Eq(expected_key.GetIdRequirement()));

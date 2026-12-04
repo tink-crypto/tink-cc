@@ -38,6 +38,7 @@
 #include "tink/internal/testing/ec_test_vectors.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
@@ -708,25 +709,27 @@ const HpkeNistCurveTestCase& GetHpkeNistCurveTestCase(
 const std::vector<HpkeMlKemTestCase>& CreateHpkeMlKemTestCases() {
   static const absl::NoDestructor<std::vector<HpkeMlKemTestCase>> test_cases(
       []() {
-        const auto& mlkem768_key = dynamic_cast<const HpkePrivateKey&>(
-            *GetHpkeTestVector(HpkeParameters::KemId::kMlKem768,
-                               HpkeParameters::KdfId::kHkdfSha256,
-                               HpkeParameters::AeadId::kAesGcm128,
-                               HpkeParameters::Variant::kNoPrefix)
-                 .hybrid_private_key);
-        const auto& mlkem1024_key = dynamic_cast<const HpkePrivateKey&>(
-            *GetHpkeTestVector(HpkeParameters::KemId::kMlKem1024,
-                               HpkeParameters::KdfId::kHkdfSha256,
-                               HpkeParameters::AeadId::kAesGcm256,
-                               HpkeParameters::Variant::kNoPrefix)
-                 .hybrid_private_key);
+        const auto* mlkem768_key = DynamicCast<const HpkePrivateKey*>(
+            GetHpkeTestVector(HpkeParameters::KemId::kMlKem768,
+                              HpkeParameters::KdfId::kHkdfSha256,
+                              HpkeParameters::AeadId::kAesGcm128,
+                              HpkeParameters::Variant::kNoPrefix)
+                .hybrid_private_key.get());
+        ABSL_CHECK_NE(mlkem768_key, nullptr);
+        const auto* mlkem1024_key = DynamicCast<const HpkePrivateKey*>(
+            GetHpkeTestVector(HpkeParameters::KemId::kMlKem1024,
+                              HpkeParameters::KdfId::kHkdfSha256,
+                              HpkeParameters::AeadId::kAesGcm256,
+                              HpkeParameters::Variant::kNoPrefix)
+                .hybrid_private_key.get());
+        ABSL_CHECK_NE(mlkem1024_key, nullptr);
         return std::vector<HpkeMlKemTestCase>{
             HpkeMlKemTestCase{
                 HpkeParameters::KemId::kMlKem768, MlKemKeySize::ML_KEM768, 1184,
-                std::make_shared<const HpkePrivateKey>(mlkem768_key)},
+                std::make_shared<const HpkePrivateKey>(*mlkem768_key)},
             HpkeMlKemTestCase{
                 HpkeParameters::KemId::kMlKem1024, MlKemKeySize::ML_KEM1024,
-                1568, std::make_shared<const HpkePrivateKey>(mlkem1024_key)},
+                1568, std::make_shared<const HpkePrivateKey>(*mlkem1024_key)},
         };
       }());
   return *test_cases;

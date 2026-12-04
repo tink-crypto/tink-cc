@@ -28,6 +28,7 @@ cc_library(
         "//tink:insecure_secret_key_access",
         "//tink:partial_key_access",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink/hybrid:hpke_parameters",
         "//tink/hybrid:hpke_private_key",
         "//tink/hybrid:hpke_public_key",

@@ -40,6 +40,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/aes_siv.pb.h"
@@ -125,7 +126,7 @@ TEST_P(AesSivProtoSerializationTest, ParseParametersWithMutableRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesSivParameters* siv_params =
-      dynamic_cast<const AesSivParameters*>(params->get());
+      DynamicCast<const AesSivParameters*>(params->get());
   ASSERT_THAT(siv_params, NotNull());
   EXPECT_THAT(siv_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(siv_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -152,7 +153,7 @@ TEST_P(AesSivProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesSivParameters* siv_params =
-      dynamic_cast<const AesSivParameters*>(params->get());
+      DynamicCast<const AesSivParameters*>(params->get());
   ASSERT_THAT(siv_params, NotNull());
   EXPECT_THAT(siv_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(siv_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -233,7 +234,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeParametersWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -261,7 +262,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -373,7 +374,7 @@ TEST_F(AesSivProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
       registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(key, IsOk());
 
-  const AesSivKey* aes_siv_key = dynamic_cast<const AesSivKey*>(key->get());
+  const AesSivKey* aes_siv_key = DynamicCast<const AesSivKey*>(key->get());
   ASSERT_THAT(aes_siv_key, NotNull());
   EXPECT_THAT(aes_siv_key->GetParameters().GetVariant(),
               Eq(AesSivParameters::Variant::kCrunchy));
@@ -471,7 +472,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -511,7 +512,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

@@ -52,6 +52,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::internal::mutable_serialization_registry
@@ -266,6 +267,7 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::internal::key_gen_configuration_impl

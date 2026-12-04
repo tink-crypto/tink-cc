@@ -38,6 +38,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/aes_siv.pb.h"
@@ -116,7 +117,7 @@ TEST_P(AesSivProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesSivParameters* siv_params =
-      dynamic_cast<const AesSivParameters*>(params->get());
+      DynamicCast<const AesSivParameters*>(params->get());
   ASSERT_THAT(siv_params, NotNull());
   EXPECT_THAT(siv_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(siv_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -196,7 +197,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kAesSivKeyTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -272,7 +273,7 @@ TEST_F(AesSivProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
           *serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(key, IsOk());
 
-  const AesSivKey* aes_siv_key = dynamic_cast<const AesSivKey*>(key->get());
+  const AesSivKey* aes_siv_key = DynamicCast<const AesSivKey*>(key->get());
   ASSERT_THAT(aes_siv_key, NotNull());
   EXPECT_THAT(aes_siv_key->GetParameters().GetVariant(),
               Eq(AesSivParameters::Variant::kCrunchy));
@@ -367,7 +368,7 @@ TEST_P(AesSivProtoSerializationTest, SerializeKey) {
               Eq("type.googleapis.com/google.crypto.tink.AesSivKey"));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),

@@ -1,14 +1,14 @@
 {
-  "primaryKeyId": 185188009,
+  "primaryKeyId": 2263516606,
   "key": [
     {
       "keyData": {
-        "typeUrl": "type.googleapis.com/google.crypto.tink.JwtRsaSsaPkcs1PublicKey",
-        "value": "EAEagQIAs9iifvWObNLbP+x7zupVIYTdHKba4VFgJEnnGtIII21R+KGddTdvNGAokd4GPrFk1GDPitHrAAoW1+NWrafsEUi2J9Sy3uwEyarsKDggewoBCNg2fcWAiZXplPjUyTlhrLvTuyrcL/mGPy+ib7bdmov+D2EP+rKUH6/ydtQGiyHRR3uurTUWfrMD1/6WaBVfngpy5Pxs2nuHXRmBHQKWmPfvErgr4abdjhKDaWIuxzSise1CSAbiWTNcxpIuFYZgPjgQzpqeh93LUXIX9YJds/bhHtXqRdxk6yTisloHOZETItK/rHCCE25dLkkaJ2Li7AtnJdBc6tEUNiuFj2JCjSIDAQAB",
+        "typeUrl": "type.googleapis.com/google.crypto.tink.JwtEcdsaPublicKey",
+        "value": "EAIaMQAL+kQTN3Nt+2hXlHM1Q6TuQEzZ/KL9YEIa7HHSm5KH9NhKZeXZfBBjzVzJGazHMk4iMQDTm0eDnX4Da9p6mT8ydVx1oq40JlZWuYCEoo+J/qxsvuo2e9f5k3Ql9iAhaeAX/1E=",
         "keyMaterialType": "ASYMMETRIC_PUBLIC"
       },
       "status": "ENABLED",
-      "keyId": 185188009,
+      "keyId": 2263516606,
       "outputPrefixType": "TINK"
     }
   ]

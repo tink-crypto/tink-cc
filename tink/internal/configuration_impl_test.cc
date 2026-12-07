@@ -279,6 +279,51 @@ TEST(ConfigurationImplTest, AddPrimitiveGetterForSameTupleTwiceFails) {
               StatusIs(absl::StatusCode::kAlreadyExists));
 }
 
+TEST(ConfigurationImplTest, GetPrimitiveFromKey) {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(16), /*id_requirement=*/13,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kNotFound));
+
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  FakePrimitiveGetterFromKey(), config)),
+              IsOk());
+
+  absl::StatusOr<std::unique_ptr<FakePrimitive>> primitive =
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key);
+  ASSERT_THAT(primitive, IsOk());
+  EXPECT_EQ((*primitive)->get(), "primitive from key");
+
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive2>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kNotFound));
+
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive2,
+                                                     TestOnlySymmetricKey>(
+                  [](const TestOnlySymmetricKey&)
+                      -> absl::StatusOr<std::unique_ptr<FakePrimitive2>> {
+                    return absl::Status(absl::StatusCode::kInternal,
+                                        "getter failed");
+                  },
+                  config)),
+              IsOk());
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive2>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kInternal));
+}
+
 TEST(ConfigurationImplTest, GetKeyTypeInfoStore) {
   Configuration config;
   ASSERT_THAT(ConfigurationImpl::AddKeyTypeManager(
@@ -605,6 +650,17 @@ TEST(ConfigurationImplTest, GlobalRegistryMode) {
                                                      TestOnlySymmetricKey>(
                   FakePrimitiveGetterFromKey(), config)),
               StatusIs(absl::StatusCode::kFailedPrecondition));
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(16), /*id_requirement=*/std::nullopt,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kFailedPrecondition));
   FakeKeyTypeManager manager;
   EXPECT_THAT(ConfigurationImpl::AddLegacyKeyManager(
                   MakeKeyManager<FakePrimitive>(&manager), config),

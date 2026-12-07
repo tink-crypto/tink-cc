@@ -83,6 +83,10 @@ class KeysetWrapperStore {
   template <class Q>
   absl::StatusOr<const KeysetWrapper<Q>*> Get() const;
 
+  // Gets the PrimitiveMode registered for the wrapper that produces Q.
+  template <class Q>
+  absl::StatusOr<PrimitiveMode> GetPrimitiveMode() const;
+
   // Gets the untyped KeysetWrapper that produces the primitive associated with
   // `type_index`. Returns a NOT_FOUND status if no wrapper is registered for
   // the given type.
@@ -239,6 +243,17 @@ absl::StatusOr<const KeysetWrapper<P>*> KeysetWrapperStore::Get() const {
                      GetStaticTypeIndex<P>().name()));
   }
   return it->second.template Get<P>();
+}
+
+template <class Q>
+absl::StatusOr<PrimitiveMode> KeysetWrapperStore::GetPrimitiveMode() const {
+  auto it = primitive_to_info_.find(GetStaticTypeIndex<Q>());
+  if (it == primitive_to_info_.end()) {
+    return absl::Status(absl::StatusCode::kNotFound,
+                        absl::StrCat("No wrapper registered for type ",
+                                     GetStaticTypeIndex<Q>().name()));
+  }
+  return it->second.primitive_mode();
 }
 
 inline absl::StatusOr<const UntypedKeysetWrapper*> KeysetWrapperStore::Get(

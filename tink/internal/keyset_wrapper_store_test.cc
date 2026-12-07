@@ -49,6 +49,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using AesGcmKeyProto = ::google::crypto::tink::AesGcmKey;
 using ::google::crypto::tink::AesGcmKeyFormat;
@@ -550,6 +551,40 @@ TEST(KeysetWrapperStoreTest,
 
   EXPECT_THAT(store.Get(GetStaticTypeIndex<Mac>()).status(),
               StatusIs(absl::StatusCode::kNotFound));
+}
+
+TEST(KeysetWrapperStoreTest, GetPrimitiveMode) {
+  RegistryImpl registry;
+  absl::StatusOr<std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
+      const KeyData&)>>
+      primitive_getter = PrimitiveGetter(registry);
+  ASSERT_THAT(primitive_getter, IsOk());
+
+  KeysetWrapperStore store;
+  EXPECT_THAT(store.GetPrimitiveMode<FakePrimitive>().status(),
+              StatusIs(absl::StatusCode::kNotFound));
+
+  ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey())),
+              IsOk());
+  EXPECT_THAT(store.GetPrimitiveMode<FakePrimitive>(),
+              IsOkAndHolds(PrimitiveMode::kLegacyOnly));
+
+  ASSERT_THAT((store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper2>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
+              StatusIs(absl::StatusCode::kAlreadyExists));
+  EXPECT_THAT(store.GetPrimitiveMode<FakePrimitive>(),
+              IsOkAndHolds(PrimitiveMode::kLegacyOnly));
+
+  KeysetWrapperStore prefer_full_store;
+  ASSERT_THAT((prefer_full_store.Add<FakePrimitive, FakePrimitive>(
+                  std::make_unique<FakePrimitiveWrapper>(), *primitive_getter,
+                  FakePrimitiveGetterFromKey(), PrimitiveMode::kPreferFull)),
+              IsOk());
+  EXPECT_THAT(prefer_full_store.GetPrimitiveMode<FakePrimitive>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
 }
 
 TEST(KeysetWrapperStoreTest, IsEmpty) {

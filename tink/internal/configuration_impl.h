@@ -75,29 +75,7 @@ class ConfigurationImpl {
     PrimitiveGetterFn<typename PW::InputPrimitive, Key>
         primitive_getter_from_key = [&config](const Key& key)
         -> absl::StatusOr<std::unique_ptr<typename PW::InputPrimitive>> {
-      auto it = config.primitive_getter_fn_map_.find(
-          std::tuple<TypeIndex, TypeIndex>(
-              GetStaticTypeIndex<typename PW::InputPrimitive>(),
-              GetTypeIndex(key)));
-      if (it != config.primitive_getter_fn_map_.end()) {
-        const TypeErasedPrimitiveGetterFn& fn = it->second;
-        absl::StatusOr<void*> value = fn(reinterpret_cast<const void*>(&key));
-        if (!value.ok()) {
-          return value.status();
-        }
-        auto* p = reinterpret_cast<typename PW::InputPrimitive*>(*value);
-        // Restore the pointer ownership that was "released" when converting to
-        // a `void*`.
-        return std::unique_ptr<typename PW::InputPrimitive>(p);
-      } else {
-        // No matching primitive getter is found.
-        return absl::Status(
-            absl::StatusCode::kNotFound,
-            absl::StrCat(
-                "Primitive getter for (",
-                GetStaticTypeIndex<typename PW::InputPrimitive>().name(), ",",
-                GetTypeIndex(key).name(), ") not found."));
-      }
+      return GetPrimitiveFromKey<typename PW::InputPrimitive>(config, key);
     };
 
     return config.keyset_wrapper_store_
@@ -183,6 +161,33 @@ class ConfigurationImpl {
     }
     return config.key_type_info_store_.AddKeyManager(std::move(key_manager),
                                                      /*new_key_allowed=*/true);
+  }
+
+  template <class P>
+  static absl::StatusOr<std::unique_ptr<P>> GetPrimitiveFromKey(
+      const crypto::tink::Configuration& config, const Key& key) {
+    if (config.global_registry_mode_) {
+      return absl::Status(absl::StatusCode::kFailedPrecondition,
+                          kConfigurationImplErr);
+    }
+    auto it =
+        config.primitive_getter_fn_map_.find(std::tuple<TypeIndex, TypeIndex>(
+            GetStaticTypeIndex<P>(), GetTypeIndex(key)));
+    if (it == config.primitive_getter_fn_map_.end()) {
+      return absl::Status(
+          absl::StatusCode::kNotFound,
+          absl::StrCat("Primitive getter for (", GetStaticTypeIndex<P>().name(),
+                       ",", GetTypeIndex(key).name(), ") not found."));
+    }
+    const TypeErasedPrimitiveGetterFn& fn = it->second;
+    absl::StatusOr<void*> value = fn(reinterpret_cast<const void*>(&key));
+    if (!value.ok()) {
+      return value.status();
+    }
+    auto* p = reinterpret_cast<P*>(*value);
+    // Restore the pointer ownership that was "released" when converting to a
+    // `void*`.
+    return std::unique_ptr<P>(p);
   }
 
   static absl::StatusOr<const crypto::tink::internal::KeyTypeInfoStore*>

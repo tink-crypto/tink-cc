@@ -38,6 +38,7 @@
 #include "tink/internal/proto_parser_fields.h"
 #include "tink/internal/proto_parser_message.h"
 #include "tink/internal/proto_parser_options.h"
+#include "tink/internal/proto_parser_secret_data_field.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/tink_proto_structs.h"
 #include "tink/jwt/jwt_ml_dsa_parameters.h"
@@ -45,6 +46,7 @@
 #include "tink/jwt/jwt_ml_dsa_public_key.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
 
 namespace crypto {
@@ -57,6 +59,7 @@ using ::crypto::tink::internal::proto_parsing::EnumField;
 using ::crypto::tink::internal::proto_parsing::Field;
 using ::crypto::tink::internal::proto_parsing::Message;
 using ::crypto::tink::internal::proto_parsing::MessageField;
+using ::crypto::tink::internal::proto_parsing::SecretDataField;
 using ::crypto::tink::internal::proto_parsing::Uint32Field;
 
 inline bool JwtMlDsaAlgorithmTP_IsValid(int value) {
@@ -189,9 +192,11 @@ class JwtMlDsaPrivateKeyTP : public Message {
   void set_version(uint32_t value) { version_.set_value(value); }
 
   void clear_key_value() { key_value_.Clear(); }
-  std::string* mutable_key_value() { return key_value_.mutable_value(); }
-  const std::string& key_value() const { return key_value_.value(); }
-  void set_key_value(absl::string_view value) { key_value_.set_value(value); }
+  SecretData* mutable_key_value() { return key_value_.mutable_value(); }
+  const SecretData& key_value() const { return key_value_.value(); }
+  void set_key_value(SecretData value) {
+    *key_value_.mutable_value() = std::move(value);
+  }
 
   bool has_public_key() const { return public_key_.has_value(); }
   void clear_public_key() { public_key_.Clear(); }
@@ -207,7 +212,7 @@ class JwtMlDsaPrivateKeyTP : public Message {
   }
 
   Uint32Field version_{1, ProtoFieldOptions::kImplicit};
-  BytesField key_value_{2, ProtoFieldOptions::kImplicit};
+  SecretDataField key_value_{2, ProtoFieldOptions::kImplicit};
   MessageField<JwtMlDsaPublicKeyTP> public_key_{3,
                                                 ProtoFieldOptions::kExplicit};
 };
@@ -486,8 +491,7 @@ absl::StatusOr<JwtMlDsaPrivateKey> ParsePrivateKey(
 
   return JwtMlDsaPrivateKey::Create(
       *public_key,
-      RestrictedData(proto_private_key.key_value(),
-                     InsecureSecretKeyAccess::Get()),
+      RestrictedData(std::move(*proto_private_key.mutable_key_value()), *token),
       GetPartialKeyAccess());
 }
 
@@ -503,16 +507,13 @@ absl::StatusOr<ProtoKeySerialization> SerializePrivateKey(
     return proto_public_key.status();
   }
 
-  absl::StatusOr<RestrictedData> restricted_input =
+  const RestrictedData& restricted_input =
       key.GetPrivateSeedBytes(GetPartialKeyAccess());
-  if (!restricted_input.ok()) {
-    return restricted_input.status();
-  }
 
   JwtMlDsaPrivateKeyTP proto_private_key;
   proto_private_key.set_version(0);
   *proto_private_key.mutable_public_key() = *std::move(proto_public_key);
-  proto_private_key.set_key_value(restricted_input->GetSecret(*token));
+  proto_private_key.set_key_value(restricted_input.Get(*token));
 
   absl::StatusOr<google::crypto::tink::internal::OutputPrefixTypeTP>
       output_prefix_type = ToOutputPrefixType(
@@ -523,8 +524,7 @@ absl::StatusOr<ProtoKeySerialization> SerializePrivateKey(
 
   return ProtoKeySerialization::Create(
       kPrivateTypeUrl,
-      RestrictedData(proto_private_key.SerializeAsSecretData(),
-                     InsecureSecretKeyAccess::Get()),
+      RestrictedData(proto_private_key.SerializeAsSecretData(), *token),
       google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
           kAsymmetricPrivate,
       *output_prefix_type, key.GetIdRequirement());

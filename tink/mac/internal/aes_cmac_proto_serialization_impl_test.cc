@@ -37,7 +37,6 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/equals_proto_key_serialization.h"
 #include "tink/internal/testing/field_with_number.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/mac/aes_cmac_key.h"
 #include "tink/mac/aes_cmac_parameters.h"
@@ -57,19 +56,21 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::internal::proto_testing::EqualsProtoKeySerialization;
 using ::crypto::tink::internal::proto_testing::FieldWithNumber;
 using ::crypto::tink::internal::proto_testing::SerializeMessage;
 using ::crypto::tink::subtle::Random;
 using ::google::crypto::tink::AesCmacKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsNull;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 struct TestCase {
   AesCmacParameters::Variant variant;

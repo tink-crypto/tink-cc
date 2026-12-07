@@ -29,6 +29,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
 #include "tink/internal/tink_proto_structs.h"
+#include "tink/rtti.h"
 #include "tink/util/test_util.h"
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
@@ -188,7 +189,7 @@ TEST_P(EcdsaProtoSerializationTest, ParseParametersWithMutableRegistry) {
   EXPECT_EQ((*parameters)->HasIdRequirement(), test_case.id.has_value());
 
   const EcdsaParameters* ecdsa_parameters =
-      dynamic_cast<const EcdsaParameters*>(parameters->get());
+      DynamicCast<const EcdsaParameters*>(parameters->get());
   ASSERT_THAT(ecdsa_parameters, NotNull());
   EXPECT_THAT(ecdsa_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(ecdsa_parameters->GetCurveType(), Eq(test_case.curve_type));
@@ -220,7 +221,7 @@ TEST_P(EcdsaProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_EQ((*parameters)->HasIdRequirement(), test_case.id.has_value());
 
   const EcdsaParameters* ecdsa_parameters =
-      dynamic_cast<const EcdsaParameters*>(parameters->get());
+      DynamicCast<const EcdsaParameters*>(parameters->get());
   ASSERT_THAT(ecdsa_parameters, NotNull());
   EXPECT_THAT(ecdsa_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(ecdsa_parameters->GetCurveType(), Eq(test_case.curve_type));
@@ -436,7 +437,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializeParametersWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -473,7 +474,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -678,7 +679,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePublicKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -731,7 +732,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePublicKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -1183,7 +1184,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePrivateKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -1249,7 +1250,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePrivateKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

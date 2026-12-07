@@ -39,6 +39,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/slh_dsa_parameters.h"
 #include "tink/signature/slh_dsa_private_key.h"
 #include "tink/signature/slh_dsa_public_key.h"
@@ -127,7 +128,7 @@ TEST_P(SlhDsaProtoSerializationTest,
             test_case.id_requirement.has_value());
 
   const SlhDsaParameters* slh_dsa_parameters =
-      dynamic_cast<const SlhDsaParameters*>(parameters->get());
+      DynamicCast<const SlhDsaParameters*>(parameters->get());
   ASSERT_THAT(slh_dsa_parameters, NotNull());
   EXPECT_THAT(slh_dsa_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(slh_dsa_parameters->GetPrivateKeySizeInBytes(), Eq(64));
@@ -342,7 +343,7 @@ TEST_P(SlhDsaProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -484,7 +485,7 @@ TEST_P(SlhDsaProtoSerializationTest, SerializePublicKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -723,7 +724,7 @@ TEST_P(SlhDsaProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));

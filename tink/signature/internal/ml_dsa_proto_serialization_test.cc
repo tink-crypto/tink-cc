@@ -39,6 +39,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/ml_dsa_key_creator.h"
 #include "tink/signature/ml_dsa_parameters.h"
 #include "tink/signature/ml_dsa_private_key.h"
@@ -166,7 +167,7 @@ TEST_P(MlDsaProtoSerializationTest, ParseMlDsaParametersWorks) {
             test_case.id_requirement.has_value());
 
   const MlDsaParameters* ml_dsa_parameters =
-      dynamic_cast<const MlDsaParameters*>(parameters->get());
+      DynamicCast<const MlDsaParameters*>(parameters->get());
   ASSERT_THAT(ml_dsa_parameters, NotNull());
   EXPECT_THAT(ml_dsa_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(ml_dsa_parameters->GetInstance(), Eq(test_case.instance));
@@ -335,7 +336,7 @@ TEST_P(MlDsaProtoSerializationTest, SerializeMlDsaSignatureParametersWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -368,7 +369,7 @@ TEST_P(MlDsaProtoSerializationTest, RoundTripMlDsaSignatureParametersWorks) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -508,7 +509,7 @@ TEST_P(MlDsaProtoSerializationTest, SerializePublicKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -557,7 +558,7 @@ TEST_P(MlDsaProtoSerializationTest, RoundTripPublicKey) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -776,7 +777,7 @@ TEST_P(MlDsaProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
@@ -874,7 +875,7 @@ TEST_P(MlDsaProtoSerializationTest, RoundTripPrivateKey) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 

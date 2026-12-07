@@ -40,6 +40,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/ed25519_public_key.h"
@@ -132,7 +133,7 @@ TEST_P(Ed25519ProtoSerializationTest, ParseParametersWithMutableRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const Ed25519Parameters* ed25519_params =
-      dynamic_cast<const Ed25519Parameters*>(params->get());
+      DynamicCast<const Ed25519Parameters*>(params->get());
   ASSERT_THAT(ed25519_params, NotNull());
   EXPECT_THAT(ed25519_params->GetVariant(), Eq(test_case.variant));
 }
@@ -157,7 +158,7 @@ TEST_P(Ed25519ProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const Ed25519Parameters* ed25519_params =
-      dynamic_cast<const Ed25519Parameters*>(params->get());
+      DynamicCast<const Ed25519Parameters*>(params->get());
   ASSERT_THAT(ed25519_params, NotNull());
   EXPECT_THAT(ed25519_params->GetVariant(), Eq(test_case.variant));
 }
@@ -233,7 +234,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializeParametersWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PrivateKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -264,7 +265,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateKeyTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -421,7 +422,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePublicKeyWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PublicKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PublicKey"));
@@ -462,7 +463,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePublicKeyWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PublicKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PublicKey"));
@@ -773,7 +774,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePrivateKeyWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PrivateKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PrivateKey"));
@@ -827,7 +828,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePrivateKeyWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PrivateKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PrivateKey"));

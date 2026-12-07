@@ -48,6 +48,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -178,7 +179,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
 
   EXPECT_THAT((*parameters)->HasIdRequirement(), test_case.id.has_value());
   const RsaSsaPssParameters* rsa_ssa_pss_parameters =
-      dynamic_cast<const RsaSsaPssParameters*>(parameters->get());
+      DynamicCast<const RsaSsaPssParameters*>(parameters->get());
   ASSERT_THAT(rsa_ssa_pss_parameters, NotNull());
   EXPECT_THAT(rsa_ssa_pss_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(rsa_ssa_pss_parameters->GetModulusSizeInBits(),
@@ -221,7 +222,7 @@ TEST_P(RsaSsaPssProtoSerializationTest, ParseParametersSucceedsWithRegistry) {
 
   EXPECT_THAT((*parameters)->HasIdRequirement(), test_case.id.has_value());
   const RsaSsaPssParameters* rsa_ssa_pss_parameters =
-      dynamic_cast<const RsaSsaPssParameters*>(parameters->get());
+      DynamicCast<const RsaSsaPssParameters*>(parameters->get());
   ASSERT_THAT(rsa_ssa_pss_parameters, NotNull());
   EXPECT_THAT(rsa_ssa_pss_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(rsa_ssa_pss_parameters->GetModulusSizeInBits(),
@@ -469,7 +470,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -519,7 +520,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -577,7 +578,7 @@ KeyValues GetKeyValues(const RsaSsaPssPrivateKey& key) {
 KeyValues GenerateKeyValues(int modulus_size_in_bits) {
   if (modulus_size_in_bits == 2048) {
     static const absl::NoDestructor<KeyValues> values([]() {
-      const RsaSsaPssPrivateKey* key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      const RsaSsaPssPrivateKey* key = DynamicCast<const RsaSsaPssPrivateKey*>(
           internal::Create2048BitTestVector().signature_private_key.get());
       ABSL_CHECK_NE(key, nullptr);
       return GetKeyValues(*key);
@@ -586,7 +587,7 @@ KeyValues GenerateKeyValues(int modulus_size_in_bits) {
   }
   if (modulus_size_in_bits == 3072) {
     static const absl::NoDestructor<KeyValues> values([]() {
-      const RsaSsaPssPrivateKey* key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      const RsaSsaPssPrivateKey* key = DynamicCast<const RsaSsaPssPrivateKey*>(
           internal::Create3072BitTestVector().signature_private_key.get());
       ABSL_CHECK_NE(key, nullptr);
       return GetKeyValues(*key);
@@ -595,7 +596,7 @@ KeyValues GenerateKeyValues(int modulus_size_in_bits) {
   }
   if (modulus_size_in_bits == 4096) {
     static const absl::NoDestructor<KeyValues> values([]() {
-      const RsaSsaPssPrivateKey* key = dynamic_cast<const RsaSsaPssPrivateKey*>(
+      const RsaSsaPssPrivateKey* key = DynamicCast<const RsaSsaPssPrivateKey*>(
           internal::Create4096BitTestVector().signature_private_key.get());
       ABSL_CHECK_NE(key, nullptr);
       return GetKeyValues(*key);
@@ -845,7 +846,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -904,7 +905,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -1333,7 +1334,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
@@ -1419,7 +1420,7 @@ TEST_P(RsaSsaPssProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
@@ -1530,7 +1531,7 @@ TEST_P(SerializationTest, SerializesCorrectly) {
           *test_key.key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialization.status(), IsOk());
   ProtoKeySerialization* proto_serialization =
-      dynamic_cast<ProtoKeySerialization*>(serialization->get());
+      DynamicCast<ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, Not(IsNull()));
   EXPECT_THAT(*proto_serialization,
               EqualsProtoKeySerialization(test_key.proto_key_serialization));

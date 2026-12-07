@@ -29,6 +29,7 @@
 #include "tink/big_integer.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
@@ -80,7 +81,7 @@ TEST_P(CreateRsaSsaPssPublicKeyVerifyTestVectorTest,
        VerifySignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&
@@ -107,7 +108,7 @@ TEST_P(CreateRsaSsaPssPublicKeyVerifyTestVectorTest,
        DifferentMessageDoesNotVerify) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&
@@ -136,7 +137,7 @@ TEST_P(CreateRsaSsaPssPublicKeyVerifyTestVectorTest,
        ModifiedSignatureDoesNotVerify) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&

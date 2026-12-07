@@ -147,6 +147,7 @@ readonly TARGETS=(
   "//tink/signature/internal:ml_dsa_proto_serialization"
   "//tink/signature/internal:slh_dsa_proto_serialization"
   "//tink/signature/internal/testing/..."
+  "//tink/signature/subtle/..."
   "//tink/streamingaead/..."
   "//tink/subtle/prf/..."
   "//tink/util/..."

@@ -28,6 +28,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -41,6 +42,7 @@ using ::absl_testing::IsOk;
 using ::crypto::tink::internal::CreateEd25519TestVectors;
 using ::crypto::tink::internal::SignatureTestVector;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
@@ -49,15 +51,16 @@ class CreateEd25519PublicKeyVerifyTestVectorTest
 
 TEST_P(CreateEd25519PublicKeyVerifyTestVectorTest, VerifyTestVectors) {
   const SignatureTestVector& test_vector = GetParam();
-  const Ed25519PrivateKey& private_key = dynamic_cast<const Ed25519PrivateKey&>(
-      *test_vector.signature_private_key);
+  const Ed25519PrivateKey* private_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   if (internal::IsFipsModeEnabled()) {
-    EXPECT_THAT(CreateEd25519PublicKeyVerify(private_key.GetPublicKey()),
+    EXPECT_THAT(CreateEd25519PublicKeyVerify(private_key->GetPublicKey()),
                 Not(IsOk()));
     return;
   }
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEd25519PublicKeyVerify(private_key.GetPublicKey());
+      CreateEd25519PublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
@@ -70,10 +73,11 @@ TEST_P(CreateEd25519PublicKeyVerifyTestVectorTest,
     GTEST_SKIP() << "Ed25519 is not supported in FIPS mode.";
   }
   const SignatureTestVector& test_vector = GetParam();
-  const Ed25519PrivateKey& private_key = dynamic_cast<const Ed25519PrivateKey&>(
-      *test_vector.signature_private_key);
+  const Ed25519PrivateKey* private_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEd25519PublicKeyVerify(private_key.GetPublicKey());
+      CreateEd25519PublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   for (size_t i = 0; i < test_vector.signature.size(); ++i) {
@@ -91,10 +95,11 @@ TEST_P(CreateEd25519PublicKeyVerifyTestVectorTest,
     GTEST_SKIP() << "Ed25519 is not supported in FIPS mode.";
   }
   const SignatureTestVector& test_vector = GetParam();
-  const Ed25519PrivateKey& private_key = dynamic_cast<const Ed25519PrivateKey&>(
-      *test_vector.signature_private_key);
+  const Ed25519PrivateKey* private_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEd25519PublicKeyVerify(private_key.GetPublicKey());
+      CreateEd25519PublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   EXPECT_THAT((*verifier)->Verify(test_vector.signature,
@@ -108,10 +113,11 @@ TEST_P(CreateEd25519PublicKeyVerifyTestVectorTest,
     GTEST_SKIP() << "Ed25519 is not supported in FIPS mode.";
   }
   const SignatureTestVector& test_vector = GetParam();
-  const Ed25519PrivateKey& private_key = dynamic_cast<const Ed25519PrivateKey&>(
-      *test_vector.signature_private_key);
+  const Ed25519PrivateKey* private_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEd25519PublicKeyVerify(private_key.GetPublicKey());
+      CreateEd25519PublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   for (size_t len = 0; len < test_vector.signature.size(); ++len) {

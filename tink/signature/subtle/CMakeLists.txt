@@ -224,6 +224,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ml_dsa_private_key
     tink::signature::internal::testing::ml_dsa_test_vectors
@@ -258,6 +259,7 @@ tink_cc_test(
     absl::string_view
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
@@ -291,6 +293,7 @@ tink_cc_test(
     absl::strings
     absl::string_view
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::slh_dsa_parameters
     tink::signature::slh_dsa_private_key
@@ -323,6 +326,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::slh_dsa_private_key
     tink::signature::internal::testing::signature_test_vector
@@ -353,6 +357,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::internal::boringssl
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
@@ -385,6 +390,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
@@ -418,6 +424,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::composite_ml_dsa_parameters
     tink::signature::composite_ml_dsa_private_key
@@ -451,6 +458,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::composite_ml_dsa_private_key
     tink::signature::internal::testing::composite_ml_dsa_test_vectors
@@ -482,6 +490,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_private_key
     tink::signature::internal::testing::ecdsa_test_vectors
@@ -514,6 +523,7 @@ tink_cc_test(
     absl::strings
     absl::string_view
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_private_key
     tink::signature::internal::testing::ecdsa_test_vectors
@@ -543,6 +553,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ed25519_private_key
     tink::signature::internal::testing::ed25519_test_vectors
@@ -574,6 +585,7 @@ tink_cc_test(
     absl::strings
     absl::string_view
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ed25519_private_key
     tink::signature::internal::testing::ed25519_test_vectors
@@ -603,6 +615,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
@@ -633,6 +646,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
@@ -668,6 +682,7 @@ tink_cc_test(
     tink::core::big_integer
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
@@ -702,6 +717,7 @@ tink_cc_test(
     absl::strings
     tink::core::big_integer
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key

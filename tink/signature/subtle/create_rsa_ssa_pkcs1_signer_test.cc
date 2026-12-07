@@ -25,6 +25,7 @@
 #include "absl/status/statusor.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
@@ -46,7 +47,7 @@ TEST_P(CreateRsaSsaPkcs1PublicKeySignTestVectorTest,
        ComputeSignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&

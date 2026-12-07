@@ -25,6 +25,7 @@
 #include "absl/status/statusor.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -39,6 +40,7 @@ using ::absl_testing::IsOkAndHolds;
 using ::crypto::tink::internal::CreateEd25519TestVectors;
 using ::crypto::tink::internal::SignatureTestVector;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
@@ -47,14 +49,15 @@ class CreateEd25519PublicKeySignTestVectorTest
 
 TEST_P(CreateEd25519PublicKeySignTestVectorTest, SignTestVectors) {
   const SignatureTestVector& test_vector = GetParam();
-  const Ed25519PrivateKey& private_key = dynamic_cast<const Ed25519PrivateKey&>(
-      *test_vector.signature_private_key);
+  const Ed25519PrivateKey* private_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   if (internal::IsFipsModeEnabled()) {
-    EXPECT_THAT(CreateEd25519PublicKeySign(private_key), Not(IsOk()));
+    EXPECT_THAT(CreateEd25519PublicKeySign(*private_key), Not(IsOk()));
     return;
   }
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
-      CreateEd25519PublicKeySign(private_key);
+      CreateEd25519PublicKeySign(*private_key);
   ASSERT_THAT(signer, IsOk());
 
   EXPECT_THAT((*signer)->Sign(test_vector.message),

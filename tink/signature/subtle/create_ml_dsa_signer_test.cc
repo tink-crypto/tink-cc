@@ -26,6 +26,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/ml_dsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/ml_dsa_private_key.h"
@@ -39,6 +40,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::crypto::tink::internal::CreateMlDsaTestVectors;
 using ::crypto::tink::internal::SignatureTestVector;
+using ::testing::NotNull;
 using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
@@ -56,29 +58,31 @@ class CreateMlDsaPublicKeySignTestVectorTest
 
 TEST_P(CreateMlDsaPublicKeySignTestVectorTest, SignAndVerifyTestVectors) {
   const SignatureTestVector& test_vector = GetParam();
-  const MlDsaPrivateKey& private_key =
-      dynamic_cast<const MlDsaPrivateKey&>(*test_vector.signature_private_key);
+  const MlDsaPrivateKey* private_key = DynamicCast<const MlDsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
-      CreateMlDsaPublicKeySign(private_key);
+      CreateMlDsaPublicKeySign(*private_key);
   ASSERT_THAT(signer, IsOk());
 
   absl::StatusOr<std::string> signature = (*signer)->Sign(test_vector.message);
   ASSERT_THAT(signature, IsOk());
-  EXPECT_THAT(*signature, StartsWith(private_key.GetOutputPrefix()));
+  EXPECT_THAT(*signature, StartsWith(private_key->GetOutputPrefix()));
   EXPECT_EQ(signature->size(), test_vector.signature.size());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateMlDsaPublicKeyVerify(private_key.GetPublicKey());
+      CreateMlDsaPublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message), IsOk());
 }
 
 TEST_P(CreateMlDsaPublicKeySignTestVectorTest, SignIsNonDeterministic) {
   const SignatureTestVector& test_vector = GetParam();
-  const MlDsaPrivateKey& private_key =
-      dynamic_cast<const MlDsaPrivateKey&>(*test_vector.signature_private_key);
+  const MlDsaPrivateKey* private_key = DynamicCast<const MlDsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
-      CreateMlDsaPublicKeySign(private_key);
+      CreateMlDsaPublicKeySign(*private_key);
   ASSERT_THAT(signer, IsOk());
 
   absl::StatusOr<std::string> first_signature =

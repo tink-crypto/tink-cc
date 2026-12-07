@@ -25,6 +25,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/ml_dsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/ml_dsa_parameters.h"
@@ -67,7 +68,7 @@ INSTANTIATE_TEST_SUITE_P(CreateMlDsaPrehashTestVectorTests,
 TEST_P(CreateMlDsaPrehashTestVectorTest, PrehashMatchesTestVector) {
   const SignatureTestVector& test_vector = GetParam();
   ASSERT_TRUE(test_vector.prehash.has_value());
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -83,7 +84,7 @@ TEST_P(CreateMlDsaPrehashTestVectorTest,
        DifferentMessagesProduceDifferentPrehashes) {
   const SignatureTestVector& test_vector = GetParam();
   ASSERT_TRUE(test_vector.prehash.has_value());
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -103,7 +104,7 @@ TEST(CreateMlDsaPrehashSingleTest, FipsModeWithoutBoringCryptoFails) {
 
   const SignatureTestVector& test_vector = GetMlDsaTestVector(
       MlDsaParameters::Instance::kMlDsa65, MlDsaParameters::Variant::kTink);
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 

@@ -613,7 +613,7 @@ cc_test(
         ":proto_key_serialization",
         ":serialization",
         ":serialization_test_util",
-        ":tink_proto_structs",
+        "//proto:tink_cc_tinkpb",
         "//tink:insecure_secret_key_access",
         "//tink:restricted_data",
         "//tink:rtti",

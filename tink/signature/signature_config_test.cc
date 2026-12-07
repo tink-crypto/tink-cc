@@ -48,6 +48,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -322,7 +323,7 @@ TEST_F(SignatureConfigTest, RsaSsaPkcs1ProtoPublicKeySerializationRegistered) {
   }
 
   const RsaSsaPkcs1PrivateKey* test_private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           internal::Create2048BitsTestVector().signature_private_key.get());
   ASSERT_THAT(test_private_key, testing::NotNull());
   RsaKeyValues key_values = GetRsaKeyValues(*test_private_key);
@@ -388,7 +389,7 @@ TEST_F(SignatureConfigTest, RsaSsaPkcs1ProtoPrivateKeySerializationRegistered) {
   }
 
   const RsaSsaPkcs1PrivateKey* test_private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           internal::Create2048BitsTestVector().signature_private_key.get());
   ASSERT_THAT(test_private_key, testing::NotNull());
   RsaKeyValues key_values = GetRsaKeyValues(*test_private_key);
@@ -528,7 +529,7 @@ TEST_F(SignatureConfigTest, RsaSsaPssProtoPublicKeySerializationRegistered) {
   }
 
   const RsaSsaPkcs1PrivateKey* test_private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           internal::Create2048BitsTestVector().signature_private_key.get());
   ASSERT_THAT(test_private_key, testing::NotNull());
   RsaKeyValues key_values = GetRsaKeyValues(*test_private_key);
@@ -601,7 +602,7 @@ TEST_F(SignatureConfigTest, RsaSsaPssProtoPrivateKeySerializationRegistered) {
   }
 
   const RsaSsaPkcs1PrivateKey* test_private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           internal::Create2048BitsTestVector().signature_private_key.get());
   ASSERT_THAT(test_private_key, testing::NotNull());
   RsaKeyValues key_values = GetRsaKeyValues(*test_private_key);
@@ -749,7 +750,7 @@ TEST_F(SignatureConfigTest, EcdsaProtoPublicKeySerializationRegistered) {
   params.set_encoding(google::crypto::tink::EcdsaSignatureEncoding::DER);
 
   const EcdsaPrivateKey* ecdsa_private_key =
-      dynamic_cast<const EcdsaPrivateKey*>(
+      DynamicCast<const EcdsaPrivateKey*>(
           internal::GetEcdsaTestVector(
               EcdsaParameters::CurveType::kNistP256,
               EcdsaParameters::HashType::kSha256,
@@ -843,7 +844,7 @@ TEST_F(SignatureConfigTest, EcdsaProtoPrivateKeySerializationRegistered) {
   params.set_encoding(google::crypto::tink::EcdsaSignatureEncoding::DER);
 
   const EcdsaPrivateKey* ecdsa_private_key =
-      dynamic_cast<const EcdsaPrivateKey*>(
+      DynamicCast<const EcdsaPrivateKey*>(
           internal::GetEcdsaTestVector(
               EcdsaParameters::CurveType::kNistP256,
               EcdsaParameters::HashType::kSha256,
@@ -1039,7 +1040,7 @@ TEST_F(SignatureConfigTest, Ed25519ProtoPrivateKeySerializationRegistered) {
   }
 
   const Ed25519PrivateKey* ed25519_private_key =
-      dynamic_cast<const Ed25519PrivateKey*>(
+      DynamicCast<const Ed25519PrivateKey*>(
           internal::GetEd25519TestVector(Ed25519Parameters::Variant::kNoPrefix)
               .signature_private_key.get());
   ASSERT_THAT(ed25519_private_key, testing::NotNull());

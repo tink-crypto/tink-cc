@@ -21,12 +21,14 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -50,6 +52,7 @@ using RsaSsaPssPublicKeyProto = ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::Not;
+using ::testing::NotNull;
 
 TEST(RsaSsaPssVerifyKeyManagerTest, Basics) {
   EXPECT_THAT(RsaSsaPssVerifyKeyManager().get_version(), Eq(0));
@@ -98,10 +101,11 @@ RsaSsaPssPublicKeyProto ToRsaSsaPssPublicKeyProto(
 RsaSsaPssPublicKeyProto CreateValidPublicKey() {
   const internal::SignatureTestVector& test_vector =
       internal::Create3072BitTestVector();
-  const RsaSsaPssPrivateKey& private_key =
-      dynamic_cast<const RsaSsaPssPrivateKey&>(
-          *test_vector.signature_private_key);
-  return ToRsaSsaPssPublicKeyProto(private_key.GetPublicKey());
+  const RsaSsaPssPrivateKey* private_key =
+      DynamicCast<const RsaSsaPssPrivateKey*>(
+          test_vector.signature_private_key.get());
+  ABSL_CHECK(private_key != nullptr);
+  return ToRsaSsaPssPublicKeyProto(private_key->GetPublicKey());
 }
 
 // Checks that a public key is considered valid.
@@ -155,13 +159,14 @@ TEST(RsaSsaPssVerifyKeyManagerTest, NegativeSaltLengthFails) {
 TEST(RsaSsaPssVerifyKeyManagerTest, Create) {
   const internal::SignatureTestVector& test_vector =
       internal::Create3072BitTestVector();
-  const auto& private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
-      *test_vector.signature_private_key);
+  const auto* private_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   RsaSsaPssPublicKeyProto public_key =
-      ToRsaSsaPssPublicKeyProto(private_key.GetPublicKey());
+      ToRsaSsaPssPublicKeyProto(private_key->GetPublicKey());
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> direct_signer_or =
-      internal::NewRsaSsaPssSignBoringSsl(private_key);
+      internal::NewRsaSsaPssSignBoringSsl(*private_key);
   ASSERT_THAT(direct_signer_or, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier_or =

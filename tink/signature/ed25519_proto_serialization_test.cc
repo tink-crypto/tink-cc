@@ -38,6 +38,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/ed25519_public_key.h"
@@ -123,7 +124,7 @@ TEST_P(Ed25519ProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const Ed25519Parameters* ed25519_params =
-      dynamic_cast<const Ed25519Parameters*>(params->get());
+      DynamicCast<const Ed25519Parameters*>(params->get());
   ASSERT_THAT(ed25519_params, NotNull());
   EXPECT_THAT(ed25519_params->GetVariant(), Eq(test_case.variant));
 }
@@ -195,7 +196,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateKeyTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -315,7 +316,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePublicKey) {
               Eq("type.googleapis.com/google.crypto.tink.Ed25519PublicKey"));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
@@ -573,7 +574,7 @@ TEST_P(Ed25519ProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateKeyTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateKeyTypeUrl));

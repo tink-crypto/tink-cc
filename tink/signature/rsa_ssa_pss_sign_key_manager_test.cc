@@ -41,6 +41,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -69,6 +70,7 @@ using RsaSsaPssPublicKeyProto = ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
 using ::testing::Gt;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 
 TEST(RsaSsaPssSignKeyManagerTest, Basic) {
@@ -281,9 +283,11 @@ HashType ToProtoHashType(RsaSsaPssParameters::HashType hash_type) {
 
 RsaSsaPssPrivateKeyProto ToRsaSsaPssPrivateKeyProto(
     const internal::SignatureTestVector& test_vector) {
-  const RsaSsaPssPrivateKey& private_key =
-      dynamic_cast<const RsaSsaPssPrivateKey&>(
-          *test_vector.signature_private_key);
+  const RsaSsaPssPrivateKey* private_key_ptr =
+      DynamicCast<const RsaSsaPssPrivateKey*>(
+          test_vector.signature_private_key.get());
+  ABSL_CHECK(private_key_ptr != nullptr);
+  const RsaSsaPssPrivateKey& private_key = *private_key_ptr;
   const RsaSsaPssPublicKey& public_key = private_key.GetPublicKey();
   RsaSsaPssPrivateKeyProto proto;
   proto.set_version(0);
@@ -334,10 +338,11 @@ TEST(RsaSsaPssSignKeyManagerTest, Create) {
       RsaSsaPssSignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer_or, IsOk());
 
-  const auto& private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
-      *test_vector.signature_private_key);
+  const auto* private_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      internal::NewRsaSsaPssVerifyBoringSsl(private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(private_key->GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 
@@ -354,10 +359,14 @@ TEST(RsaSsaPssSignKeyManagerTest, CreateWrongKey) {
       RsaSsaPssSignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer_or, IsOk());
 
-  const auto& second_private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
-      *internal::CreateWycheproof3072BitTestVector().signature_private_key);
+  const internal::SignatureTestVector& second_test_vector =
+      internal::CreateWycheproof3072BitTestVector();
+  const auto* second_private_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      second_test_vector.signature_private_key.get());
+  ASSERT_THAT(second_private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      internal::NewRsaSsaPssVerifyBoringSsl(second_private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(
+          second_private_key->GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 

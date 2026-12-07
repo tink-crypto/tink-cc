@@ -900,12 +900,14 @@ tink_cc_test(
     tink::signature::ecdsa_sign_key_manager
     tink::signature::ecdsa_verify_key_manager
     GTest::gmock
+    absl::absl_check
     absl::status
     absl::status_matchers
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::signature_test_vector
     tink::proto::common_cc_proto
@@ -947,12 +949,14 @@ tink_cc_test(
     tink::signature::rsa_ssa_pkcs1_public_key
     tink::signature::rsa_ssa_pkcs1_verify_key_manager
     GTest::gmock
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
     tink::signature::internal::testing::signature_test_vector
     tink::subtle::rsa_ssa_pkcs1_sign_boringssl
@@ -972,12 +976,14 @@ tink_cc_test(
     tink::signature::rsa_ssa_pss_public_key
     tink::signature::rsa_ssa_pss_verify_key_manager
     GTest::gmock
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::signature::internal::rsa_ssa_pss_sign_boringssl
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector
@@ -1001,6 +1007,7 @@ tink_cc_test(
     tink::signature::public_key_sign_wrapper
     tink::signature::public_key_verify_wrapper
     GTest::gmock
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor
@@ -1013,6 +1020,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
     tink::internal::ssl_util
@@ -1062,6 +1070,7 @@ tink_cc_test(
     tink::signature::signature_config
     GTest::gmock
     absl::flat_hash_set
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor
@@ -1072,6 +1081,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::config::global_registry
     tink::internal::bn_util
     tink::internal::rsa_util
@@ -1114,6 +1124,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::bn_util
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
@@ -1166,6 +1177,7 @@ tink_cc_test(
     tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::config::global_registry
     tink::internal::fips_utils
     tink::internal::mutable_serialization_registry
@@ -1320,6 +1332,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1435,6 +1448,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1557,6 +1571,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1668,6 +1683,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -2103,6 +2119,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -2159,6 +2176,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::ec_point
     tink::core::partial_key_access
+    tink::core::rtti
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::signature_test_vector
 )

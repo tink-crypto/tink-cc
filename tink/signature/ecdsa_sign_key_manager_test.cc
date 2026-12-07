@@ -23,6 +23,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -39,6 +40,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_proto_serialization.h"
@@ -69,6 +71,7 @@ using ::google::crypto::tink::KeyData;
 using ::testing::Eq;
 using ::testing::Gt;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 
 namespace {
@@ -228,14 +231,15 @@ EcdsaPrivateKeyProto CreateValidKey() {
                                    EcdsaParameters::HashType::kSha256,
                                    EcdsaParameters::SignatureEncoding::kDer,
                                    EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey& private_key =
-      dynamic_cast<const EcdsaPrivateKey&>(*test_vector.signature_private_key);
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ABSL_CHECK(private_key != nullptr);
   EcdsaPrivateKeyProto proto;
   proto.set_version(0);
-  proto.set_key_value(private_key.GetPrivateKey(GetPartialKeyAccess())
+  proto.set_key_value(private_key->GetPrivateKey(GetPartialKeyAccess())
                           .GetSecret(InsecureSecretKeyAccess::Get()));
   *proto.mutable_public_key() =
-      ToEcdsaPublicKeyProto(private_key.GetPublicKey());
+      ToEcdsaPublicKeyProto(private_key->GetPublicKey());
   return proto;
 }
 
@@ -322,10 +326,11 @@ TEST(EcdsaSignKeyManagerTest, CreateDifferentKey) {
           EcdsaParameters::HashType::kSha384,
           EcdsaParameters::SignatureEncoding::kIeeeP1363,
           EcdsaParameters::Variant::kNoPrefix);
-  const auto& private_key_p384 = dynamic_cast<const EcdsaPrivateKey&>(
-      *test_vector_p384.signature_private_key);
+  const auto* private_key_p384 = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector_p384.signature_private_key.get());
+  ASSERT_THAT(private_key_p384, NotNull());
   EcdsaPublicKeyProto public_key =
-      ToEcdsaPublicKeyProto(private_key_p384.GetPublicKey());
+      ToEcdsaPublicKeyProto(private_key_p384->GetPublicKey());
 
   auto signer_or =
       EcdsaSignKeyManager().GetPrimitive<PublicKeySign>(private_key);

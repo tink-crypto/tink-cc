@@ -23,6 +23,7 @@
 
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
@@ -42,6 +43,9 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> CreateSlhDsaKey(
     const SlhDsaParameters& params, absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   absl::StatusOr<SlhDsaParameterSet> parameter_set =
       GetSlhDsaParameterSet(params);
   if (!parameter_set.ok()) {

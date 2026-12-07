@@ -21,8 +21,10 @@
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/signature/composite_ml_dsa_parameters.h"
 #include "tink/signature/composite_ml_dsa_private_key.h"
@@ -250,6 +252,12 @@ GenerateClassicalPrivateKey(
 absl::StatusOr<std::unique_ptr<CompositeMlDsaPrivateKey>>
 CreateCompositeMlDsaKey(const CompositeMlDsaParameters& params,
                         absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
+  if (params.HasIdRequirement() != id_requirement.has_value()) {
+    return absl::InvalidArgumentError(
+        "ID requirement must be set if and only if parameters require an ID.");
+  }
+
   absl::StatusOr<MlDsaPrivateKey> ml_dsa_private_key =
       GenerateMlDsaPrivateKey(params.GetMlDsaInstance());
   if (!ml_dsa_private_key.ok()) {

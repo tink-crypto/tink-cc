@@ -23,10 +23,13 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -41,6 +44,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::Not;
@@ -61,6 +65,9 @@ INSTANTIATE_TEST_SUITE_P(
            TestCase{std::nullopt, ""}));
 
 TEST_P(KeyCreatorsTest, CreateEd25519PrivateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   TestCase test_case = GetParam();
 
   Ed25519Parameters::Variant variant =
@@ -80,6 +87,9 @@ TEST_P(KeyCreatorsTest, CreateEd25519PrivateKeyWorks) {
 }
 
 TEST_P(KeyCreatorsTest, CreateEd25519PrivateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   TestCase test_case = GetParam();
 
   Ed25519Parameters::Variant variant =
@@ -102,6 +112,9 @@ TEST_P(KeyCreatorsTest, CreateEd25519PrivateKeyTwiceYieldsDifferentKeys) {
 }
 
 TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithEd25519KeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   ASSERT_THAT(RegisterEd25519ProtoSerialization(), IsOk());
   TestCase test_case = GetParam();
 
@@ -133,6 +146,17 @@ TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithEd25519KeyWorks) {
   EXPECT_THAT((*handle)[0].GetId(), Eq(123));
   EXPECT_THAT((*handle)[0].IsPrimary(), IsTrue());
   EXPECT_THAT((*handle)[0].GetKey()->GetParameters(), Eq(*parameters));
+}
+
+TEST(Ed25519KeyCreatorTest, CreateEd25519KeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<Ed25519Parameters> parameters =
+      Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateEd25519Key(*parameters, /*id_requirement=*/std::nullopt).status(),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

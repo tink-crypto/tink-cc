@@ -23,10 +23,13 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -41,6 +44,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::Not;
@@ -126,6 +130,9 @@ INSTANTIATE_TEST_SUITE_P(
                     std::string("\x01\x02\x03\x04\x00", 5)}));
 
 TEST_P(CompositeMlDsaKeyCreatorTest, CreateCompositeMlDsaKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   TestCase test_case = GetParam();
 
   absl::StatusOr<CompositeMlDsaParameters> parameters =
@@ -144,6 +151,9 @@ TEST_P(CompositeMlDsaKeyCreatorTest, CreateCompositeMlDsaKeyWorks) {
 
 TEST(CompositeMlDsaKeyCreatorTest,
      CreateCompositeMlDsaKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   absl::StatusOr<CompositeMlDsaParameters> parameters =
       CompositeMlDsaParameters::Create(
           CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
@@ -164,6 +174,9 @@ TEST(CompositeMlDsaKeyCreatorTest,
 
 TEST(CompositeMlDsaKeyCreatorTest,
      CreateKeysetHandleFromConfigWithCompositeMlDsaKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
   ASSERT_THAT(RegisterCompositeMlDsaProtoSerialization(), IsOk());
 
   absl::StatusOr<CompositeMlDsaParameters> parameters =
@@ -193,6 +206,60 @@ TEST(CompositeMlDsaKeyCreatorTest,
   EXPECT_THAT((*handle)[0].GetId(), Eq(123));
   EXPECT_THAT((*handle)[0].IsPrimary(), IsTrue());
   EXPECT_THAT((*handle)[0].GetKey()->GetParameters(), Eq(*parameters));
+}
+
+TEST(CompositeMlDsaKeyCreatorTest, CreateCompositeMlDsaKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kEcdsaP256,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateCompositeMlDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+      StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(CompositeMlDsaKeyCreatorTest,
+     CreateCompositeMlDsaKeyMissingIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kRsa3072Pkcs1,
+          CompositeMlDsaParameters::Variant::kTink);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateCompositeMlDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+      StatusIs(
+          absl::StatusCode::kInvalidArgument,
+          "ID requirement must be set if and only if parameters require an "
+          "ID."));
+}
+
+TEST(CompositeMlDsaKeyCreatorTest,
+     CreateCompositeMlDsaKeyUnexpectedIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode.";
+  }
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kRsa3072Pkcs1,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateCompositeMlDsaKey(*parameters, /*id_requirement=*/123),
+      StatusIs(
+          absl::StatusCode::kInvalidArgument,
+          "ID requirement must be set if and only if parameters require an "
+          "ID."));
 }
 
 }  // namespace

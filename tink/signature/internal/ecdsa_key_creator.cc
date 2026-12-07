@@ -18,13 +18,13 @@
 
 #include <memory>
 
-#include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
-
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -40,6 +40,9 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<EcdsaPrivateKey>> CreateEcdsaKey(
     const EcdsaParameters& params, absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   absl::StatusOr<subtle::EllipticCurveType> curve_type =
       ToSubtleEllipticCurveType(params.GetCurveType());
   if (!curve_type.ok()) {

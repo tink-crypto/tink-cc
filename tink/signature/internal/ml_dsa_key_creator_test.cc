@@ -23,10 +23,13 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -41,6 +44,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::SizeIs;
@@ -68,6 +72,9 @@ INSTANTIATE_TEST_SUITE_P(
            TestCase{std::nullopt, "", MlDsaParameters::Instance::kMlDsa87}));
 
 TEST_P(KeyCreatorsTest, CreateMlDsaPrivateKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   TestCase test_case = GetParam();
 
   MlDsaParameters::Variant variant = test_case.id_requirement.has_value()
@@ -86,6 +93,9 @@ TEST_P(KeyCreatorsTest, CreateMlDsaPrivateKeyWorks) {
 }
 
 TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithMlDsaKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   ASSERT_THAT(RegisterMlDsaProtoSerialization(), IsOk());
   TestCase test_case = GetParam();
 
@@ -115,6 +125,33 @@ TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithMlDsaKeyWorks) {
   EXPECT_THAT((*handle)[0].GetId(), Eq(123));
   EXPECT_THAT((*handle)[0].IsPrimary(), IsTrue());
   EXPECT_THAT((*handle)[0].GetKey()->GetParameters(), Eq(*parameters));
+}
+
+TEST(MlDsaKeyCreatorTest, CreateMlDsaKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<MlDsaParameters> parameters = MlDsaParameters::Create(
+      MlDsaParameters::Instance::kMlDsa44, MlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateMlDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+              IsOk());
+}
+
+TEST(MlDsaKeyCreatorTest, CreateMlDsaKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<MlDsaParameters> parameters = MlDsaParameters::Create(
+      MlDsaParameters::Instance::kMlDsa44, MlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateMlDsaKey(*parameters, /*id_requirement=*/std::nullopt).status(),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

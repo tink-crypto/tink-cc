@@ -19,11 +19,13 @@
 #include <memory>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
 #include "openssl/bn.h"
 #include "tink/big_integer.h"
 #include "tink/internal/bn_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
@@ -39,6 +41,13 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<RsaSsaPkcs1PrivateKey>> CreateRsaSsaPkcs1Key(
     const RsaSsaPkcs1Parameters& params, absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+  if (params.HasIdRequirement() != id_requirement.has_value()) {
+    return absl::InvalidArgumentError(
+        "ID requirement must be set if and only if parameters require an ID.");
+  }
+
   internal::RsaPrivateKey rsa_private_key;
   internal::RsaPublicKey rsa_public_key;
   absl::StatusOr<internal::SslUniquePtr<BIGNUM>> e =

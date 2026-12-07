@@ -1089,7 +1089,7 @@ tink_cc_library(
     ecdsa_key_creator.cc
     ecdsa_key_creator.h
   DEPS
-    absl::status
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::core::big_integer
@@ -1097,6 +1097,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -1112,13 +1113,16 @@ tink_cc_test(
   DEPS
     tink::signature::internal::ecdsa_key_creator
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_proto_serialization
@@ -1132,10 +1136,12 @@ tink_cc_library(
     ml_dsa_key_creator.h
   DEPS
     absl::memory
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
 )
@@ -1148,13 +1154,16 @@ tink_cc_test(
     tink::signature::internal::ml_dsa_key_creator
     tink::signature::internal::ml_dsa_proto_serialization
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
     tink::util::test_matchers
@@ -1169,6 +1178,7 @@ tink_cc_library(
     tink::signature::internal::slh_dsa_parameter_set
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::string_view
     absl::optional
@@ -1199,6 +1209,7 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::slh_dsa_parameters
     tink::signature::slh_dsa_private_key
     tink::util::test_matchers
@@ -1216,9 +1227,11 @@ tink_cc_library(
     tink::signature::internal::rsa_ssa_pkcs1_key_creator
     tink::signature::internal::rsa_ssa_pss_key_creator
     absl::status
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::core::partial_key_access
+    tink::internal::fips_utils
     tink::signature::composite_ml_dsa_parameters
     tink::signature::composite_ml_dsa_private_key
     tink::signature::ecdsa_parameters
@@ -1237,13 +1250,16 @@ tink_cc_test(
   DEPS
     tink::signature::internal::composite_ml_dsa_key_creator
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::composite_ml_dsa_parameters
     tink::signature::composite_ml_dsa_private_key
     tink::signature::composite_ml_dsa_proto_serialization
@@ -1256,11 +1272,13 @@ tink_cc_library(
     ed25519_key_creator.cc
     ed25519_key_creator.h
   DEPS
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
@@ -1274,13 +1292,16 @@ tink_cc_test(
   DEPS
     tink::signature::internal::ed25519_key_creator
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
     tink::signature::ed25519_proto_serialization
@@ -1294,6 +1315,7 @@ tink_cc_library(
     rsa_ssa_pkcs1_key_creator.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::internal::boringssl
@@ -1301,6 +1323,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -1316,13 +1339,16 @@ tink_cc_test(
   DEPS
     tink::signature::internal::rsa_ssa_pkcs1_key_creator
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::rsa_ssa_pkcs1_proto_serialization
@@ -1336,6 +1362,7 @@ tink_cc_library(
     rsa_ssa_pss_key_creator.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     absl::optional
     tink::internal::boringssl
@@ -1343,6 +1370,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -1358,13 +1386,16 @@ tink_cc_test(
   DEPS
     tink::signature::internal::rsa_ssa_pss_key_creator
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     absl::optional
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::rsa_ssa_pss_proto_serialization

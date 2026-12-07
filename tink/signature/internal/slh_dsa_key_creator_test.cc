@@ -29,6 +29,7 @@
 #include "absl/types/optional.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -63,6 +64,9 @@ INSTANTIATE_TEST_SUITE_P(
            TestCase{std::nullopt, ""}));
 
 TEST_P(KeyCreatorsTest, CreateSlhDsaPrivateKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   TestCase test_case = GetParam();
 
   SlhDsaParameters::Variant variant =
@@ -84,6 +88,9 @@ TEST_P(KeyCreatorsTest, CreateSlhDsaPrivateKeyWorks) {
 }
 
 TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithSlhDsaKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   ASSERT_THAT(RegisterSlhDsaProtoSerialization(), IsOk());
   TestCase test_case = GetParam();
 
@@ -135,9 +142,7 @@ TEST(SlhDsaKeyCreatorTest, CreateShake256fKeyWorksOutsideFipsMode) {
 }
 
 TEST(SlhDsaKeyCreatorTest, CreateShake256fKeyFailsInFipsMode) {
-  if (!IsFipsModeEnabled()) {
-    GTEST_SKIP() << "Only test in FIPS mode";
-  }
+  ScopedFipsRestriction fips_restriction;
   absl::StatusOr<SlhDsaParameters> parameters =
       SlhDsaParameters::Create(SlhDsaParameters::HashType::kShake,
                                /*private_key_size_in_bytes=*/128,
@@ -145,9 +150,42 @@ TEST(SlhDsaKeyCreatorTest, CreateShake256fKeyFailsInFipsMode) {
                                SlhDsaParameters::Variant::kNoPrefix);
   ASSERT_THAT(parameters, IsOk());
 
-  EXPECT_THAT(
-      CreateSlhDsaKey(*parameters, /*id_requirement=*/std::nullopt).status(),
-      StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(CreateSlhDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(SlhDsaKeyCreatorTest,
+     CreateSha2128sKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<SlhDsaParameters> parameters =
+      SlhDsaParameters::Create(SlhDsaParameters::HashType::kSha2,
+                               /*private_key_size_in_bytes=*/64,
+                               SlhDsaParameters::SignatureType::kSmallSignature,
+                               SlhDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateSlhDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+              IsOk());
+}
+
+TEST(SlhDsaKeyCreatorTest,
+     CreateSha2128sKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<SlhDsaParameters> parameters =
+      SlhDsaParameters::Create(SlhDsaParameters::HashType::kSha2,
+                               /*private_key_size_in_bytes=*/64,
+                               SlhDsaParameters::SignatureType::kSmallSignature,
+                               SlhDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateSlhDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

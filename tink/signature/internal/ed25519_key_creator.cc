@@ -18,9 +18,11 @@
 
 #include <memory>
 
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -34,6 +36,8 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Ed25519PrivateKey>> CreateEd25519Key(
     const Ed25519Parameters& params, absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
+
   absl::StatusOr<std::unique_ptr<internal::Ed25519Key>> key_pair =
       internal::NewEd25519Key();
   if (!key_pair.ok()) {

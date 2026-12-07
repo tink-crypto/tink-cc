@@ -19,8 +19,10 @@
 #include <memory>
 
 #include "absl/memory/memory.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/signature/ml_dsa_parameters.h"
@@ -32,6 +34,9 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> CreateMlDsaKey(
     const MlDsaParameters& params, absl::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   // ML-DSA private key seed length is 32 bytes (NIST FIPS 204).
   constexpr int kSeedSizeBytes = 32;
   absl::StatusOr<MlDsaPrivateKey> key =

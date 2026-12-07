@@ -401,7 +401,6 @@ tink_cc_library(
     tink::internal::proto_parser_options
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::mac::internal::hmac_proto_serialization_impl

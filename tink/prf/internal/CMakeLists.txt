@@ -119,12 +119,12 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::prf::aes_cmac_prf_key
     tink::prf::aes_cmac_prf_parameters
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_cmac_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -150,7 +150,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::prf::hkdf_prf_key
     tink::prf::hkdf_prf_parameters
     tink::subtle::random
@@ -158,6 +157,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::hkdf_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -183,13 +183,13 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::prf::hmac_prf_key
     tink::prf::hmac_prf_parameters
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::hmac_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

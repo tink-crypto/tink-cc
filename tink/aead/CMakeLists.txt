@@ -96,6 +96,7 @@ tink_cc_library(
     aead_key_templates.h
   DEPS
     absl::core_headers
+    absl::absl_check
     absl::strings
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto

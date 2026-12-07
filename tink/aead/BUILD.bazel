@@ -135,6 +135,7 @@ cc_library(
         "//proto:tink_cc_proto",
         "//proto:x_aes_gcm_cc_proto",
         "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/strings",
     ],
 )

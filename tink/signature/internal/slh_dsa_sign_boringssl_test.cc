@@ -29,6 +29,7 @@
 #include "openssl/slhdsa.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/slh_dsa_key_creator.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/internal/testing/slh_dsa_test_vectors.h"
@@ -137,7 +138,7 @@ TEST_F(SlhDsaSignBoringSslTest, FipsModeSha2128sSucceeds) {
       GetSlhDsaTestVector(SlhDsaParameters::HashType::kSha2,
                           SlhDsaParameters::SignatureType::kSmallSignature,
                           SlhDsaParameters::Variant::kNoPrefix);
-  const SlhDsaPrivateKey* private_key = dynamic_cast<const SlhDsaPrivateKey*>(
+  const SlhDsaPrivateKey* private_key = DynamicCast<const SlhDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_NE(private_key, nullptr);
 
@@ -155,7 +156,7 @@ TEST_F(SlhDsaSignBoringSslTest, FipsModeShake256fFails) {
       GetSlhDsaTestVector(SlhDsaParameters::HashType::kShake,
                           SlhDsaParameters::SignatureType::kFastSigning,
                           SlhDsaParameters::Variant::kNoPrefix);
-  const SlhDsaPrivateKey* private_key = dynamic_cast<const SlhDsaPrivateKey*>(
+  const SlhDsaPrivateKey* private_key = DynamicCast<const SlhDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_NE(private_key, nullptr);
 

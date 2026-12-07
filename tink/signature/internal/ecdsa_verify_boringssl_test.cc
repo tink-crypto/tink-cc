@@ -34,6 +34,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -57,7 +58,7 @@ using EcdsaVerifyBoringSslTestVectorTest =
 TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifyTestVectors) {
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
   if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
     ASSERT_THAT(NewEcdsaVerifyBoringSsl(typed_key->GetPublicKey()),
@@ -80,7 +81,7 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifyFailsWithModifiedSignature) {
 
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -112,7 +113,7 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifyFailsWithModifiedMessage) {
 
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -133,7 +134,7 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifyFailsWithTruncatedSignature) {
 
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -160,7 +161,7 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest,
 
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   auto public_key = std::make_unique<EcdsaPublicKey>(typed_key->GetPublicKey());
@@ -187,7 +188,7 @@ TEST(EcdsaVerifyBoringSslTest, VerifyLegacyAppendsNullByteToNonEmptyMessage) {
       EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
       EcdsaParameters::SignatureEncoding::kIeeeP1363,
       EcdsaParameters::Variant::kLegacy);
-  const EcdsaPrivateKey* typed_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* typed_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
@@ -231,7 +232,7 @@ TEST(EcdsaVerifyBoringSslTest, VerifyPrefixedDerAndSha384) {
       EcdsaParameters::CurveType::kNistP384, EcdsaParameters::HashType::kSha384,
       EcdsaParameters::SignatureEncoding::kIeeeP1363,
       EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey* base_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* base_key = DynamicCast<const EcdsaPrivateKey*>(
       p384_vector.signature_private_key.get());
   ASSERT_THAT(base_key, testing::NotNull());
 
@@ -288,7 +289,7 @@ TEST(EcdsaVerifyBoringSslTest, DestroyWithoutVerify) {
       EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
       EcdsaParameters::SignatureEncoding::kDer,
       EcdsaParameters::Variant::kNoPrefix);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -303,7 +304,7 @@ TEST(EcdsaVerifyBoringSslTest, RepeatedVerify) {
       EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
       EcdsaParameters::SignatureEncoding::kDer,
       EcdsaParameters::Variant::kNoPrefix);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -326,7 +327,7 @@ TEST(EcdsaVerifyBoringSslTest, ConcurrentVerify) {
       EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
       EcdsaParameters::SignatureEncoding::kDer,
       EcdsaParameters::Variant::kNoPrefix);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
   // Create fresh verifiers so each iteration races on first-time EC_KEY setup.

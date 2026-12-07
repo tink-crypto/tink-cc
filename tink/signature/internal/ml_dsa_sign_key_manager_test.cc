@@ -21,6 +21,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
@@ -28,6 +29,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/ml_dsa_proto_serialization.h"
 #include "tink/signature/internal/ml_dsa_verify_key_manager.h"
 #include "tink/signature/internal/testing/ml_dsa_test_vectors.h"
@@ -63,19 +65,20 @@ class MlDsaSignKeyManagerTest : public ::testing::Test {
 google::crypto::tink::MlDsaPrivateKey CreateValidPrivateKeyProto() {
   const SignatureTestVector& test_vector = GetMlDsaTestVector(
       MlDsaParameters::Instance::kMlDsa65, MlDsaParameters::Variant::kNoPrefix);
-  const auto& ml_dsa_private_key =
-      dynamic_cast<const MlDsaPrivateKey&>(*test_vector.signature_private_key);
+  const auto* ml_dsa_private_key = DynamicCast<const MlDsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ABSL_CHECK(ml_dsa_private_key != nullptr);
 
   google::crypto::tink::MlDsaPrivateKey proto;
   proto.set_version(0);
   proto.set_key_value(
-      ml_dsa_private_key.GetPrivateSeedBytes(GetPartialKeyAccess())
+      ml_dsa_private_key->GetPrivateSeedBytes(GetPartialKeyAccess())
           .GetSecret(InsecureSecretKeyAccess::Get()));
   google::crypto::tink::MlDsaPublicKey* public_key_proto =
       proto.mutable_public_key();
   public_key_proto->set_version(0);
   public_key_proto->set_key_value(
-      ml_dsa_private_key.GetPublicKey().GetPublicKeyBytes(
+      ml_dsa_private_key->GetPublicKey().GetPublicKeyBytes(
           GetPartialKeyAccess()));
   public_key_proto->mutable_params()->set_ml_dsa_instance(
       google::crypto::tink::MlDsaInstance::ML_DSA_65);

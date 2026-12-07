@@ -27,6 +27,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -47,7 +48,7 @@ TEST(Ed25519SignBoringSslTest, SignEmptyAndNullStringView) {
   }
   const SignatureTestVector& test_vector =
       CreateEd25519EmptyMessageTestVector();
-  const Ed25519PrivateKey* typed_key = dynamic_cast<const Ed25519PrivateKey*>(
+  const Ed25519PrivateKey* typed_key = DynamicCast<const Ed25519PrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
@@ -68,7 +69,7 @@ using Ed25519SignBoringSslTestVectorTest =
 TEST_P(Ed25519SignBoringSslTestVectorTest, SignTestVectors) {
   const SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (IsFipsModeEnabled()) {
     EXPECT_THAT(NewEd25519SignBoringSsl(*typed_key),

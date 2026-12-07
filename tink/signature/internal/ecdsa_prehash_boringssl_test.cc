@@ -26,6 +26,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -62,7 +63,7 @@ INSTANTIATE_TEST_SUITE_P(EcdsaPrehashBoringSslTestVectorTests,
 
 TEST_P(EcdsaPrehashBoringSslTestVectorTest, PrehashMatchesTestVector) {
   const SignatureTestVector& test_vector = GetParam();
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
   if (!test_vector.prehash.has_value()) {
@@ -85,7 +86,7 @@ TEST_P(EcdsaPrehashBoringSslTestVectorTest,
   if (!test_vector.prehash.has_value()) {
     return;
   }
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -103,7 +104,7 @@ TEST_P(EcdsaPrehashBoringSslTestVectorTest,
   if (!test_vector.prehash.has_value()) {
     return;
   }
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -128,7 +129,7 @@ TEST(EcdsaPrehashBoringSslSingleTest, FipsModeWithoutBoringCryptoFails) {
       EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
       EcdsaParameters::SignatureEncoding::kDer,
       EcdsaParameters::Variant::kNoPrefix);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 

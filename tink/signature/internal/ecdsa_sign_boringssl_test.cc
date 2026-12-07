@@ -28,6 +28,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -47,7 +48,7 @@ using EcdsaSignBoringSslTestVectorTest =
 TEST_P(EcdsaSignBoringSslTestVectorTest, CreateAndSignWithTestVectors) {
   const SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
   if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
     ASSERT_THAT(NewEcdsaSignBoringSsl(*typed_key), Not(IsOk()));

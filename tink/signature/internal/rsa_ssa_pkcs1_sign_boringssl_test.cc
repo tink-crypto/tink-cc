@@ -28,6 +28,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -53,7 +54,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, TestFipsFailWithoutBoringCrypto) {
 
   const SignatureTestVector& test_vector = Create2048BitsTestVector();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
 
@@ -68,7 +69,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, SignEmptyAndNullStringView) {
 
   const SignatureTestVector& test_vector = Create2048BitsTestVector();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
 
@@ -94,7 +95,7 @@ using RsaSsaPkcs1SignBoringSSLTestVectorTest =
 TEST_P(RsaSsaPkcs1SignBoringSSLTestVectorTest, ComputeSignatureInTestVector) {
   const SignatureTestVector& param = GetParam();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (IsFipsModeEnabled() &&

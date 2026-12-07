@@ -21,6 +21,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
@@ -28,6 +29,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/slh_dsa_verify_key_manager.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/internal/testing/slh_dsa_test_vectors.h"
@@ -65,21 +67,22 @@ google::crypto::tink::SlhDsaPrivateKey CreateValidPrivateKeyProto() {
       GetSlhDsaTestVector(SlhDsaParameters::HashType::kSha2,
                           SlhDsaParameters::SignatureType::kSmallSignature,
                           SlhDsaParameters::Variant::kNoPrefix);
-  const auto& slh_dsa_private_key =
-      dynamic_cast<const SlhDsaPrivateKey&>(*test_vector.signature_private_key);
+  const auto* slh_dsa_private_key = DynamicCast<const SlhDsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ABSL_CHECK(slh_dsa_private_key != nullptr);
 
   google::crypto::tink::SlhDsaPrivateKey proto;
   proto.set_version(0);
   proto.set_key_value(
-      slh_dsa_private_key.GetPrivateKeyBytes(GetPartialKeyAccess())
+      slh_dsa_private_key->GetPrivateKeyBytes(GetPartialKeyAccess())
           .GetSecret(InsecureSecretKeyAccess::Get()));
   auto* public_key_proto = proto.mutable_public_key();
   public_key_proto->set_version(0);
   public_key_proto->set_key_value(
-      slh_dsa_private_key.GetPublicKey().GetPublicKeyBytes(
+      slh_dsa_private_key->GetPublicKey().GetPublicKeyBytes(
           GetPartialKeyAccess()));
   public_key_proto->mutable_params()->set_key_size(
-      slh_dsa_private_key.GetPublicKey()
+      slh_dsa_private_key->GetPublicKey()
           .GetParameters()
           .GetPrivateKeySizeInBytes());
   public_key_proto->mutable_params()->set_hash_type(google::crypto::tink::SHA2);

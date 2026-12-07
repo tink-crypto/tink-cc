@@ -27,10 +27,10 @@ cc_test(
     srcs = ["equals_proto_key_serialization_test.cc"],
     deps = [
         ":equals_proto_key_serialization",
+        "//proto:tink_cc_tinkpb",
         "//tink:insecure_secret_key_access",
         "//tink:restricted_data",
         "//tink/internal:proto_key_serialization",
-        "//tink/internal:tink_proto_structs",
         "//tink/util:test_matchers",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",

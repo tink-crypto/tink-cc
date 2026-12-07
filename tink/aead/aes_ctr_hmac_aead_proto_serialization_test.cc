@@ -38,6 +38,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/aes_ctr.pb.h"
@@ -313,7 +314,7 @@ TEST_P(AesCtrHmacAeadProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -418,7 +419,7 @@ TEST_F(AesCtrHmacAeadProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
   ASSERT_THAT(key, IsOk());
 
   const AesCtrHmacAeadKey* aes_ctr_hmac_aead_key =
-      dynamic_cast<const AesCtrHmacAeadKey*>(key->get());
+      DynamicCast<const AesCtrHmacAeadKey*>(key->get());
   ASSERT_THAT(aes_ctr_hmac_aead_key, NotNull());
   EXPECT_THAT(aes_ctr_hmac_aead_key->GetParameters().GetVariant(),
               Eq(AesCtrHmacAeadParameters::Variant::kCrunchy));
@@ -596,7 +597,7 @@ TEST_P(AesCtrHmacAeadProtoSerializationTest, SerializeKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));

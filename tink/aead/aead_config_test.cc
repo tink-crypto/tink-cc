@@ -75,6 +75,7 @@
 #include "tink/proto_parameters_format.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/aes_ctr.pb.h"
 #include "proto/aes_ctr_hmac_aead.pb.h"
 #include "proto/aes_eax.pb.h"
@@ -210,9 +211,10 @@ TEST_F(AeadConfigTest, AesGcmProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(
-      *internal::GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink)
-           .aead_key);
+  const AesGcmKey* key = DynamicCast<const AesGcmKey*>(
+      internal::GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -225,7 +227,7 @@ TEST_F(AeadConfigTest, AesGcmProtoParamsSerializationRegistered) {
           *proto_params_serialization);
   ASSERT_THAT(parsed_params.status(), StatusIs(absl::StatusCode::kNotFound));
 
-  AesGcmParameters params = key.GetParameters();
+  AesGcmParameters params = key->GetParameters();
 
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -251,13 +253,14 @@ TEST_F(AeadConfigTest, AesGcmProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(
-      *internal::GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink)
-           .aead_key);
+  const AesGcmKey* key = DynamicCast<const AesGcmKey*>(
+      internal::GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::AesGcmKey key_proto;
   key_proto.set_version(0);
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -266,7 +269,7 @@ TEST_F(AeadConfigTest, AesGcmProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =
@@ -277,7 +280,7 @@ TEST_F(AeadConfigTest, AesGcmProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key.status(), StatusIs(absl::StatusCode::kNotFound));
 
   ASSERT_THAT(AeadConfig::Register(), IsOk());
@@ -290,7 +293,7 @@ TEST_F(AeadConfigTest, AesGcmProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key2 =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key2, IsOk());
 }
 
@@ -299,9 +302,10 @@ TEST_F(AeadConfigTest, AesGcmSivProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmSivKey& key = dynamic_cast<const AesGcmSivKey&>(
-      *internal::GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink)
-           .aead_key);
+  const AesGcmSivKey* key = DynamicCast<const AesGcmSivKey*>(
+      internal::GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -314,7 +318,7 @@ TEST_F(AeadConfigTest, AesGcmSivProtoParamsSerializationRegistered) {
           *proto_params_serialization);
   ASSERT_THAT(parsed_params.status(), StatusIs(absl::StatusCode::kNotFound));
 
-  AesGcmSivParameters params = key.GetParameters();
+  AesGcmSivParameters params = key->GetParameters();
 
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -340,13 +344,14 @@ TEST_F(AeadConfigTest, AesGcmSivProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesGcmSivKey& key = dynamic_cast<const AesGcmSivKey&>(
-      *internal::GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink)
-           .aead_key);
+  const AesGcmSivKey* key = DynamicCast<const AesGcmSivKey*>(
+      internal::GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::AesGcmSivKey key_proto;
   key_proto.set_version(0);
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -355,7 +360,7 @@ TEST_F(AeadConfigTest, AesGcmSivProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =
@@ -366,7 +371,7 @@ TEST_F(AeadConfigTest, AesGcmSivProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key.status(), StatusIs(absl::StatusCode::kNotFound));
 
   ASSERT_THAT(AeadConfig::Register(), IsOk());
@@ -379,7 +384,7 @@ TEST_F(AeadConfigTest, AesGcmSivProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key2 =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key2, IsOk());
 }
 
@@ -388,9 +393,10 @@ TEST_F(AeadConfigTest, AesEaxProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(
-      *internal::GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink)
-           .aead_key);
+  const AesEaxKey* key = DynamicCast<const AesEaxKey*>(
+      internal::GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -403,7 +409,7 @@ TEST_F(AeadConfigTest, AesEaxProtoParamsSerializationRegistered) {
           *proto_params_serialization);
   ASSERT_THAT(parsed_params.status(), StatusIs(absl::StatusCode::kNotFound));
 
-  AesEaxParameters params = key.GetParameters();
+  AesEaxParameters params = key->GetParameters();
 
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -429,15 +435,16 @@ TEST_F(AeadConfigTest, AesEaxProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(
-      *internal::GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink)
-           .aead_key);
+  const AesEaxKey* key = DynamicCast<const AesEaxKey*>(
+      internal::GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::AesEaxKey key_proto;
   key_proto.set_version(0);
   key_proto.mutable_params()->set_iv_size(
-      key.GetParameters().GetIvSizeInBytes());
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+      key->GetParameters().GetIvSizeInBytes());
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -446,7 +453,7 @@ TEST_F(AeadConfigTest, AesEaxProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =
@@ -457,7 +464,7 @@ TEST_F(AeadConfigTest, AesEaxProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key.status(), StatusIs(absl::StatusCode::kNotFound));
 
   ASSERT_THAT(AeadConfig::Register(), IsOk());
@@ -470,7 +477,7 @@ TEST_F(AeadConfigTest, AesEaxProtoKeySerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_key2 =
       internal::MutableSerializationRegistry::GlobalInstance()
           .SerializeKey<internal::ProtoKeySerialization>(
-              key, InsecureSecretKeyAccess::Get());
+              *key, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(serialized_key2, IsOk());
 }
 
@@ -479,10 +486,11 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const XChaCha20Poly1305Key& key = dynamic_cast<const XChaCha20Poly1305Key&>(
-      *internal::GetXChaCha20Poly1305TestVector(
+  const XChaCha20Poly1305Key* key = DynamicCast<const XChaCha20Poly1305Key*>(
+      internal::GetXChaCha20Poly1305TestVector(
            XChaCha20Poly1305Parameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -495,7 +503,7 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoParamsSerializationRegistered) {
           *proto_params_serialization);
   ASSERT_THAT(parsed_params.status(), StatusIs(absl::StatusCode::kNotFound));
 
-  XChaCha20Poly1305Parameters params = key.GetParameters();
+  XChaCha20Poly1305Parameters params = key->GetParameters();
 
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -521,14 +529,15 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const XChaCha20Poly1305Key& key = dynamic_cast<const XChaCha20Poly1305Key&>(
-      *internal::GetXChaCha20Poly1305TestVector(
+  const XChaCha20Poly1305Key* key = DynamicCast<const XChaCha20Poly1305Key*>(
+      internal::GetXChaCha20Poly1305TestVector(
            XChaCha20Poly1305Parameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::XChaCha20Poly1305Key key_proto;
   key_proto.set_version(0);
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -537,7 +546,7 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   // Before registration, parsing and serialization should not work.
@@ -548,7 +557,7 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoKeySerializationRegistered) {
       StatusIs(absl::StatusCode::kNotFound));
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get())
+                      *key, InsecureSecretKeyAccess::Get())
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
@@ -561,7 +570,7 @@ TEST_F(AeadConfigTest, XChaCha20Poly1305ProtoKeySerializationRegistered) {
               IsOk());
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get()),
+                      *key, InsecureSecretKeyAccess::Get()),
               IsOk());
 }
 
@@ -570,10 +579,11 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesCtrHmacAeadKey& key = dynamic_cast<const AesCtrHmacAeadKey&>(
-      *internal::GetAesCtrHmacAeadTestVector(
+  const AesCtrHmacAeadKey* key = DynamicCast<const AesCtrHmacAeadKey*>(
+      internal::GetAesCtrHmacAeadTestVector(
            32, AesCtrHmacAeadParameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -586,7 +596,7 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoParamsSerializationRegistered) {
           *proto_params_serialization);
   ASSERT_THAT(parsed_params.status(), StatusIs(absl::StatusCode::kNotFound));
 
-  AesCtrHmacAeadParameters params = key.GetParameters();
+  AesCtrHmacAeadParameters params = key->GetParameters();
 
   absl::StatusOr<std::unique_ptr<Serialization>> serialized_params =
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -612,26 +622,27 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const AesCtrHmacAeadKey& key = dynamic_cast<const AesCtrHmacAeadKey&>(
-      *internal::GetAesCtrHmacAeadTestVector(
+  const AesCtrHmacAeadKey* key = DynamicCast<const AesCtrHmacAeadKey*>(
+      internal::GetAesCtrHmacAeadTestVector(
            32, AesCtrHmacAeadParameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::AesCtrHmacAeadKey key_proto;
   key_proto.set_version(0);
   key_proto.mutable_aes_ctr_key()->set_version(0);
   key_proto.mutable_aes_ctr_key()->mutable_params()->set_iv_size(
-      key.GetParameters().GetIvSizeInBytes());
+      key->GetParameters().GetIvSizeInBytes());
   key_proto.mutable_aes_ctr_key()->set_key_value(
-      key.GetAesKeyBytes(GetPartialKeyAccess())
+      key->GetAesKeyBytes(GetPartialKeyAccess())
           .GetSecret(InsecureSecretKeyAccess::Get()));
   key_proto.mutable_hmac_key()->set_version(0);
   key_proto.mutable_hmac_key()->mutable_params()->set_tag_size(
-      key.GetParameters().GetTagSizeInBytes());
+      key->GetParameters().GetTagSizeInBytes());
   key_proto.mutable_hmac_key()->mutable_params()->set_hash(
       google::crypto::tink::HashType::SHA256);
   key_proto.mutable_hmac_key()->set_key_value(
-      key.GetHmacKeyBytes(GetPartialKeyAccess())
+      key->GetHmacKeyBytes(GetPartialKeyAccess())
           .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -640,7 +651,7 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   // Before registration, parsing and serialization should not work.
@@ -651,7 +662,7 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoKeySerializationRegistered) {
       StatusIs(absl::StatusCode::kNotFound));
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get())
+                      *key, InsecureSecretKeyAccess::Get())
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
@@ -664,7 +675,7 @@ TEST_F(AeadConfigTest, AesCtrHmacAeadProtoKeySerializationRegistered) {
               IsOk());
   EXPECT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get()),
+                      *key, InsecureSecretKeyAccess::Get()),
               IsOk());
 }
 
@@ -673,10 +684,11 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoParamsSerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const ChaCha20Poly1305Key& key = dynamic_cast<const ChaCha20Poly1305Key&>(
-      *internal::GetChaCha20Poly1305TestVector(
+  const ChaCha20Poly1305Key* key = DynamicCast<const ChaCha20Poly1305Key*>(
+      internal::GetChaCha20Poly1305TestVector(
            ChaCha20Poly1305Parameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   KeyTemplate key_template;
   key_template.set_type_url(
@@ -693,7 +705,7 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoParamsSerializationRegistered) {
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
-  ChaCha20Poly1305Parameters params = key.GetParameters();
+  ChaCha20Poly1305Parameters params = key->GetParameters();
 
   ASSERT_THAT(
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -719,14 +731,15 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const ChaCha20Poly1305Key& key = dynamic_cast<const ChaCha20Poly1305Key&>(
-      *internal::GetChaCha20Poly1305TestVector(
+  const ChaCha20Poly1305Key* key = DynamicCast<const ChaCha20Poly1305Key*>(
+      internal::GetChaCha20Poly1305TestVector(
            ChaCha20Poly1305Parameters::Variant::kTink)
-           .aead_key);
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::ChaCha20Poly1305Key key_proto;
   key_proto.set_version(0);
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -735,7 +748,7 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   ASSERT_THAT(
@@ -746,7 +759,7 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoKeySerializationRegistered) {
 
   ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get())
+                      *key, InsecureSecretKeyAccess::Get())
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
@@ -758,7 +771,7 @@ TEST_F(AeadConfigTest, ChaCha20Poly1305ProtoKeySerializationRegistered) {
 
   ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get()),
+                      *key, InsecureSecretKeyAccess::Get()),
               IsOk());
 }
 
@@ -768,9 +781,10 @@ TEST_F(AeadConfigTest, XAesGcmProtoParamsSerializationRegistered) {
   }
 
   // TODO: b/347926425 - Rewrite tests using parameters proto format API.
-  const XAesGcmKey& key = dynamic_cast<const XAesGcmKey&>(
-      *internal::GetXAesGcmTestVector(8, XAesGcmParameters::Variant::kTink)
-           .aead_key);
+  const XAesGcmKey* key = DynamicCast<const XAesGcmKey*>(
+      internal::GetXAesGcmTestVector(8, XAesGcmParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   absl::StatusOr<internal::ProtoParametersSerialization>
       proto_params_serialization =
@@ -783,7 +797,7 @@ TEST_F(AeadConfigTest, XAesGcmProtoParamsSerializationRegistered) {
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
-  XAesGcmParameters params = key.GetParameters();
+  XAesGcmParameters params = key->GetParameters();
 
   ASSERT_THAT(
       internal::MutableSerializationRegistry::GlobalInstance()
@@ -809,15 +823,16 @@ TEST_F(AeadConfigTest, XAesGcmProtoKeySerializationRegistered) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  const XAesGcmKey& key = dynamic_cast<const XAesGcmKey&>(
-      *internal::GetXAesGcmTestVector(8, XAesGcmParameters::Variant::kTink)
-           .aead_key);
+  const XAesGcmKey* key = DynamicCast<const XAesGcmKey*>(
+      internal::GetXAesGcmTestVector(8, XAesGcmParameters::Variant::kTink)
+           .aead_key.get());
+  ASSERT_NE(key, nullptr);
 
   google::crypto::tink::XAesGcmKey key_proto;
   key_proto.set_version(0);
   key_proto.mutable_params()->set_salt_size(
-      key.GetParameters().SaltSizeBytes());
-  key_proto.set_key_value(key.GetKeyBytes(GetPartialKeyAccess())
+      key->GetParameters().SaltSizeBytes());
+  key_proto.set_key_value(key->GetKeyBytes(GetPartialKeyAccess())
                               .GetSecret(InsecureSecretKeyAccess::Get()));
 
   absl::StatusOr<internal::ProtoKeySerialization> proto_key_serialization =
@@ -826,7 +841,7 @@ TEST_F(AeadConfigTest, XAesGcmProtoKeySerializationRegistered) {
           RestrictedData(key_proto.SerializeAsString(),
                          InsecureSecretKeyAccess::Get()),
           KeyDataTP::KeyMaterialTypeTP::kSymmetric, OutputPrefixTypeTP::kTink,
-          key.GetIdRequirement());
+          key->GetIdRequirement());
   ASSERT_THAT(proto_key_serialization, IsOk());
 
   ASSERT_THAT(
@@ -837,7 +852,7 @@ TEST_F(AeadConfigTest, XAesGcmProtoKeySerializationRegistered) {
 
   ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get())
+                      *key, InsecureSecretKeyAccess::Get())
                   .status(),
               StatusIs(absl::StatusCode::kNotFound));
 
@@ -849,7 +864,7 @@ TEST_F(AeadConfigTest, XAesGcmProtoKeySerializationRegistered) {
 
   ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
                   .SerializeKey<internal::ProtoKeySerialization>(
-                      key, InsecureSecretKeyAccess::Get()),
+                      *key, InsecureSecretKeyAccess::Get()),
               IsOk());
 }
 
@@ -870,7 +885,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoParamsSerializationRegistered) {
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(proto_parameters, IsOk());
   EXPECT_THAT(
-      dynamic_cast<internal::LegacyProtoParameters*>(proto_parameters->get()),
+      DynamicCast<internal::LegacyProtoParameters*>(proto_parameters->get()),
       NotNull());
 
   absl::StatusOr<LegacyKmsAeadParameters> parameters =
@@ -885,7 +900,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoParamsSerializationRegistered) {
   absl::StatusOr<std::unique_ptr<Parameters>> parsed_parameters =
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(parsed_parameters, IsOk());
-  EXPECT_THAT(dynamic_cast<LegacyKmsAeadParameters*>(parsed_parameters->get()),
+  EXPECT_THAT(DynamicCast<LegacyKmsAeadParameters*>(parsed_parameters->get()),
               NotNull());
 
   EXPECT_THAT(SerializeParametersToProtoFormat(*parameters), IsOk());
@@ -913,7 +928,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoKeySerializationRegistered) {
   ASSERT_THAT(handle, IsOk());
 
   // Fails to parse this key type, so falls back to legacy proto key.
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   (*handle)->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -940,7 +955,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoKeySerializationRegistered) {
       KeysetHandle::GenerateNew(key_template, KeyGenConfigGlobalRegistry());
   ASSERT_THAT(handle2, IsOk());
 
-  EXPECT_THAT(dynamic_cast<const LegacyKmsAeadKey*>(
+  EXPECT_THAT(DynamicCast<const LegacyKmsAeadKey*>(
                   (*handle2)->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -988,7 +1003,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoParamsSerializationRegistered) {
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(proto_parameters, IsOk());
   EXPECT_THAT(
-      dynamic_cast<internal::LegacyProtoParameters*>(proto_parameters->get()),
+      DynamicCast<internal::LegacyProtoParameters*>(proto_parameters->get()),
       NotNull());
 
   absl::StatusOr<LegacyKmsEnvelopeAeadParameters> parameters =
@@ -1007,7 +1022,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoParamsSerializationRegistered) {
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(parsed_parameters, IsOk());
   EXPECT_THAT(
-      dynamic_cast<LegacyKmsEnvelopeAeadParameters*>(parsed_parameters->get()),
+      DynamicCast<LegacyKmsEnvelopeAeadParameters*>(parsed_parameters->get()),
       NotNull());
 
   EXPECT_THAT(SerializeParametersToProtoFormat(*parameters), IsOk());
@@ -1036,7 +1051,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoKeySerializationRegistered) {
   ASSERT_THAT(handle, IsOk());
 
   // Fails to parse this key type, so falls back to legacy proto key.
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   (*handle)->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -1066,7 +1081,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoKeySerializationRegistered) {
       KeysetHandle::GenerateNew(key_template, KeyGenConfigGlobalRegistry());
   ASSERT_THAT(handle2, IsOk());
 
-  EXPECT_THAT(dynamic_cast<const LegacyKmsEnvelopeAeadKey*>(
+  EXPECT_THAT(DynamicCast<const LegacyKmsEnvelopeAeadKey*>(
                   (*handle2)->GetPrimary().GetKey().get()),
               NotNull());
 

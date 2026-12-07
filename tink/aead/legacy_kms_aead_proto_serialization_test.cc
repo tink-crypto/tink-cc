@@ -36,6 +36,7 @@
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/test_matchers.h"
 #include "proto/kms_aead.pb.h"
 
@@ -109,7 +110,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const LegacyKmsAeadParameters* kms_aead_params =
-      dynamic_cast<const LegacyKmsAeadParameters*>(params->get());
+      DynamicCast<const LegacyKmsAeadParameters*>(params->get());
   ASSERT_THAT(kms_aead_params, NotNull());
   EXPECT_THAT(kms_aead_params->GetKeyUri(), Eq(kKeyUri));
   EXPECT_THAT(kms_aead_params->GetVariant(), Eq(test_case.variant));
@@ -131,7 +132,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -205,7 +206,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, SerializeKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));

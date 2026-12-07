@@ -38,6 +38,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_matchers.h"
 #include "proto/x_aes_gcm.pb.h"
@@ -123,7 +124,7 @@ TEST_P(XAesGcmProtoSerializationTest, ParseParameters) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const XAesGcmParameters* gcm_params =
-      dynamic_cast<const XAesGcmParameters*>(params->get());
+      DynamicCast<const XAesGcmParameters*>(params->get());
   ASSERT_THAT(gcm_params, NotNull());
   EXPECT_THAT(gcm_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(gcm_params->SaltSizeBytes(), Eq(test_case.salt_size));
@@ -194,7 +195,7 @@ TEST_P(XAesGcmProtoSerializationTest, SerializeParameters) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -389,7 +390,7 @@ TEST_P(XAesGcmProtoSerializationTest, SerializeKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

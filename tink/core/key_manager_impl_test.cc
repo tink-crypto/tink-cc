@@ -165,7 +165,7 @@ TEST(KeyManagerImplTest, FactoryNewKeyFromKeyData) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
   EXPECT_THAT(key.key_value(), SizeIs(16));
 }
 
@@ -256,8 +256,9 @@ TEST(CreateDeriverFunctionForTest, UseParametersAndReturnValue) {
 
   auto deriver = CreateDeriverFunctionFor(&internal_km);
   auto key_or = deriver(key_format.SerializeAsString(), &input_stream);
+  ASSERT_THAT(key_or, IsOk());
   AesGcmKey result;
-  result.ParseFromString(key_or.value().value());
+  ASSERT_TRUE(result.ParseFromString(key_or.value().value()));
   // Length 9 prefix of the above string.
   EXPECT_THAT(result.key_value(), Eq("012345678"));
 }
@@ -325,7 +326,7 @@ TEST(KeyManagerImplTest, GetPrimitiveAeadVariant) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
   auto aead_variant = key_manager->GetPrimitive(key_data).value();
   EXPECT_THAT(aead_variant->get(), Eq(key.key_value()));
 }
@@ -386,7 +387,7 @@ TEST(KeyManagerImplTest, GetPrimitiveCallsValidate) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
 
   EXPECT_CALL(internal_km, ValidateKey(_))
       .WillOnce(Return(absl::Status(absl::StatusCode::kOutOfRange,
@@ -408,7 +409,7 @@ TEST(KeyManagerImplTest, GetPrimitiveFromKeyCallsValidate) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
 
   EXPECT_CALL(internal_km, ValidateKey(_))
       .WillOnce(Return(absl::Status(absl::StatusCode::kOutOfRange,

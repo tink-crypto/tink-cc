@@ -958,6 +958,7 @@ tink_cc_test(
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
+    tink::internal::parameters_parser
     tink::internal::parameters_serializer
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -969,6 +970,7 @@ tink_cc_test(
     absl::statusor
     absl::optional
     tink::core::insecure_secret_key_access
+    tink::core::key
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle

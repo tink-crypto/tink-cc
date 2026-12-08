@@ -35,6 +35,7 @@
 #include "tink/internal/legacy_proto_key.h"
 #include "tink/internal/legacy_proto_parameters.h"
 #include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/parameters_parser.h"
 #include "tink/internal/parameters_serializer.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
@@ -42,6 +43,7 @@
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
 #include "tink/internal/tink_proto_structs.h"
+#include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -69,15 +71,22 @@ using ::google::crypto::tink::KeyData;
 using ::google::crypto::tink::Keyset;
 using ::google::crypto::tink::KeyStatusType;
 using ::google::crypto::tink::OutputPrefixType;
+using ::google::crypto::tink::TestOnlyKey;
 using ::google::crypto::tink::TestOnlyKeyFormat;
 using ::testing::Eq;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
+using ::testing::SizeIs;
 using ::testing::Test;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
-absl::StatusOr<LegacyProtoParameters> CreateLegacyProtoParameters() {
+absl::StatusOr<LegacyProtoParameters> CreateLegacyProtoParameters(
+    OutputPrefixType output_prefix_type = OutputPrefixType::TINK) {
   absl::StatusOr<ProtoParametersSerialization> serialization =
-      ProtoParametersSerialization::Create(TestOnlyKeyTemplate());
+      ProtoParametersSerialization::Create(
+          TestOnlyKeyTemplate(output_prefix_type));
   if (!serialization.ok()) return serialization.status();
 
   return LegacyProtoParameters(*serialization);
@@ -585,6 +594,180 @@ TEST(CreateKeysetKeyCustomConfigTest,
   EXPECT_THAT(
       entry.CreateKeysetKey(/*id=*/123, config).status(),
       StatusIs(absl::StatusCode::kInternal, "config key serializer failure"));
+}
+
+class CreateKeysetKeyFromLegacyProtoParametersPrefixTest
+    : public TestWithParam<OutputPrefixType> {};
+
+INSTANTIATE_TEST_SUITE_P(
+    CreateKeysetKeyFromLegacyProtoParametersPrefixTestSuite,
+    CreateKeysetKeyFromLegacyProtoParametersPrefixTest,
+    Values(OutputPrefixType::TINK, OutputPrefixType::RAW),
+    [](const TestParamInfo<OutputPrefixType>& info) {
+      return OutputPrefixType_Name(info.param);
+    });
+
+TEST_P(CreateKeysetKeyFromLegacyProtoParametersPrefixTest,
+       UsesKeyCreatorAndConfigSerialization) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  OutputPrefixType output_prefix_type = GetParam();
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters(output_prefix_type);
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry =
+      ParametersEntry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          CreateTestOnlyKey, config),
+      IsOk());
+
+  absl::StatusOr<util::SecretProto<Keyset::Key>> keyset_key =
+      entry.CreateKeysetKey(/*id=*/123, config);
+  ASSERT_THAT(keyset_key, IsOk());
+  EXPECT_THAT((*keyset_key)->status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT((*keyset_key)->key_id(), Eq(123));
+  EXPECT_THAT((*keyset_key)->output_prefix_type(), Eq(output_prefix_type));
+  EXPECT_THAT((*keyset_key)->key_data().type_url(), Eq(kTestOnlyKeyTypeUrl));
+  EXPECT_THAT((*keyset_key)->key_data().key_material_type(),
+              Eq(KeyData::SYMMETRIC));
+  TestOnlyKey parsed_key;
+  ASSERT_TRUE(parsed_key.ParseFromString((*keyset_key)->key_data().value()));
+  EXPECT_THAT(parsed_key.key_value(), SizeIs(kTestOnlyKeySizeInBytes));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromLegacyProtoParametersFallsBackToKeyTypeManager) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters();
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry =
+      ParametersEntry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  // Config has parser + KeyTypeManager, but no key creator (kUnimplemented).
+  KeyGenConfiguration config_with_parser;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(
+          config_with_parser);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+          std::make_unique<TestOnlyKeyTypeManager>(), config_with_parser),
+      IsOk());
+
+  absl::StatusOr<util::SecretProto<Keyset::Key>> key_with_parser =
+      entry.CreateKeysetKey(/*id=*/123, config_with_parser);
+  ASSERT_THAT(key_with_parser, IsOk());
+  EXPECT_THAT((*key_with_parser)->status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT((*key_with_parser)->key_id(), Eq(123));
+  EXPECT_THAT((*key_with_parser)->output_prefix_type(),
+              Eq(OutputPrefixType::TINK));
+  EXPECT_THAT((*key_with_parser)->key_data().type_url(),
+              Eq(kTestOnlyKeyTypeUrl));
+
+  // Config has only KeyTypeManager and no parameters parser (kNotFound).
+  KeyGenConfiguration config_without_parser;
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+          std::make_unique<TestOnlyKeyTypeManager>(), config_without_parser),
+      IsOk());
+
+  absl::StatusOr<util::SecretProto<Keyset::Key>> key_without_parser =
+      entry.CreateKeysetKey(/*id=*/123, config_without_parser);
+  ASSERT_THAT(key_without_parser, IsOk());
+  EXPECT_THAT((*key_without_parser)->status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT((*key_without_parser)->key_id(), Eq(123));
+  EXPECT_THAT((*key_without_parser)->output_prefix_type(),
+              Eq(OutputPrefixType::TINK));
+  EXPECT_THAT((*key_without_parser)->key_data().type_url(),
+              Eq(kTestOnlyKeyTypeUrl));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromLegacyProtoParametersPropagatesParseError) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters();
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry =
+      ParametersEntry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  ParametersParserImpl<ProtoParametersSerialization, TestOnlyParameters>
+      failing_parser(kTestOnlyKeyTypeUrl,
+                     [](const ProtoParametersSerialization&)
+                         -> absl::StatusOr<TestOnlyParameters> {
+                       return absl::Status(absl::StatusCode::kInternal,
+                                           "config parameters parser failure");
+                     });
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterParametersParser(&failing_parser), IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(entry.CreateKeysetKey(/*id=*/123, config).status(),
+              StatusIs(absl::StatusCode::kInternal,
+                       "config parameters parser failure"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromLegacyProtoParametersPropagatesKeyCreatorError) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters();
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry =
+      ParametersEntry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&,
+             absl::optional<int>) -> absl::StatusOr<std::unique_ptr<Key>> {
+            return absl::Status(absl::StatusCode::kInternal,
+                                "key creator failure");
+          },
+          config),
+      IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(entry.CreateKeysetKey(/*id=*/123, config).status(),
+              StatusIs(absl::StatusCode::kInternal, "key creator failure"));
 }
 
 }  // namespace

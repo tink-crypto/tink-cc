@@ -304,15 +304,36 @@ absl::StatusOr<SecretProto<Keyset::Key>> ParametersEntry::CreateKeysetKey(
   }
 
   // Try to create a Key from Parameters using the KeyGenConfiguration. If
-  // successful, create the keyset key from the proto key serialization. If in
-  // global registry mode or the Parameters to KeyCreatorFn is not stored in the
-  // passed config, continue and try to create the key from the proto parameters
-  // serialization.
+  // `parameters_` is a LegacyProtoParameters, first try to parse it using
+  // `config`'s SerializationRegistry so a registered KeyCreatorFn can be used.
+  // If successful, create the keyset key from the proto key serialization. If
+  // in global registry mode, or if no parameters parser or KeyCreatorFn is
+  // stored in the passed config, continue and try to create the key from the
+  // proto parameters serialization.
   if (!internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+    const Parameters* effective_parameters = parameters_.get();
+    std::unique_ptr<Parameters> parsed_parameters;
+    if (const LegacyProtoParameters* legacy_params =
+            DynamicCast<const LegacyProtoParameters*>(parameters_.get());
+        legacy_params != nullptr) {
+      ABSL_ASSIGN_OR_RETURN(
+          const SerializationRegistry* registry,
+          internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
+      absl::StatusOr<std::unique_ptr<Parameters>> parsed =
+          registry->ParseParameters(legacy_params->Serialization());
+      if (parsed.ok()) {
+        parsed_parameters = *std::move(parsed);
+        effective_parameters = parsed_parameters.get();
+      } else if (parsed.status().code() != absl::StatusCode::kNotFound) {
+        return parsed.status();
+      }
+    }
+
     absl::optional<int> id_requirement =
-        parameters_->HasIdRequirement() ? std::make_optional(id) : std::nullopt;
+        effective_parameters->HasIdRequirement() ? std::make_optional(id)
+                                                 : std::nullopt;
     absl::StatusOr<std::unique_ptr<Key>> key =
-        internal::KeyGenConfigurationImpl::CreateKey(*parameters_,
+        internal::KeyGenConfigurationImpl::CreateKey(*effective_parameters,
                                                      id_requirement, config);
 
     if (!key.status().ok() &&

@@ -109,7 +109,6 @@ cc_library(
         "//tink:public_key_sign",
         "//tink:restricted_data",
         "//tink/config:tink_fips",
-        "//tink/internal:ec_util",
         "//tink/internal:fips_utils",
         "//tink/signature:ed25519_parameters",
         "//tink/signature:ed25519_private_key",
@@ -121,6 +120,7 @@ cc_library(
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:str_format",
         "@abseil-cpp//absl/strings:string_view",
+        "@boringssl//:crypto",
     ],
 )
 

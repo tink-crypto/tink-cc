@@ -103,12 +103,12 @@ tink_cc_library(
     absl::statusor
     absl::str_format
     absl::string_view
+    tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::restricted_data
     tink::config::tink_fips
-    tink::internal::ec_util
     tink::internal::fips_utils
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key

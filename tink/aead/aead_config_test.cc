@@ -879,7 +879,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoParamsSerializationRegistered) {
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
   google::crypto::tink::KmsAeadKeyFormat key_format;
   key_format.set_key_uri("key_uri");
-  key_format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format.SerializeToString(key_template.mutable_value()));
 
   absl::StatusOr<std::unique_ptr<Parameters>> proto_parameters =
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
@@ -917,7 +917,7 @@ TEST_F(AeadConfigTest, KmsAeadProtoKeySerializationRegistered) {
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
   google::crypto::tink::KmsAeadKeyFormat key_format;
   key_format.set_key_uri("key_uri");
-  key_format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format.SerializeToString(key_template.mutable_value()));
 
   // NOTE: `KeyGenConfigAeadV0` does not support `KmsAeadKey`.
   ASSERT_THAT(Registry::RegisterKeyTypeManager(
@@ -997,7 +997,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoParamsSerializationRegistered) {
   google::crypto::tink::KmsEnvelopeAeadKeyFormat key_format;
   key_format.set_kek_uri("kek_uri");
   *key_format.mutable_dek_template() = GetXChaCha20Poly1305KeyTemplate();
-  key_format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format.SerializeToString(key_template.mutable_value()));
 
   absl::StatusOr<std::unique_ptr<Parameters>> proto_parameters =
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
@@ -1040,7 +1040,7 @@ TEST_F(AeadConfigTest, KmsEnvelopeAeadProtoKeySerializationRegistered) {
   google::crypto::tink::KmsEnvelopeAeadKeyFormat key_format;
   key_format.set_kek_uri("kek_uri");
   *key_format.mutable_dek_template() = GetXChaCha20Poly1305KeyTemplate();
-  key_format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format.SerializeToString(key_template.mutable_value()));
 
   // NOTE: `KeyGenConfigAeadV0` does not support `KmsEnvelopeAeadKey`.
   ASSERT_THAT(Registry::RegisterKeyTypeManager(

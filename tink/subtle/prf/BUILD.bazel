@@ -69,10 +69,10 @@ cc_test(
     deps = [
         ":hkdf_streaming_prf",
         "//tink:input_stream",
+        "//tink:secret_data",
         "//tink/config:tink_fips",
         "//tink/subtle",
         "//tink/util:input_stream_util",
-        "//tink/util:secret_data",
         "//tink/util:statusor",
         "//tink/util:test_matchers",
         "//tink/util:test_util",

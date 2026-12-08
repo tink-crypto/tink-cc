@@ -69,10 +69,10 @@ tink_cc_test(
     absl::status_matchers
     absl::string_view
     tink::core::input_stream
+    tink::core::secret_data
     tink::config::tink_fips
     tink::subtle::subtle
     tink::util::input_stream_util
-    tink::util::secret_data
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util

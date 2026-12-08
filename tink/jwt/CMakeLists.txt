@@ -160,7 +160,6 @@ tink_cc_library(
     tink::internal::boringssl
     tink::internal::bn_util
     tink::internal::ssl_unique_ptr
-    tink::proto::common_cc_proto
     tink::proto::jwt_ecdsa_cc_proto
     tink::proto::jwt_hmac_cc_proto
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto

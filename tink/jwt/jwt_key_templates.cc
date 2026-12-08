@@ -25,7 +25,6 @@
 #include "openssl/rsa.h"
 #include "tink/internal/bn_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
-#include "proto/common.pb.h"
 #include "proto/jwt_ecdsa.pb.h"
 #include "proto/jwt_hmac.pb.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
@@ -58,7 +57,7 @@ KeyTemplate* NewJwtHmacKeyTemplate(JwtHmacAlgorithm algorithm,
   JwtHmacKeyFormat key_format;
   key_format.set_key_size(key_size);
   key_format.set_algorithm(algorithm);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -70,7 +69,7 @@ KeyTemplate* NewJwtEcdsaKeyTemplate(JwtEcdsaAlgorithm algorithm,
   key_template->set_output_prefix_type(output_prefix_type);
   JwtEcdsaKeyFormat key_format;
   key_format.set_algorithm(algorithm);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -91,7 +90,7 @@ KeyTemplate* NewJwtRsaSsaPkcs1KeyTemplate(JwtRsaSsaPkcs1Algorithm algorithm,
       internal::BignumToString(e.get(), BN_num_bytes(e.get()));
   ABSL_CHECK_OK(e_str.status());
   key_format.set_public_exponent(*e_str);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -112,7 +111,7 @@ KeyTemplate* NewJwtRsaSsaPssKeyTemplate(JwtRsaSsaPssAlgorithm algorithm,
       internal::BignumToString(e.get(), BN_num_bytes(e.get()));
   ABSL_CHECK_OK(e_str.status());
   key_format.set_public_exponent(*e_str);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

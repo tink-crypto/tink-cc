@@ -111,7 +111,6 @@ cc_library(
     hdrs = ["jwt_key_templates.h"],
     visibility = ["//visibility:public"],
     deps = [
-        "//proto:common_cc_proto",
         "//proto:jwt_ecdsa_cc_proto",
         "//proto:jwt_hmac_cc_proto",
         "//proto:jwt_rsa_ssa_pkcs1_cc_proto",

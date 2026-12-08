@@ -1458,6 +1458,7 @@ tink_cc_library(
     tink::signature::internal::ecdsa_sign_boringssl
     tink::signature::internal::ecdsa_verify_boringssl
     tink::signature::internal::ed25519_proto_serialization_impl
+    tink::signature::internal::ed25519_sign_boringssl
     tink::signature::internal::ml_dsa_chunked_prehash_boringssl
     tink::signature::internal::ml_dsa_prehash_boringssl
     tink::signature::internal::ml_dsa_proto_serialization
@@ -1517,7 +1518,6 @@ tink_cc_library(
     tink::signature::sign_prehash
     tink::signature::slh_dsa_private_key
     tink::signature::slh_dsa_public_key
-    tink::subtle::ed25519_sign_boringssl
     tink::subtle::ed25519_verify_boringssl
 )
 
@@ -1957,6 +1957,7 @@ tink_cc_library(
   DEPS
     tink::signature::internal::composite_ml_dsa_util_boringssl
     tink::signature::internal::ecdsa_sign_boringssl
+    tink::signature::internal::ed25519_sign_boringssl
     tink::signature::internal::ml_dsa_sign_boringssl
     tink::signature::internal::rsa_ssa_pss_sign_boringssl
     absl::status
@@ -1972,7 +1973,6 @@ tink_cc_library(
     tink::signature::ed25519_private_key
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::rsa_ssa_pss_private_key
-    tink::subtle::ed25519_sign_boringssl
     tink::subtle::rsa_ssa_pkcs1_sign_boringssl
 )
 

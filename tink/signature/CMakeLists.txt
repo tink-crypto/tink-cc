@@ -190,21 +190,25 @@ tink_cc_library(
     ed25519_sign_key_manager.cc
     ed25519_sign_key_manager.h
   DEPS
+    tink::signature::ed25519_parameters
+    tink::signature::ed25519_private_key
+    tink::signature::ed25519_public_key
     tink::signature::ed25519_verify_key_manager
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     tink::core::private_key_type_manager
     tink::core::template_util
     tink::core::input_stream
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
     tink::core::public_key_sign
+    tink::core::restricted_data
     tink::internal::ec_util
-    tink::internal::safe_stringops
-    tink::internal::secret_buffer
-    tink::subtle::ed25519_sign_boringssl
+    tink::signature::internal::ed25519_sign_boringssl
     tink::util::constants
-    tink::util::enums
     tink::util::errors
     tink::util::input_stream_util
     tink::util::protobuf_helper
@@ -545,6 +549,7 @@ tink_cc_library(
     tink::signature::ed25519_public_key
     tink::signature::signature_private_key
     absl::status
+    absl::status_macros
     absl::statusor
     absl::string_view
     tink::internal::boringssl
@@ -554,9 +559,6 @@ tink_cc_library(
     tink::core::restricted_data
     tink::core::rtti
     tink::internal::ec_util
-    tink::util::secret_data
-    tink::util::status
-    tink::util::statusor
 )
 
 tink_cc_library(
@@ -924,17 +926,9 @@ tink_cc_test(
     tink::signature::ed25519_verify_key_manager
     GTest::gmock
     absl::status_matchers
-    absl::strings
+    absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
-    tink::core::registry
-    tink::subtle::ed25519_sign_boringssl
-    tink::util::enums
-    tink::util::secret_data
-    tink::util::status
-    tink::util::statusor
-    tink::util::test_matchers
-    tink::util::test_util
     tink::proto::ed25519_cc_proto
     tink::proto::tink_cc_proto
 )
@@ -1042,7 +1036,6 @@ tink_cc_test(
     tink::signature::signature_config
     GTest::gmock
     absl::flat_hash_set
-    absl::memory
     absl::status
     absl::status_matchers
     tink::core::key_status

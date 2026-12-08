@@ -20,6 +20,7 @@
 #include <optional>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/strings/string_view.h"
 #include "openssl/crypto.h"
 #include "tink/insecure_secret_key_access.h"
@@ -30,9 +31,6 @@
 #include "tink/rtti.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_public_key.h"
-#include "tink/util/secret_data.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -48,6 +46,7 @@ absl::StatusOr<Ed25519PrivateKey> Ed25519PrivateKey::Create(
   absl::StatusOr<std::unique_ptr<internal::Ed25519Key>> key_pair =
       internal::NewEd25519Key(
           private_key_bytes.Get(InsecureSecretKeyAccess::Get()));
+  ABSL_RETURN_IF_ERROR(key_pair.status());
   absl::string_view expected_public_key = public_key.GetPublicKeyBytes(token);
   if (CRYPTO_memcmp(expected_public_key.data(), (*key_pair)->public_key.data(),
                     32) != 0) {

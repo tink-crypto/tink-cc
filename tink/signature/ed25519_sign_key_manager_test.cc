@@ -23,7 +23,6 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/container/flat_hash_set.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "tink/config/global_registry.h"
@@ -154,6 +153,32 @@ TEST(Ed25519SignKeyManagerTest, CreateDifferentKey) {
   EXPECT_THAT(direct_verifier_or.value()->Verify(
                   signer_or.value()->Sign(message).value(), message),
               Not(IsOk()));
+}
+
+TEST(Ed25519SignKeyManagerTest, CreateMissingPublicKeyFails) {
+  absl::StatusOr<Ed25519PrivateKeyProto> key =
+      Ed25519SignKeyManager().CreateKey(Ed25519KeyFormat());
+  ASSERT_THAT(key, IsOk());
+  key->clear_public_key();
+
+  EXPECT_THAT(
+      Ed25519SignKeyManager().GetPrimitive<PublicKeySign>(*key).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(Ed25519SignKeyManagerTest, CreateMismatchedPublicKeyFails) {
+  absl::StatusOr<Ed25519PrivateKeyProto> key =
+      Ed25519SignKeyManager().CreateKey(Ed25519KeyFormat());
+  ASSERT_THAT(key, IsOk());
+  absl::StatusOr<Ed25519PrivateKeyProto> other_key =
+      Ed25519SignKeyManager().CreateKey(Ed25519KeyFormat());
+  ASSERT_THAT(other_key, IsOk());
+
+  *key->mutable_public_key() = other_key->public_key();
+
+  EXPECT_THAT(
+      Ed25519SignKeyManager().GetPrimitive<PublicKeySign>(*key).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(Ed25519SignKeyManagerTest, DeriveKey) {

@@ -33,11 +33,11 @@
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/composite_ml_dsa_util_boringssl.h"
 #include "tink/signature/internal/ecdsa_sign_boringssl.h"
+#include "tink/signature/internal/ed25519_sign_boringssl.h"
 #include "tink/signature/internal/ml_dsa_sign_boringssl.h"
 #include "tink/signature/internal/rsa_ssa_pss_sign_boringssl.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
-#include "tink/subtle/ed25519_sign_boringssl.h"
 #include "tink/subtle/rsa_ssa_pkcs1_sign_boringssl.h"
 
 namespace crypto {
@@ -56,7 +56,7 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> GetClassicalPublicKeySign(
         return absl::InvalidArgumentError(
             "Classical private key is not an Ed25519 private key.");
       }
-      return subtle::Ed25519SignBoringSsl::New(*classical_private_key);
+      return internal::NewEd25519SignBoringSsl(*classical_private_key);
     }
     case CompositeMlDsaParameters::ClassicalAlgorithm::kEcdsaP256:
     case CompositeMlDsaParameters::ClassicalAlgorithm::kEcdsaP384:

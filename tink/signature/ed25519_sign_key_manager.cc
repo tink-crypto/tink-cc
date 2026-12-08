@@ -16,36 +16,32 @@
 
 #include "tink/signature/ed25519_sign_key_manager.h"
 
-#include <cstdint>
 #include <memory>
-#include <utility>
+#include <optional>
 
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/input_stream.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_util.h"
-#include "tink/internal/safe_stringops.h"
-#include "tink/internal/secret_buffer.h"
+#include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
+#include "tink/restricted_data.h"
+#include "tink/signature/ed25519_parameters.h"
+#include "tink/signature/ed25519_private_key.h"
+#include "tink/signature/ed25519_public_key.h"
 #include "tink/signature/ed25519_verify_key_manager.h"
-#include "tink/subtle/ed25519_sign_boringssl.h"
-#include "tink/util/enums.h"
-#include "tink/util/errors.h"
+#include "tink/signature/internal/ed25519_sign_boringssl.h"
 #include "tink/util/input_stream_util.h"
-#include "tink/util/protobuf_helper.h"
 #include "tink/util/secret_data.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 #include "tink/util/validation.h"
 #include "proto/ed25519.pb.h"
 
 namespace crypto {
 namespace tink {
 
-using ::crypto::tink::internal::SecretBuffer;
 using ::google::crypto::tink::Ed25519KeyFormat;
 using Ed25519PrivateKeyProto = ::google::crypto::tink::Ed25519PrivateKey;
 
@@ -73,21 +69,21 @@ absl::StatusOr<Ed25519PrivateKeyProto> Ed25519SignKeyManager::CreateKey(
 absl::StatusOr<std::unique_ptr<PublicKeySign>>
 Ed25519SignKeyManager::PublicKeySignFactory::Create(
     const Ed25519PrivateKeyProto& private_key) const {
-  // BoringSSL expects a 64-byte private key which contains the public key as a
-  // suffix.
-  SecretBuffer sk(private_key.key_value().size() +
-                  private_key.public_key().key_value().size());
-  internal::SafeMemCopy(
-      sk.data(),
-      reinterpret_cast<const uint8_t*>(private_key.key_value().data()),
-      private_key.key_value().size());
-  internal::SafeMemCopy(sk.data() + private_key.key_value().size(),
-                        reinterpret_cast<const uint8_t*>(
-                            private_key.public_key().key_value().data()),
-                        private_key.public_key().key_value().size());
-
-  return subtle::Ed25519SignBoringSsl::New(
-      SecretData(std::move(sk)));
+  ABSL_ASSIGN_OR_RETURN(
+      Ed25519Parameters parameters,
+      Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix));
+  ABSL_ASSIGN_OR_RETURN(
+      Ed25519PublicKey public_key,
+      Ed25519PublicKey::Create(parameters, private_key.public_key().key_value(),
+                               /*id_requirement=*/std::nullopt,
+                               GetPartialKeyAccess()));
+  ABSL_ASSIGN_OR_RETURN(
+      Ed25519PrivateKey key,
+      Ed25519PrivateKey::Create(public_key,
+                                RestrictedData(private_key.key_value(),
+                                               InsecureSecretKeyAccess::Get()),
+                                GetPartialKeyAccess()));
+  return internal::NewEd25519SignBoringSsl(key);
 }
 
 absl::Status Ed25519SignKeyManager::ValidateKey(

@@ -239,7 +239,7 @@ EciesAeadHkdfParams CreateParams() {
   KeyTemplate key_template;
   key_template.set_type_url("type.googleapis.com/google.crypto.tink.AesGcmKey");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  EXPECT_TRUE(format.SerializeToString(key_template.mutable_value()));
   *dem_params.mutable_aead_dem() = key_template;
 
   EciesAeadHkdfParams params;

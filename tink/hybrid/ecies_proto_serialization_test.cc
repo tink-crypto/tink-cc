@@ -142,7 +142,7 @@ EciesAeadDemParams CreateAesGcmDemParams(int key_size_in_bytes) {
   KeyTemplate key_template;
   key_template.set_type_url("type.googleapis.com/google.crypto.tink.AesGcmKey");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  EXPECT_TRUE(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -157,7 +157,7 @@ EciesAeadDemParams CreateAes256SivDemParams() {
   KeyTemplate key_template;
   key_template.set_type_url("type.googleapis.com/google.crypto.tink.AesSivKey");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  EXPECT_TRUE(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -172,7 +172,7 @@ EciesAeadDemParams CreateXChaCha20Poly1305DemParams() {
   key_template.set_type_url(
       "type.googleapis.com/google.crypto.tink.XChaCha20Poly1305Key");
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  EXPECT_TRUE(format.SerializeToString(key_template.mutable_value()));
 
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
@@ -1644,7 +1644,7 @@ TEST(AeadDemTypeUrlExceptionTest, ParseWithInvalidUrl) {
   KeyTemplate key_template;
   key_template.set_type_url(invalid_aead_dem_type_url);
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
-  format.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(format.SerializeToString(key_template.mutable_value()));
   EciesAeadDemParams dem_params;
   *dem_params.mutable_aead_dem() = key_template;
 

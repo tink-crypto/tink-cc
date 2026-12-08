@@ -66,7 +66,7 @@ std::unique_ptr<KeyTemplate> NewEcdsaKeyTemplate(
   params->set_hash_type(hash_type);
   params->set_curve(curve_type);
   params->set_encoding(encoding);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -94,7 +94,7 @@ std::unique_ptr<KeyTemplate> NewRsaSsaPkcs1KeyTemplate(HashType hash_type,
       internal::BignumToString(e.get(), BN_num_bytes(e.get()));
   ABSL_CHECK_OK(public_exponent_str.status());
   key_format.set_public_exponent(*public_exponent_str);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -119,7 +119,7 @@ std::unique_ptr<KeyTemplate> NewRsaSsaPssKeyTemplate(HashType sig_hash,
       internal::BignumToString(e.get(), BN_num_bytes(e.get()));
   ABSL_CHECK_OK(public_exponent_str.status());
   key_format.set_public_exponent(*public_exponent_str);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

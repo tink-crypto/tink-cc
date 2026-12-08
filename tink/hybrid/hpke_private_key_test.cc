@@ -64,7 +64,9 @@ using ::crypto::tink::internal::XWingSecretValue;
 using ::testing::Eq;
 using ::testing::IsNull;
 using ::testing::NotNull;
+using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
+using ::testing::Values;
 using ::testing::ValuesIn;
 
 using HpkePrivateKeyTest = TestWithParam<HpkeNistCurveTestCase>;
@@ -197,6 +199,71 @@ TEST_P(HpkeMlKemPrivateKeyTest, CreateMlKemPrivateKey) {
   EXPECT_THAT(private_key->GetOutputPrefix(), Eq(""));
   EXPECT_THAT(private_key->GetPrivateKeyBytes(GetPartialKeyAccess()),
               Eq(key_pair_bytes.private_key_bytes));
+}
+
+struct XWingVariantTestCase {
+  std::string test_name;
+  HpkeParameters::Variant variant;
+  std::optional<int> id_requirement;
+  std::string output_prefix;
+};
+
+using HpkeXWingFromParametersTest = TestWithParam<XWingVariantTestCase>;
+
+INSTANTIATE_TEST_SUITE_P(
+    HpkeXWingFromParametersTestSuite, HpkeXWingFromParametersTest,
+    Values(
+        XWingVariantTestCase{
+            /*test_name=*/"NoPrefix",
+            /*variant=*/HpkeParameters::Variant::kNoPrefix,
+            /*id_requirement=*/std::nullopt,
+            /*output_prefix=*/"",
+        },
+        XWingVariantTestCase{
+            /*test_name=*/"Tink",
+            /*variant=*/HpkeParameters::Variant::kTink,
+            /*id_requirement=*/0x01020304,
+            /*output_prefix=*/"\x01\x01\x02\x03\x04",
+        },
+        XWingVariantTestCase{
+            /*test_name=*/"Crunchy",
+            /*variant=*/HpkeParameters::Variant::kCrunchy,
+            /*id_requirement=*/0x01020304,
+            /*output_prefix=*/std::string("\x00\x01\x02\x03\x04", 5),
+        }),
+    [](const TestParamInfo<HpkeXWingFromParametersTest::ParamType>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(HpkeXWingFromParametersTest, CreateXWingPrivateKeyFromParameters) {
+  XWingVariantTestCase test_case = GetParam();
+
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetVariant(test_case.variant)
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  RestrictedData private_key_bytes = XWingSecretValue();
+  absl::StatusOr<HpkePrivateKey> private_key = HpkePrivateKey::Create(
+      *params, private_key_bytes, test_case.id_requirement,
+      GetPartialKeyAccess());
+  ASSERT_THAT(private_key, IsOk());
+
+  absl::StatusOr<HpkePublicKey> expected_public_key = HpkePublicKey::Create(
+      *params, XWingPublicValue(), test_case.id_requirement,
+      GetPartialKeyAccess());
+  ASSERT_THAT(expected_public_key, IsOk());
+
+  EXPECT_THAT(private_key->GetParameters(), Eq(*params));
+  EXPECT_THAT(private_key->GetIdRequirement(), Eq(test_case.id_requirement));
+  EXPECT_THAT(private_key->GetPublicKey(), Eq(*expected_public_key));
+  EXPECT_THAT(private_key->GetOutputPrefix(), Eq(test_case.output_prefix));
+  EXPECT_THAT(private_key->GetPrivateKeyBytes(GetPartialKeyAccess()),
+              Eq(private_key_bytes));
 }
 
 TEST_P(HpkePrivateKeyTest, CreateMismatchedNistCurveKeyPairFails) {
@@ -436,6 +503,131 @@ TEST_P(HpkeMlKemPrivateKeyTest,
                                      GetPartialKeyAccess())
                   .status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HpkePrivateKeyTest,
+     CreateXWingPrivateKeyFromParametersWithInvalidKeyLengthFails) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  RestrictedData expanded_private_key_bytes = RestrictedData(
+      absl::StrCat(
+          test::HexDecodeOrDie("00"),
+          XWingSecretValue().GetSecret(InsecureSecretKeyAccess::Get())),
+      InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(
+      HpkePrivateKey::Create(*params, expanded_private_key_bytes,
+                             /*id_requirement=*/std::nullopt,
+                             GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+
+  RestrictedData truncated_private_key_bytes(std::string(31, '\x01'),
+                                             InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(
+      HpkePrivateKey::Create(*params, truncated_private_key_bytes,
+                             /*id_requirement=*/std::nullopt,
+                             GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HpkePrivateKeyTest,
+     CreateXWingPrivateKeyFromParametersWithMismatchedIdRequirementFails) {
+  absl::StatusOr<HpkeParameters> no_prefix_params =
+      HpkeParameters::Builder()
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .Build();
+  ASSERT_THAT(no_prefix_params, IsOk());
+
+  EXPECT_THAT(HpkePrivateKey::Create(*no_prefix_params, XWingSecretValue(),
+                                     /*id_requirement=*/123,
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<HpkeParameters> tink_params =
+      HpkeParameters::Builder()
+          .SetVariant(HpkeParameters::Variant::kTink)
+          .SetKemId(HpkeParameters::KemId::kXWing)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .Build();
+  ASSERT_THAT(tink_params, IsOk());
+
+  EXPECT_THAT(HpkePrivateKey::Create(*tink_params, XWingSecretValue(),
+                                     /*id_requirement=*/std::nullopt,
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(HpkePrivateKeyTest, CreateNistCurvePrivateKeyFromParametersFails) {
+  HpkeNistCurveTestCase test_case = GetParam();
+
+  absl::StatusOr<HpkeParameters> params = HpkeParameters::Builder()
+                                              .SetVariant(test_case.variant)
+                                              .SetKemId(test_case.kem_id)
+                                              .SetKdfId(test_case.kdf_id)
+                                              .SetAeadId(test_case.aead_id)
+                                              .Build();
+  ASSERT_THAT(params, IsOk());
+
+  absl::StatusOr<HpkeKeyPairBytes> key_pair_bytes =
+      GetHpkeNistCurveKeyPairBytes(test_case.curve);
+  ASSERT_THAT(key_pair_bytes, IsOk());
+
+  EXPECT_THAT(
+      HpkePrivateKey::Create(*params, key_pair_bytes->private_key_bytes,
+                             test_case.id_requirement, GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kUnimplemented));
+}
+
+TEST(HpkePrivateKeyTest, CreateX25519PrivateKeyFromParametersFails) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .SetKemId(HpkeParameters::KemId::kDhkemX25519HkdfSha256)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kChaCha20Poly1305)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(HpkePrivateKey::Create(*params, X25519SecretValue(),
+                                     /*id_requirement=*/std::nullopt,
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kUnimplemented));
+}
+
+TEST_P(HpkeMlKemPrivateKeyTest, CreateMlKemPrivateKeyFromParametersFails) {
+  absl::StatusOr<HpkeParameters> params =
+      HpkeParameters::Builder()
+          .SetVariant(HpkeParameters::Variant::kNoPrefix)
+          .SetKemId(GetParam().kem_id)
+          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
+          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+
+  HpkeKeyPairBytes key_pair_bytes =
+      GetHpkeMlKemKeyPairBytes(GetParam().key_size);
+
+  EXPECT_THAT(HpkePrivateKey::Create(*params, key_pair_bytes.private_key_bytes,
+                                     /*id_requirement=*/std::nullopt,
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kUnimplemented));
 }
 
 TEST_P(HpkePrivateKeyTest, NistCurvePrivateKeyEquals) {

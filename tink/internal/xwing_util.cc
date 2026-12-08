@@ -25,6 +25,7 @@
 #include "openssl/bytestring.h"
 #include "openssl/xwing.h"
 #include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
@@ -77,10 +78,13 @@ absl::StatusOr<XWingKey> XWingKeyFromPrivateKey(const SecretData& private_key) {
       return absl::Status(absl::StatusCode::kInternal,
                           "XWING_parse_private_key failed");
     }
+    ScopedAssumeRegionCoreDumpSafe scope(key.public_key.data(),
+                                         key.public_key.size());
     if (!XWING_public_from_private(key.public_key.data(), &xwing_private_key)) {
       return absl::Status(absl::StatusCode::kInternal,
                           "XWING_public_from_private failed");
     }
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     CBB cbb;
     size_t size;
     if (!CBB_init_fixed(&cbb, xwing_priv_key_buffer.data(),

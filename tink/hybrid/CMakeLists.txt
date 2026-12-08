@@ -295,6 +295,7 @@ tink_cc_library(
     tink::hybrid::hybrid_private_key
     absl::log
     absl::status
+    absl::statusor
     absl::strings
     absl::str_format
     tink::internal::boringssl
@@ -312,7 +313,6 @@ tink_cc_library(
     tink::internal::ssl_unique_ptr
     tink::internal::xwing_util
     tink::subtle::common_enums
-    tink::util::statusor
 )
 
 tink_cc_library(

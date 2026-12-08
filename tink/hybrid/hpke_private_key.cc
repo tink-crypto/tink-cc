@@ -17,9 +17,11 @@
 #include "tink/hybrid/hpke_private_key.h"
 
 #include <memory>
+#include <optional>
 
 #include "absl/log/log.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
@@ -271,6 +273,37 @@ absl::StatusOr<HpkePrivateKey> HpkePrivateKey::Create(
     return key_pair_validation;
   }
   return HpkePrivateKey(public_key, private_key_bytes);
+}
+
+absl::StatusOr<HpkePrivateKey> HpkePrivateKey::Create(
+    const HpkeParameters& parameters, const RestrictedData& private_key_bytes,
+    std::optional<int> id_requirement, PartialKeyAccessToken token) {
+  if (parameters.GetKemId() != HpkeParameters::KemId::kXWing) {
+    return absl::Status(
+        absl::StatusCode::kUnimplemented,
+        "Creating an HPKE private key from parameters without a public key is "
+        "currently only supported for X-Wing.");
+  }
+  absl::Status key_length_validation = ValidatePrivateKeyLength(
+      parameters.GetKemId(), private_key_bytes.size());
+  if (!key_length_validation.ok()) {
+    return key_length_validation;
+  }
+  absl::StatusOr<internal::XWingKey> xwing_key =
+      internal::XWingKeyFromPrivateKey(
+          private_key_bytes.Get(InsecureSecretKeyAccess::Get()));
+  if (!xwing_key.ok()) {
+    return xwing_key.status();
+  }
+  absl::string_view public_key_bytes(
+      reinterpret_cast<const char*>(xwing_key->public_key.data()),
+      xwing_key->public_key.size());
+  absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
+      parameters, public_key_bytes, id_requirement, token);
+  if (!public_key.ok()) {
+    return public_key.status();
+  }
+  return HpkePrivateKey(*public_key, private_key_bytes);
 }
 
 bool HpkePrivateKey::operator==(const Key& other) const {

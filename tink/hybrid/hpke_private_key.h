@@ -18,7 +18,9 @@
 #define TINK_HYBRID_HPKE_PRIVATE_KEY_H_
 
 #include <memory>
+#include <optional>
 
+#include "absl/status/statusor.h"
 #include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hpke_public_key.h"
 #include "tink/hybrid/hybrid_private_key.h"
@@ -26,7 +28,6 @@
 #include "tink/partial_key_access_token.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -47,6 +48,12 @@ class HpkePrivateKey final : public HybridPrivateKey {
   static absl::StatusOr<HpkePrivateKey> Create(
       const HpkePublicKey& public_key, const RestrictedData& private_key_bytes,
       PartialKeyAccessToken token);
+
+  // Creates a new HPKE private key from `private_key_bytes` and `parameters`.
+  // Currently only supported for `HpkeParameters::KemId::kXWing`.
+  static absl::StatusOr<HpkePrivateKey> Create(
+      const HpkeParameters& parameters, const RestrictedData& private_key_bytes,
+      std::optional<int> id_requirement, PartialKeyAccessToken token);
 
   const RestrictedData& GetPrivateKeyBytes(PartialKeyAccessToken token) const {
     return private_key_bytes_;

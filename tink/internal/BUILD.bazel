@@ -1817,6 +1817,7 @@ cc_library(
     tags = ["requires_boringcrypto_update"],
     deps = [
         ":call_with_core_dump_protection",
+        ":dfsan_forwarders",
         ":secret_buffer",
         "//tink:secret_data",
         "//tink/util:secret_data",

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -521,6 +522,45 @@ TEST(ValidateTest, WrongCtOffset) {
   ASSERT_THAT(AesCtrHmacStreaming::New(params).status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("ciphertext_offset must be")));
+}
+
+TEST(ValidateTest, LargeCtOffset) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  // Segment size must exceed ciphertext_offset + header_size + tag_size.
+  AesCtrHmacStreaming::Params params = ValidParams();
+  params.ciphertext_segment_size = 256;
+  params.ciphertext_offset = std::numeric_limits<int>::max();
+  EXPECT_THAT(AesCtrHmacStreaming::New(params),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ciphertext_segment_size too small")));
+
+  params.ciphertext_segment_size = std::numeric_limits<int>::max();
+  EXPECT_THAT(AesCtrHmacStreaming::New(params),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ciphertext_segment_size too small")));
+}
+
+TEST(ValidateTest, ExtremeOutOfBoundsOffsetAndTagSize) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  // Negative ciphertext_offset is invalid (checked before segment size).
+  AesCtrHmacStreaming::Params neg_params = ValidParams();
+  neg_params.ciphertext_offset = std::numeric_limits<int>::min();
+  neg_params.tag_size = -100;
+  EXPECT_THAT(AesCtrHmacStreaming::New(neg_params),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ciphertext_offset must be non-negative")));
+
+  // tag_size exceeding the SHA-256 digest size (32 bytes) is invalid.
+  AesCtrHmacStreaming::Params large_tag_params = ValidParams();
+  large_tag_params.ciphertext_segment_size = 256;
+  large_tag_params.tag_size = std::numeric_limits<int>::max();
+  EXPECT_THAT(AesCtrHmacStreaming::New(large_tag_params),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("tag_size too big")));
 }
 
 TEST(ValidateTest, WrongTagSize) {

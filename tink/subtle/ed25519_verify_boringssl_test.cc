@@ -33,6 +33,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -84,7 +85,7 @@ TEST_F(Ed25519VerifyBoringSslTest, InvalidPublicKey) {
 TEST_F(Ed25519VerifyBoringSslTest, MessageEmptyVersusNullStringView) {
   const internal::SignatureTestVector& test_vector =
       internal::CreateEd25519EmptyMessageTestVector();
-  const Ed25519PrivateKey* typed_key = dynamic_cast<const Ed25519PrivateKey*>(
+  const Ed25519PrivateKey* typed_key = DynamicCast<const Ed25519PrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -208,7 +209,7 @@ using Ed25519VerifyBoringSslTestVectorTest =
 TEST_P(Ed25519VerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled()) {
     // Users wants FIPS, but Ed25519 is not FIPS.
@@ -225,7 +226,7 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
 TEST_P(Ed25519VerifyBoringSslTestVectorTest, DifferentMessageDoesNotVerify) {
   const internal::SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled()) {
     // Users wants FIPS, but Ed25519 is not FIPS.
@@ -245,7 +246,7 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest,
        DifferentFirstByteSignatureDoesNotVerify) {
   const internal::SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled()) {
     // Users wants FIPS, but Ed25519 is not FIPS.

@@ -42,6 +42,7 @@
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/util/test_util.h"
 
@@ -60,6 +61,7 @@ using ::crypto::tink::internal::wycheproof_testing::GetBytesFromHexValue;
 using ::crypto::tink::internal::wycheproof_testing::ReadTestVectorsV1;
 using ::testing::HasSubstr;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::StartsWith;
 using ::testing::Test;
 using ::testing::TestWithParam;
@@ -372,13 +374,15 @@ TEST(AesEaxBoringSslFipsTest, TestFipsOnly) {
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
   const AeadTestVector& test_vector256 =
       GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink);
-  EXPECT_THAT(subtle::AesEaxBoringSsl::New(
-                  dynamic_cast<const AesEaxKey&>(*test_vector128.aead_key))
-                  .status(),
+  const AesEaxKey* aes_eax_key128 =
+      DynamicCast<const AesEaxKey*>(test_vector128.aead_key.get());
+  ASSERT_THAT(aes_eax_key128, NotNull());
+  const AesEaxKey* aes_eax_key256 =
+      DynamicCast<const AesEaxKey*>(test_vector256.aead_key.get());
+  ASSERT_THAT(aes_eax_key256, NotNull());
+  EXPECT_THAT(subtle::AesEaxBoringSsl::New(*aes_eax_key128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(subtle::AesEaxBoringSsl::New(
-                  dynamic_cast<const AesEaxKey&>(*test_vector256.aead_key))
-                  .status(),
+  EXPECT_THAT(subtle::AesEaxBoringSsl::New(*aes_eax_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -393,9 +397,11 @@ class AesEaxBoringSslTestVectorTest : public TestWithParam<AeadTestVector> {
 
 TEST_P(AesEaxBoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -409,9 +415,11 @@ TEST_P(AesEaxBoringSslTestVectorTest, DecryptTestVectors) {
 
 TEST_P(AesEaxBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -421,7 +429,7 @@ TEST_P(AesEaxBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -454,14 +462,16 @@ TEST_F(AesEaxBoringSslTest,
        DecryptWithKeyFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
-  const size_t prefix_size = key.GetOutputPrefix().size();
+  const size_t prefix_size = key->GetOutputPrefix().size();
   const size_t min_ciphertext_size =
-      prefix_size + key.GetParameters().GetIvSizeInBytes() +
-      key.GetParameters().GetTagSizeInBytes();
+      prefix_size + key->GetParameters().GetIvSizeInBytes() +
+      key->GetParameters().GetTagSizeInBytes();
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {
     std::string modified_ciphertext = test_vector.ciphertext;

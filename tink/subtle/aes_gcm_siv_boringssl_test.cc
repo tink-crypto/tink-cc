@@ -33,6 +33,7 @@
 #include "tink/aead/internal/testing/aes_gcm_siv_test_vectors.h"
 #include "tink/aead/internal/wycheproof_aead.h"
 #include "tink/config/tink_fips.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
@@ -59,6 +60,7 @@ using ::crypto::tink::internal::GetAesGcmSivTestVector;
 using ::testing::AnyOf;
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 using ::testing::StartsWith;
 using ::testing::TestWithParam;
@@ -135,13 +137,15 @@ TEST(AesGcmSivBoringSslTest, TestFipsOnly) {
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
   const AeadTestVector& test_vector256 =
       GetAesGcmSivTestVector(32, AesGcmSivParameters::Variant::kTink);
-  EXPECT_THAT(AesGcmSivBoringSsl::New(
-                  dynamic_cast<const AesGcmSivKey&>(*test_vector128.aead_key))
-                  .status(),
+  const AesGcmSivKey* aes_gcm_siv_key128 =
+      DynamicCast<const AesGcmSivKey*>(test_vector128.aead_key.get());
+  ASSERT_THAT(aes_gcm_siv_key128, NotNull());
+  const AesGcmSivKey* aes_gcm_siv_key256 =
+      DynamicCast<const AesGcmSivKey*>(test_vector256.aead_key.get());
+  ASSERT_THAT(aes_gcm_siv_key256, NotNull());
+  EXPECT_THAT(AesGcmSivBoringSsl::New(*aes_gcm_siv_key128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(AesGcmSivBoringSsl::New(
-                  dynamic_cast<const AesGcmSivKey&>(*test_vector256.aead_key))
-                  .status(),
+  EXPECT_THAT(AesGcmSivBoringSsl::New(*aes_gcm_siv_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -156,9 +160,10 @@ class AesGcmSivBoringSslTestVectorTest : public TestWithParam<AeadTestVector> {
 
 TEST_P(AesGcmSivBoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -168,15 +173,16 @@ TEST_P(AesGcmSivBoringSslTestVectorTest, DecryptTestVectors) {
 
 TEST_P(AesGcmSivBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -194,9 +200,10 @@ TEST(AesGcmSivBoringSslTest,
 
   const AeadTestVector& test_vector =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

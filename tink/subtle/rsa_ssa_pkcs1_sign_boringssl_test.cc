@@ -27,6 +27,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
@@ -52,7 +53,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1) {
 
   const internal::SignatureTestVector& test_vector =
       internal::Create2048BitsTestVector();
-  const auto* private_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* private_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -75,7 +76,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha384) {
     GTEST_SKIP() << "Test not run in FIPS-only mode";
   }
 
-  const auto* sha384_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* sha384_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       internal::GetRsaSsaPkcs1TestVector(
           2048, RsaSsaPkcs1Parameters::HashType::kSha384,
           RsaSsaPkcs1Parameters::Variant::kNoPrefix)
@@ -94,7 +95,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha384) {
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
 
-  const auto* sha256_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* sha256_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       internal::GetRsaSsaPkcs1TestVector(
           2048, RsaSsaPkcs1Parameters::HashType::kSha256,
           RsaSsaPkcs1Parameters::Variant::kNoPrefix)
@@ -111,7 +112,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha512) {
     GTEST_SKIP() << "Test not run in FIPS-only mode";
   }
 
-  const auto* sha512_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* sha512_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       internal::GetRsaSsaPkcs1TestVector(
           2048, RsaSsaPkcs1Parameters::HashType::kSha512,
           RsaSsaPkcs1Parameters::Variant::kNoPrefix)
@@ -130,7 +131,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, EncodesPkcs1WithSha512) {
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, "testdata"), IsOk());
 
-  const auto* sha384_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* sha384_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       internal::GetRsaSsaPkcs1TestVector(
           2048, RsaSsaPkcs1Parameters::HashType::kSha384,
           RsaSsaPkcs1Parameters::Variant::kNoPrefix)
@@ -151,7 +152,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, TestFipsFailWithoutBoringCrypto) {
 
   const internal::SignatureTestVector& test_vector =
       internal::Create2048BitsTestVector();
-  const auto* private_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* private_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
   EXPECT_THAT(RsaSsaPkcs1SignBoringSsl::New(*private_key).status(),
@@ -165,7 +166,7 @@ TEST(RsaSsaPkcs1SignBoringSslTest, TestAllowedFipsModuli) {
 
   const internal::SignatureTestVector& test_vector =
       internal::Create3072BitsTestVector();
-  const auto* typed_key = dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+  const auto* typed_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   EXPECT_THAT(RsaSsaPkcs1SignBoringSsl::New(*typed_key).status(), IsOk());
@@ -178,7 +179,7 @@ using RsaSsaPkcs1SignBoringSSLTestVectorTest =
 TEST_P(RsaSsaPkcs1SignBoringSSLTestVectorTest, ComputeSignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&

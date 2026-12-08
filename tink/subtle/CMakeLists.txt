@@ -726,6 +726,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::aead::internal::wycheproof_aead
@@ -791,6 +792,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
@@ -884,6 +886,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -912,6 +915,7 @@ tink_cc_test(
     tink::core::ec_point
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::testing::wycheproof_util
@@ -939,6 +943,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::core::secret_data
     tink::config::tink_fips
     tink::internal::ec_util
@@ -964,6 +969,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::public_key_verify
+    tink::core::rtti
     tink::config::tink_fips
     tink::internal::ec_util
     tink::internal::fips_utils
@@ -986,6 +992,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1008,6 +1015,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::aead
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::internal::wycheproof_aead
@@ -1064,6 +1072,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::aead
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::internal::wycheproof_aead
@@ -1204,6 +1213,7 @@ tink_cc_test(
     absl::string_view
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -1228,6 +1238,7 @@ tink_cc_test(
     tink::core::ec_point
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
@@ -1248,6 +1259,7 @@ tink_cc_test(
     absl::statusor
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1268,6 +1280,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1286,6 +1299,7 @@ tink_cc_test(
     absl::statusor
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
@@ -1306,6 +1320,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key

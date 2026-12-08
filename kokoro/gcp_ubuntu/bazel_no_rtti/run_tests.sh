@@ -84,35 +84,11 @@ readonly CACHE_FLAGS
 echo "---------- CHECKING RTTI TYPE IDS"
 ./tools/check_rtti_type_ids.sh tink
 
-# More targets will be added as -fno-rtti support expands, eventually replacing
-# this list with '...'.
-readonly TARGETS=(
-  "//tink:all"
-  "//tink/aead/..."
-  "//tink/config/..."
-  "//tink/daead/..."
-  "//tink/experimental/..."
-  "//tink/hybrid/..."
-  "//tink/internal/..."
-  "//tink/json/..."
-  "//tink/jwt/..."
-  "//tink/kem/..."
-  "//tink/keyderivation/..."
-  "//tink/mac/..."
-  "//tink/pem/..."
-  "//tink/prf/..."
-  "//tink/signature/..."
-  "//tink/streamingaead/..."
-  "//tink/subtle/prf/..."
-  "//tink/util/..."
-  "//tools/..."
-)
-
-# --nobuild_tests_only ensures non-test targets in TARGETS are built too.
+# --nobuild_tests_only ensures all non-test targets in '...' are built too.
 echo "---------- BUILDING AND TESTING WITH -fno-rtti"
 time bazelisk test --nobuild_tests_only \
   --cxxopt=-fno-rtti --cxxopt=-DTINK_USE_CUSTOM_RTTI \
-  "${CACHE_FLAGS[@]}" -- "${TARGETS[@]}"
+  "${CACHE_FLAGS[@]}" -- ...
 
 cd examples
 

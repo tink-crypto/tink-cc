@@ -25,6 +25,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
@@ -42,7 +43,7 @@ RsaSsaPkcs1PrivateKey GetPrivateKey(RsaSsaPkcs1Parameters::Variant variant) {
       internal::GetRsaSsaPkcs1TestVector(
           2048, RsaSsaPkcs1Parameters::HashType::kSha256, variant);
   const RsaSsaPkcs1PrivateKey* private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           test_vector.signature_private_key.get());
   ABSL_CHECK(private_key != nullptr)
       << "Selected test vector is not an RsaSsaPkcs1PrivateKey.";

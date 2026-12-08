@@ -28,6 +28,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -53,7 +54,7 @@ void EcdsaVerifyBenchmark(benchmark::State& state,
           EcdsaParameters::CurveType::kNistP256,
           EcdsaParameters::HashType::kSha256,
           EcdsaParameters::SignatureEncoding::kIeeeP1363, variant);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK(private_key != nullptr);
   absl::StatusOr<std::unique_ptr<EcdsaSignBoringSsl>> signer =
@@ -121,7 +122,7 @@ const EcdsaPrivateKey& GetPrivateKey(EcdsaParameters::CurveType curve) {
           curve, GetCurveConfig(curve).hash_type,
           EcdsaParameters::SignatureEncoding::kIeeeP1363,
           EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK(private_key != nullptr);
   return *private_key;

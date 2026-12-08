@@ -24,6 +24,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -56,7 +57,7 @@ const EcdsaPrivateKey& GetPrivateKey(
   }
   const internal::SignatureTestVector& test_vector =
       internal::GetEcdsaTestVector(curve, hash_type, encoding, variant);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK(private_key != nullptr)
       << "Selected test vector is not an EcdsaPrivateKey.";

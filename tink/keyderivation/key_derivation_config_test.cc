@@ -202,7 +202,7 @@ TEST_F(KeyDerivationConfigTest,
   key_template.set_type_url(kTypeUrl);
   key_template.set_output_prefix_type(
       derived_key_template.output_prefix_type());
-  key_format_proto.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format_proto.SerializeToString(key_template.mutable_value()));
 
   absl::StatusOr<std::unique_ptr<Parameters>> proto_parameters =
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
@@ -254,7 +254,7 @@ TEST_F(KeyDerivationConfigTest,
   key_template.set_type_url(kTypeUrl);
   key_template.set_output_prefix_type(
       derived_key_template.output_prefix_type());
-  key_format_proto.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format_proto.SerializeToString(key_template.mutable_value()));
 
   // NOTE: No key generation config available yet for PrfBasedDeriver keys.
   ASSERT_THAT(

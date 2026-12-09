@@ -62,6 +62,7 @@ tink_cc_library(
     tink::prf::aes_cmac_prf_key_manager
     tink::prf::hkdf_prf_key_manager
     tink::prf::hmac_prf_key_manager
+    absl::absl_check
     absl::memory
     tink::proto::aes_cmac_prf_cc_proto
     tink::proto::hkdf_prf_cc_proto

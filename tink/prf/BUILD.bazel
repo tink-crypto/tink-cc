@@ -71,6 +71,7 @@ cc_library(
         "//proto:hkdf_prf_cc_proto",
         "//proto:hmac_prf_cc_proto",
         "//proto:tink_cc_proto",
+        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/memory",
     ],
 )

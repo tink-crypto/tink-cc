@@ -26,6 +26,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "openssl/rand.h"
+#include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
@@ -70,8 +71,10 @@ uint8_t Random::GetRandomUInt8() { return GetRandomUint<uint8_t>(); }
 
 SecretData Random::GetRandomKeyBytes(size_t length) {
   internal::SecretBuffer buf(length, 0);
-  ABSL_CHECK_OK(GetRandomBytes(
-      absl::MakeSpan(reinterpret_cast<char*>(buf.data()), buf.size())));
+  int rand_result = internal::CallWithCoreDumpProtection(
+      [&]() { return RAND_bytes(buf.data(), buf.size()); });
+  ABSL_CHECK_GT(rand_result, 0)
+      << "RAND_bytes failed to generate " << buf.size() << " bytes";
   return SecretData(std::move(buf));
 }
 

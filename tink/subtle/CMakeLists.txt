@@ -388,6 +388,7 @@ tink_cc_library(
     absl::span
     tink::internal::boringssl
     tink::core::secret_data
+    tink::internal::call_with_core_dump_protection
     tink::internal::secret_buffer
     tink::util::secret_data
 )

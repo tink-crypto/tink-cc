@@ -523,7 +523,6 @@ tink_cc_test(
     config_2026_test.cc
   DEPS
     tink::keyderivation::internal::config_2026
-    tink::keyderivation::internal::key_gen_config_2026
     tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_test_vectors
     GTest::gmock
@@ -532,10 +531,8 @@ tink_cc_test(
     tink::core::configuration
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
-    tink::core::key_gen_configuration
     tink::core::parameters
     tink::internal::configuration_impl
-    tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
@@ -552,7 +549,6 @@ tink_cc_library(
     key_gen_config_2026.cc
     key_gen_config_2026.h
   DEPS
-    tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_key_creator
     tink::keyderivation::internal::prf_based_key_derivation_proto_serialization_impl
     absl::status
@@ -569,7 +565,6 @@ tink_cc_test(
     key_gen_config_2026_test.cc
   DEPS
     tink::keyderivation::internal::key_gen_config_2026
-    tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_test_vectors
     GTest::gmock
     absl::status_matchers
@@ -579,7 +574,6 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::parameters
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization

@@ -25,7 +25,6 @@
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
-#include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/proto_key_serialization.h"
@@ -33,8 +32,6 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
-#include "tink/key_gen_configuration.h"
-#include "tink/keyderivation/internal/key_gen_config_2026.h"
 #include "tink/keyderivation/internal/prf_based_deriver_key_manager.h"
 #include "tink/keyderivation/internal/prf_based_key_derivation_test_vectors.h"
 #include "tink/keyderivation/keyset_deriver.h"
@@ -65,15 +62,8 @@ TEST(KeyDerivationV0Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddKeyDerivationKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(PrfBasedDeriverKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(PrfBasedDeriverKeyManager().get_key_type()),
+              IsOk());
 }
 
 TEST(KeyDerivationV0Test, SerializationRegistry) {

@@ -16,14 +16,11 @@
 
 #include "tink/keyderivation/internal/key_gen_config_2026.h"
 
-#include <memory>
-
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
-#include "tink/keyderivation/internal/prf_based_deriver_key_manager.h"
 #include "tink/keyderivation/internal/prf_based_key_derivation_key_creator.h"
 #include "tink/keyderivation/internal/prf_based_key_derivation_proto_serialization_impl.h"
 #include "tink/keyderivation/prf_based_key_derivation_parameters.h"
@@ -39,11 +36,8 @@ absl::Status AddKeyDerivationKeyGen2026(KeyGenConfiguration& config) {
   ABSL_RETURN_IF_ERROR(
       RegisterPrfBasedKeyDerivationProtoSerializationWithRegistry(
           *serialization_registry));
-  ABSL_RETURN_IF_ERROR(
-      KeyGenConfigurationImpl::AddKeyCreator<PrfBasedKeyDerivationParameters>(
-          CreatePrfBasedKeyDerivationKey, config));
-  return KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<PrfBasedDeriverKeyManager>(), config);
+  return KeyGenConfigurationImpl::AddKeyCreator<
+      PrfBasedKeyDerivationParameters>(CreatePrfBasedKeyDerivationKey, config);
 }
 
 }  // namespace internal

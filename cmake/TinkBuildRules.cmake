@@ -697,7 +697,7 @@ function(tink_cc_test)
   set(test_args "")
   # Make benchmarks run faster by default. Can always override via e.g.
   # `ctest -V -R 'benchmark'-- --benchmark_min_time=1s`.
-  if("benchmark::benchmark" IN_LIST arg_DEPS)
+  if("benchmark::benchmark_main" IN_LIST arg_DEPS)
     list(APPEND test_args "--benchmark_min_time=0.01s")
   endif()
 

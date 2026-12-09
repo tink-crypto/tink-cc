@@ -244,6 +244,7 @@ tink_cc_library(
     aes_gcm_boringssl.h
   DEPS
     absl::core_headers
+    absl::status
     absl::status_macros
     absl::statusor
     absl::strings
@@ -442,6 +443,7 @@ tink_cc_library(
     aes_gcm_siv_boringssl.cc
     aes_gcm_siv_boringssl.h
   DEPS
+    absl::status
     absl::status_macros
     absl::statusor
     tink::core::aead

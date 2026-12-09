@@ -16,10 +16,13 @@
 
 #include "tink/subtle/aes_gcm_siv_boringssl.h"
 
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
 
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/aead.h"
@@ -44,10 +47,13 @@ absl::StatusOr<std::unique_ptr<Aead>> AesGcmSivBoringSsl::New(
 
 absl::StatusOr<std::unique_ptr<Aead>> AesGcmSivBoringSsl::New(
     const SecretData& key) {
+  if (key.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::InvalidArgumentError("Key size too large");
+  }
   // CreateAesGcmSivAead already checks FIPS compatibility.
   ABSL_ASSIGN_OR_RETURN(
       AesGcmSivParameters parameters,
-      AesGcmSivParameters::Create(key.size(),
+      AesGcmSivParameters::Create(static_cast<int>(key.size()),
                                   AesGcmSivParameters::Variant::kNoPrefix));
   ABSL_ASSIGN_OR_RETURN(
       AesGcmSivKey aes_gcm_siv_key,

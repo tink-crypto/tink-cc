@@ -144,37 +144,106 @@ audit_library_symbols() {
       fi
       echo "Checking ${lib}..." >&2
 
-      # Keep only defined symbols (which have a hex address). On macOS, BSD `nm`
-      # prints weak Mach-O definitions as T/D/S, while `nm -m` ignores `-C`, so
-      # normalize `nm -m -g` (stripping Mach-O's leading `_`) and demangle with
-      # `c++filt -n` (macOS `c++filt` strips a leading `_` by default).
-      if [[ "${lib}" == *.so ]]; then
-        nm -D -C -g "${lib}"
-      elif [[ "$(uname -s)" == "Darwin" ]]; then
-        local -r lead='(\[[^]]*\] )*'
-        local -r trail='(\(automatically hidden\) |automatically hidden )?(\[[^]]*\] )*'
-        local -a darwin_sed_filters=()
-        if [[ "${lib}" == *.dylib ]]; then
-          darwin_sed_filters+=(
-            -e '/^([0-9a-fA-F]+ \([^)]*\)| +\(indirect\)) (\(alignment 2\^[0-9]+\) )?'"${lead}"'(weak )?private external /d'
-          )
+      local defined_flags='[^U]'
+      local weak_flags='[WwVvuCc]'
+      local all_flags='[A-Za-z]'
+
+      # Converts `nm` output from Darwin `-m` output to GNU nm-ish syntax.
+      #
+      # Note that this does not support demangled names, as it assumes names
+      # contain no whitespace.
+      #
+      # https://github.com/PureDarwin/PureDarwin/blob/main/tools/cctools/misc/nm.c
+      # `print_mach_symbols` generates the Darwin format, for reference.
+      local darwin_to_gnu
+      darwin_to_gnu() {
+        local is_dylib
+        is_dylib="$1"
+
+        local sed_args=()
+
+        # Initially, the line is always of the form:
+        #
+        #   <address|spaces> <flags> <raw symbol name><parentheticals>
+        #
+        # where <parentheticals> are one or more ' (' ... ')', and where
+        # whitespace may be repeated.
+
+        # Normalize whitespace.
+        sed_args+=(-e 's/[[:space:]]+/ /g')
+
+        # Drop lines without value. This strips undefined symbols (`N_UNDF`).
+        # Those are unlikely to cause clashes.
+        sed_args+=(-e '/^[0-9a-fA-F]+ /!d')
+
+        # Remove suffix parentheticals (e.g. for `N_INDR` symbols).
+        # This ensures the symbol name itself is the last word.
+        sed_args+=(-e 's/( \([^(]*\))+$//')
+
+        # Now the line is always of the form:
+        #
+        #   <address> <flags> <raw symbol name>
+
+        if $is_dylib; then
+          # When processing `.dylib` files, skip `private` symbols (`N_PEXT`)
+          # usually created by `-fvisibility=hidden`.
+          sed_args+=(-e '/ private /d')
         fi
-        darwin_sed_filters+=(
-          -e '/^$/d'
-          -e '/^[^ ].*:$/d'
-          -e '/^ +\((undefined|prebound undefined)\) /d'
-          -e '/^[0-9a-fA-F]+ \([^)]*\) '"${lead}"'non-external /d'
-          -e 's/^([0-9a-fA-F]+) \(common\) (\(alignment 2\^[0-9]+\) )?'"${lead}"'(private )?external '"${trail}"'_?/\1 C /p' -e 't'
-          -e 's/^([0-9a-fA-F]+) \([^)]*\) '"${lead}"'weak (private )?external '"${trail}"'_?/\1 W /p' -e 't'
-          -e 's/^([0-9a-fA-F]+) \([^)]*\) '"${lead}"'(private )?external '"${trail}"'_?/\1 T /p' -e 't'
-          -e 's/^ +\(indirect\) '"${lead}"'weak (private )?external '"${trail}"'_?([^ ]+)( \(for .*\))?$/0000000000000000 W \5/p' -e 't'
-          -e 's/^ +\(indirect\) '"${lead}"'(private )?external '"${trail}"'_?([^ ]+)( \(for .*\))?$/0000000000000000 T \5/p' -e 't'
-          -e 's/^/UNRECOGNIZED_NM_LINE ! /p'
-        )
-        nm -m -g "${lib}" | sed -nE "${darwin_sed_filters[@]}" | c++filt -n
-      else
-        nm -C -g "${lib}"
-      fi | { grep -E '^([0-9a-fA-F]+ [A-Za-z]|UNRECOGNIZED_NM_LINE !) ' || [[ $? -eq 1 ]]; } > "${tmp_syms}"
+
+        # Replace all the flags by a simple `T` for a strong symbol, by
+        # `W` for a weak one (`N_WEAK_DEF`) and `C` for a common one (`N_UNDF`
+        # with an address). This script does not care about any further
+        # properties, as private symbols are handled above and non-external
+        # symbols are already stripped by `-g`.
+        sed_args+=(-e '/ \(common\) / b common')
+        sed_args+=(-e '/ weak / b weak')
+        sed_args+=(  -e 's/ .* / T /')
+        sed_args+=(  -e 'b done')
+        sed_args+=(-e ':common')
+        sed_args+=(  -e 's/ .* / C /')
+        sed_args+=(  -e 'b done')
+        sed_args+=(-e ':weak')
+        sed_args+=(  -e 's/ .* / W /')
+        sed_args+=(-e ':done')
+
+        # Now the line is always of the form:
+        #
+        #   <address> <T|C|W> <raw symbol name>
+
+        # Remove leading underscores from symbol names to match Linux.
+        sed_args+=(-e 's/ _/ /g')
+
+        # Finally invoke `sed`.
+        sed -E "${sed_args[@]}"
+      }
+
+      # Common `nm` usage for ELF and Mach-O: use `-g` to show only symbols with
+      # external linkage, and `-C` to demangle C++ symbols.
+      case "$(uname -s):${lib##*.}" in
+        Darwin:a)
+          # As macOS's `nm` does not export weak symbol status, we must use `-m`
+          # and then convert the output.
+          nm -m -g -U "${lib}" | darwin_to_gnu false | c++filt -n
+          ;;
+        Darwin:dylib)
+          # As macOS's `nm` does not export weak symbol status, we must use `-m`
+          # and then convert the output.
+          nm -m -g -U "${lib}" | darwin_to_gnu true | c++filt -n
+          ;;
+        *:a)
+          # ELF static libraries.
+          nm -C -g "${lib}"
+          ;;
+        *:so)
+          # ELF shared libraries: use `-D` to read the `.dynsym` symbol table.
+          nm -C -g -D "${lib}"
+          ;;
+        *)
+          # This shouldn't happen due to the above `find` expression.
+          echo "ERROR: No way to handle ${lib} on $(uname -s)." >&2
+          exit 1
+          ;;
+      esac | { grep -E "^[0-9a-fA-F]+ ${defined_flags} " || [[ $? -eq 1 ]]; } > "${tmp_syms}"
 
       if ! grep -qE '^[0-9a-fA-F]+ [A-Za-z] (.*[^[:alnum:]_])?crypto::tink::' "${tmp_syms}"; then
         echo "ERROR: No crypto::tink:: symbols found in ${lib}." >&2
@@ -182,18 +251,13 @@ audit_library_symbols() {
       fi
 
       if ! {
-        { grep -vE "^[0-9a-fA-F]+ [WVuC] ${weak_re}\$" "${tmp_syms}" || [[ $? -eq 1 ]]; } |
-        { grep -vE "^[0-9a-fA-F]+ [A-Za-z] ${strong_re}\$" || [[ $? -eq 1 ]]; } |
+        { grep -vE "^[0-9a-fA-F]+ ${weak_flags} ${weak_re}\$" "${tmp_syms}" || [[ $? -eq 1 ]]; } |
+        { grep -vE "^[0-9a-fA-F]+ ${all_flags} ${strong_re}\$" || [[ $? -eq 1 ]]; } |
         {
           local unexpected=0
           local unused_addr type sym strength
           while read -r unused_addr type sym; do
-            if [[ "${unused_addr}" == "UNRECOGNIZED_NM_LINE" ]]; then
-              echo "ERROR: Unrecognized nm output in ${lib}: ${sym}" >&2
-              unexpected=1
-              continue
-            fi
-            if [[ "${type}" == [WVuC] ]]; then
+            if [[ "${type}" =~ ${weak_flags} ]]; then
               strength="weak"
             else
               strength="strong"

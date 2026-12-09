@@ -361,13 +361,12 @@ tink_cc_test(
     GTest::gmock
     absl::status_matchers
     absl::statusor
-    tink::aead::aes_gcm_key_manager
-    tink::daead::aes_siv_key_manager
-    tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
-    tink::mac::hmac_key_manager
-    tink::prf::hmac_prf_key_manager
-    tink::signature::ed25519_verify_key_manager
+    tink::core::keyset_handle
+    tink::aead::aes_gcm_parameters
+    tink::daead::aes_siv_parameters
+    tink::mac::hmac_parameters
+    tink::prf::hmac_prf_parameters
+    tink::signature::predefined_signature_parameters
 )
 
 tink_cc_test(

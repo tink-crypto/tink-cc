@@ -44,6 +44,9 @@ struct TestCase {
   google::crypto::tink::HpkeKem kem_proto;
   HpkeKem kem_struct;
   uint16_t kem_id;
+  google::crypto::tink::HpkeKdf kdf_proto;
+  HpkeKdf kdf_struct;
+  uint16_t kdf_id;
 };
 
 using HpkeUtilBoringSslTest = TestWithParam<TestCase>;
@@ -51,21 +54,38 @@ using HpkeUtilBoringSslTest = TestWithParam<TestCase>;
 INSTANTIATE_TEST_SUITE_P(
     HpkeUtilBoringSslTestSuite, HpkeUtilBoringSslTest,
     Values(TestCase{google::crypto::tink::HpkeKem::DHKEM_P256_HKDF_SHA256,
-                    HpkeKem::kP256HkdfSha256, EVP_HPKE_DHKEM_P256_HKDF_SHA256},
+                    HpkeKem::kP256HkdfSha256, EVP_HPKE_DHKEM_P256_HKDF_SHA256,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA256,
+                    HpkeKdf::kHkdfSha256, EVP_HPKE_HKDF_SHA256},
+           TestCase{google::crypto::tink::HpkeKem::DHKEM_P256_HKDF_SHA256,
+                    HpkeKem::kP256HkdfSha256, EVP_HPKE_DHKEM_P256_HKDF_SHA256,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA384,
+                    HpkeKdf::kHkdfSha384, EVP_HPKE_HKDF_SHA384},
+           TestCase{google::crypto::tink::HpkeKem::DHKEM_P384_HKDF_SHA384,
+                    HpkeKem::kP384HkdfSha384, EVP_HPKE_DHKEM_P384_HKDF_SHA384,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA384,
+                    HpkeKdf::kHkdfSha384, EVP_HPKE_HKDF_SHA384},
            TestCase{google::crypto::tink::HpkeKem::DHKEM_X25519_HKDF_SHA256,
                     HpkeKem::kX25519HkdfSha256,
-                    EVP_HPKE_DHKEM_X25519_HKDF_SHA256},
+                    EVP_HPKE_DHKEM_X25519_HKDF_SHA256,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA256,
+                    HpkeKdf::kHkdfSha256, EVP_HPKE_HKDF_SHA256},
            TestCase{google::crypto::tink::HpkeKem::X_WING, HpkeKem::kXWing,
-                    EVP_HPKE_XWING},
+                    EVP_HPKE_XWING, google::crypto::tink::HpkeKdf::HKDF_SHA256,
+                    HpkeKdf::kHkdfSha256, EVP_HPKE_HKDF_SHA256},
            TestCase{google::crypto::tink::HpkeKem::ML_KEM768,
-                    HpkeKem::kMlKem768, EVP_HPKE_MLKEM768},
+                    HpkeKem::kMlKem768, EVP_HPKE_MLKEM768,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA256,
+                    HpkeKdf::kHkdfSha256, EVP_HPKE_HKDF_SHA256},
            TestCase{google::crypto::tink::HpkeKem::ML_KEM1024,
-                    HpkeKem::kMlKem1024, EVP_HPKE_MLKEM1024}));
+                    HpkeKem::kMlKem1024, EVP_HPKE_MLKEM1024,
+                    google::crypto::tink::HpkeKdf::HKDF_SHA256,
+                    HpkeKdf::kHkdfSha256, EVP_HPKE_HKDF_SHA256}));
 
 TEST_P(HpkeUtilBoringSslTest, ValidParamsFromProto) {
   TestCase test_case = GetParam();
   google::crypto::tink::HpkeParams params = CreateHpkeParams(
-      test_case.kem_proto, google::crypto::tink::HpkeKdf::HKDF_SHA256,
+      test_case.kem_proto, test_case.kdf_proto,
       google::crypto::tink::HpkeAead::AES_256_GCM);
 
   absl::StatusOr<const EVP_HPKE_KEM *> kem_from_enum =
@@ -79,7 +99,7 @@ TEST_P(HpkeUtilBoringSslTest, ValidParamsFromProto) {
 
   absl::StatusOr<const EVP_HPKE_KDF *> kdf = KdfParam(params);
   ASSERT_THAT(kdf, IsOk());
-  EXPECT_THAT(EVP_HPKE_KDF_id(*kdf), Eq(EVP_HPKE_HKDF_SHA256));
+  EXPECT_THAT(EVP_HPKE_KDF_id(*kdf), Eq(test_case.kdf_id));
 
   absl::StatusOr<const EVP_HPKE_AEAD *> aead = AeadParam(params);
   ASSERT_THAT(aead, IsOk());
@@ -88,7 +108,7 @@ TEST_P(HpkeUtilBoringSslTest, ValidParamsFromProto) {
 
 TEST_P(HpkeUtilBoringSslTest, ValidParamsFromStruct) {
   TestCase test_case = GetParam();
-  HpkeParams params = {test_case.kem_struct, HpkeKdf::kHkdfSha256,
+  HpkeParams params = {test_case.kem_struct, test_case.kdf_struct,
                        HpkeAead::kAes256Gcm};
 
   absl::StatusOr<const EVP_HPKE_KEM *> kem_from_proto = KemParam(params);
@@ -97,7 +117,7 @@ TEST_P(HpkeUtilBoringSslTest, ValidParamsFromStruct) {
 
   absl::StatusOr<const EVP_HPKE_KDF *> kdf = KdfParam(params);
   ASSERT_THAT(kdf, IsOk());
-  EXPECT_THAT(EVP_HPKE_KDF_id(*kdf), Eq(EVP_HPKE_HKDF_SHA256));
+  EXPECT_THAT(EVP_HPKE_KDF_id(*kdf), Eq(test_case.kdf_id));
 
   absl::StatusOr<const EVP_HPKE_AEAD *> aead = AeadParam(params);
   ASSERT_THAT(aead, IsOk());

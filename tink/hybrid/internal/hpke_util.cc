@@ -48,6 +48,8 @@ absl::StatusOr<HpkeKem> HpkeKemProtoToEnum(google::crypto::tink::HpkeKem kem) {
       return HpkeKem::kX25519HkdfSha256;
     case google::crypto::tink::HpkeKem::DHKEM_P256_HKDF_SHA256:
       return HpkeKem::kP256HkdfSha256;
+    case google::crypto::tink::HpkeKem::DHKEM_P384_HKDF_SHA384:
+      return HpkeKem::kP384HkdfSha384;
     case google::crypto::tink::HpkeKem::X_WING:
       return HpkeKem::kXWing;
     case google::crypto::tink::HpkeKem::ML_KEM768:
@@ -65,6 +67,8 @@ absl::StatusOr<HpkeKdf> HpkeKdfProtoToEnum(google::crypto::tink::HpkeKdf kdf) {
   switch (kdf) {
     case google::crypto::tink::HpkeKdf::HKDF_SHA256:
       return HpkeKdf::kHkdfSha256;
+    case google::crypto::tink::HpkeKdf::HKDF_SHA384:
+      return HpkeKdf::kHkdfSha384;
     default:
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
@@ -142,6 +146,10 @@ absl::StatusOr<int32_t> HpkeEncapsulatedKeyLength(
       return internal::EcPointEncodingSizeInBytes(
           subtle::EllipticCurveType::NIST_P256,
           subtle::EcPointFormat::UNCOMPRESSED);
+    case google::crypto::tink::HpkeKem::DHKEM_P384_HKDF_SHA384:
+      return internal::EcPointEncodingSizeInBytes(
+          subtle::EllipticCurveType::NIST_P384,
+          subtle::EcPointFormat::UNCOMPRESSED);
     case google::crypto::tink::HpkeKem::X_WING:
       return kXWingEncapsulatedKeyLength;
     case google::crypto::tink::HpkeKem::ML_KEM768:
@@ -165,6 +173,10 @@ absl::StatusOr<int32_t> HpkeEncapsulatedKeyLength(
     case HpkeParameters::KemId::kDhkemP256HkdfSha256:
       return internal::EcPointEncodingSizeInBytes(
           subtle::EllipticCurveType::NIST_P256,
+          subtle::EcPointFormat::UNCOMPRESSED);
+    case HpkeParameters::KemId::kDhkemP384HkdfSha384:
+      return internal::EcPointEncodingSizeInBytes(
+          subtle::EllipticCurveType::NIST_P384,
           subtle::EcPointFormat::UNCOMPRESSED);
     case HpkeParameters::KemId::kXWing:
       return kXWingEncapsulatedKeyLength;

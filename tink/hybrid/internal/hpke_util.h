@@ -33,6 +33,7 @@ namespace internal {
 enum class HpkeKem {
   kUnknownKem = 0x0,
   kP256HkdfSha256 = 0x10,
+  kP384HkdfSha384 = 0x11,
   kX25519HkdfSha256 = 0x20,
   kXWing = 0x647a,
   kMlKem768 = 0x0041,
@@ -43,6 +44,7 @@ enum class HpkeKem {
 enum class HpkeKdf {
   kUnknownKdf = 0x0,
   kHkdfSha256 = 0x1,
+  kHkdfSha384 = 0x2,
 };
 
 // Values from https://www.rfc-editor.org/rfc/rfc9180.html#section-7.3.

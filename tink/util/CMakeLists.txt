@@ -250,6 +250,7 @@ tink_cc_library(
     absl::strings
     absl::span
     tink::core::input_stream
+    tink::internal::safe_stringops
     tink::internal::secret_buffer
 )
 

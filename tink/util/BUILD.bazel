@@ -295,6 +295,7 @@ cc_library(
         ":secret_data",
         ":statusor",
         "//tink:input_stream",
+        "//tink/internal:safe_stringops",
         "//tink/internal:secret_buffer",
         "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/status:statusor",

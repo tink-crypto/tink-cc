@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "absl/algorithm/container.h"
@@ -25,6 +26,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "tink/input_stream.h"
+#include "tink/internal/safe_stringops.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
@@ -53,9 +55,16 @@ absl::StatusOr<Result> ReadBytesFromStreamImpl(int num_bytes,
     int num_bytes_in_chunk = next_result.value();
     int num_bytes_to_copy =
         std::min(num_bytes - num_bytes_read, num_bytes_in_chunk);
-    absl::c_copy(absl::MakeSpan(reinterpret_cast<const char*>(buffer),
-                                num_bytes_to_copy),
-                 result.data() + num_bytes_read);
+    if constexpr (std::is_same_v<Result, SecretBuffer>) {
+      if (num_bytes_to_copy > 0) {
+        internal::SafeMemCopy(result.data() + num_bytes_read, buffer,
+                              num_bytes_to_copy);
+      }
+    } else {
+      absl::c_copy(absl::MakeSpan(reinterpret_cast<const char*>(buffer),
+                                  num_bytes_to_copy),
+                   result.data() + num_bytes_read);
+    }
     input_stream->BackUp(num_bytes_in_chunk - num_bytes_to_copy);
     num_bytes_read += num_bytes_to_copy;
   }

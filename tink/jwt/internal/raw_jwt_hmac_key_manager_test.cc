@@ -224,7 +224,7 @@ TEST(RawJwtHmacKeyManagerTest, GetPrimitiveFromNewKeysetHandle) {
   key_template.set_type_url(
       "type.googleapis.com/google.crypto.tink.JwtHmacKey");
   key_template.set_output_prefix_type(OutputPrefixType::RAW);
-  key_format.SerializeToString(key_template.mutable_value());
+  key_template.set_value(key_format.SerializeAsString());
 
   auto handle_result =
       KeysetHandle::GenerateNew(key_template, KeyGenConfigGlobalRegistry());

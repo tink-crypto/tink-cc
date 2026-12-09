@@ -94,7 +94,7 @@ KeyTemplate createTemplate(OutputPrefixType output_prefix) {
   JwtHmacKeyFormat key_format;
   key_format.set_key_size(32);
   key_format.set_algorithm(JwtHmacAlgorithm::HS256);
-  key_format.SerializeToString(key_template.mutable_value());
+  key_template.set_value(key_format.SerializeAsString());
   return key_template;
 }
 

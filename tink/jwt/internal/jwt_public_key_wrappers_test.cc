@@ -177,7 +177,7 @@ KeyTemplate CreateTemplate(OutputPrefixType output_prefix) {
   key_template.set_output_prefix_type(output_prefix);
   JwtEcdsaKeyFormat key_format;
   key_format.set_algorithm(JwtEcdsaAlgorithm::ES256);
-  key_format.SerializeToString(key_template.mutable_value());
+  key_template.set_value(key_format.SerializeAsString());
   return key_template;
 }
 

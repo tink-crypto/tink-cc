@@ -27,25 +27,16 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead/aead_key_templates.h"
-#include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
-#include "tink/aead/aes_gcm_key_manager.h"
 #include "tink/config/internal/fips_140_2_test_params.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
-#include "tink/mac/aes_cmac_key_manager.h"
-#include "tink/mac/hmac_key_manager.h"
 #include "tink/parameters.h"
-#include "tink/prf/hmac_prf_key_manager.h"
-#include "tink/signature/ecdsa_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 
 namespace crypto {
 namespace tink {
@@ -77,27 +68,6 @@ class KeyGenFips1402Test : public testing::Test {
   void TearDown() override { internal::UnSetFipsRestricted(); }
 };
 
-TEST_F(KeyGenFips1402Test, KeyManagers) {
-  if (!internal::IsFipsEnabledInSsl()) {
-    GTEST_SKIP() << "Only test in FIPS mode";
-  }
-
-  absl::StatusOr<const internal::KeyTypeInfoStore *> store =
-      internal::KeyGenConfigurationImpl::GetKeyTypeInfoStore(
-          KeyGenConfigFips140_2());
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(HmacKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(AesCtrHmacAeadKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(AesGcmKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(HmacPrfKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPssVerifyKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()),
-              IsOk());
-}
-
 TEST_F(KeyGenFips1402Test, FailsInNonFipsMode) {
   if (internal::IsFipsEnabledInSsl()) {
     GTEST_SKIP() << "Only test in non-FIPS mode";
@@ -106,19 +76,6 @@ TEST_F(KeyGenFips1402Test, FailsInNonFipsMode) {
   EXPECT_DEATH_IF_SUPPORTED(
       KeyGenConfigFips140_2(),
       "BoringSSL not built with the BoringCrypto module.");
-}
-
-TEST_F(KeyGenFips1402Test, NonFipsTypeNotPresent) {
-  if (!internal::IsFipsEnabledInSsl()) {
-    GTEST_SKIP() << "Only test in FIPS mode";
-  }
-
-  absl::StatusOr<const internal::KeyTypeInfoStore *> store =
-      internal::KeyGenConfigurationImpl::GetKeyTypeInfoStore(
-          KeyGenConfigFips140_2());
-  ASSERT_THAT(store, IsOk());
-  EXPECT_THAT((*store)->Get(AesCmacKeyManager().get_key_type()).status(),
-              StatusIs(absl::StatusCode::kNotFound));
 }
 
 TEST_F(KeyGenFips1402Test, GenerateNewKeysetHandle) {

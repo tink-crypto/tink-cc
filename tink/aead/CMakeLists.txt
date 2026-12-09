@@ -1911,8 +1911,9 @@ tink_cc_test(
   SRCS
     aead_benchmarks.cc
   DEPS
-    tink::aead::aead_config
     tink::aead::aead_key_templates
+    tink::aead::config_2026
+    tink::aead::key_gen_config_2026
     GTest::gmock
     absl::absl_check
     absl::statusor
@@ -1920,7 +1921,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::aead
     tink::core::keyset_handle
-    tink::config::global_registry
+    tink::proto::tink_cc_proto
 )
 
 tink_cc_library(

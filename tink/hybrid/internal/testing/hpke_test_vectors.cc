@@ -242,6 +242,28 @@ const HpkeTestVectorMap& CreateHpkeTestVectorsMap() {
                "b10da4286d4baf4641c38d509d28cb21c4694461ccd6258864c115cf17875f"
                "59b069dffc8427cfb7f277ed4e370ae78f916e22",
            })},
+          // DHKEM(P-384, HKDF-SHA384), HKDF-SHA256, AES-128-GCM, NO_PREFIX
+          // From Tink Java (HpkeTestUtil.java vector 1).
+          {{HpkeParameters::KemId::kDhkemP384HkdfSha384,
+            HpkeParameters::KdfId::kHkdfSha256,
+            HpkeParameters::AeadId::kAesGcm128,
+            HpkeParameters::Variant::kNoPrefix},
+           MakeHpkeTestVector(HpkeTestVectorParams{
+               /*kem_id=*/HpkeParameters::KemId::kDhkemP384HkdfSha384,
+               /*kdf_id=*/HpkeParameters::KdfId::kHkdfSha256,
+               /*aead_id=*/HpkeParameters::AeadId::kAesGcm128,
+               /*variant=*/HpkeParameters::Variant::kNoPrefix,
+               /*id_requirement=*/std::nullopt,
+               /*public_key_bytes=*/P384PointAsString(),
+               /*private_key_bytes=*/P384SecretValue(),
+               /*plaintext_hex=*/"01",
+               /*context_info_hex=*/"02",
+               /*ciphertext_hex=*/
+               "042bc538540f32860e18a5d49241179038d6edf31a1cf08009108146d70ab9"
+               "5503513af6220f542a6a4761d0cbdd5377a8b2f0b9205bb1b9985045c4f08e"
+               "6ed61a5087dbae277bc687ff3849f39709bcef934f6af240d3c8073c417bf6"
+               "8aea8815848264ffda1173abe9e43f37203bc4093c",
+           })},
           // DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM, NO_PREFIX
           // From RFC 9180, Appendix A.3.1 and Tink Java (HpkeTestUtil.java
           // vector 3).

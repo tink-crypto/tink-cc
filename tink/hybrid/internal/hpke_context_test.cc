@@ -57,6 +57,14 @@ INSTANTIATE_TEST_SUITE_P(
                       HpkeAead::kAes128Gcm},
            HpkeParams{HpkeKem::kP256HkdfSha256, HpkeKdf::kHkdfSha256,
                       HpkeAead::kChaCha20Poly1305},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha256,
+                      HpkeAead::kAes128Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kAes128Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kAes256Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kChaCha20Poly1305},
            HpkeParams{HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
                       HpkeAead::kAes128Gcm},
            HpkeParams{HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
@@ -317,8 +325,9 @@ TEST(SplitPayloadTest, InvalidKemFails) {
 
 TEST(SplitPayloadTest, PayloadShorterThanEncapsulatedKeyFails) {
   for (HpkeKem kem :
-       {HpkeKem::kP256HkdfSha256, HpkeKem::kX25519HkdfSha256, HpkeKem::kXWing,
-        HpkeKem::kMlKem768, HpkeKem::kMlKem1024}) {
+       {HpkeKem::kP256HkdfSha256, HpkeKem::kP384HkdfSha384,
+        HpkeKem::kX25519HkdfSha256, HpkeKem::kXWing, HpkeKem::kMlKem768,
+        HpkeKem::kMlKem1024}) {
     SCOPED_TRACE(absl::StrCat("kem = ", kem));
     EXPECT_THAT(SplitPayload(kem, "short").status(),
                 StatusIs(absl::StatusCode::kInvalidArgument,
@@ -345,6 +354,7 @@ TEST(SplitPayloadTest, SplitsAtEncapsulatedKeyLengthForEachKem) {
   };
   for (const KemEncodingLength& test_case : std::vector<KemEncodingLength>{
            {HpkeKem::kP256HkdfSha256, 65},
+           {HpkeKem::kP384HkdfSha384, 97},
            {HpkeKem::kX25519HkdfSha256, 32},
            {HpkeKem::kXWing, 1120},
            {HpkeKem::kMlKem768, 1088},

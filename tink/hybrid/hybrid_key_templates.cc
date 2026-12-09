@@ -282,5 +282,21 @@ const KeyTemplate& HybridKeyTemplates::HpkeP256HkdfSha256Aes128GcmRaw() {
   return *key_template;
 }
 
+// static
+const KeyTemplate& HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm() {
+  static const KeyTemplate* key_template =
+      NewHpkeKeyTemplate(HpkeKem::DHKEM_P384_HKDF_SHA384, HpkeKdf::HKDF_SHA384,
+                         HpkeAead::AES_256_GCM, OutputPrefixType::TINK);
+  return *key_template;
+}
+
+// static
+const KeyTemplate& HybridKeyTemplates::HpkeP384HkdfSha384Aes256GcmRaw() {
+  static const KeyTemplate* key_template =
+      NewHpkeKeyTemplate(HpkeKem::DHKEM_P384_HKDF_SHA384, HpkeKdf::HKDF_SHA384,
+                         HpkeAead::AES_256_GCM, OutputPrefixType::RAW);
+  return *key_template;
+}
+
 }  // namespace tink
 }  // namespace crypto

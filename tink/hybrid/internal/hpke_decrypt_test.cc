@@ -96,6 +96,14 @@ INSTANTIATE_TEST_SUITE_P(
                             HpkeKdf::HKDF_SHA256, HpkeAead::AES_128_GCM),
            CreateHpkeParams(HpkeKem::DHKEM_P256_HKDF_SHA256,
                             HpkeKdf::HKDF_SHA256, HpkeAead::CHACHA20_POLY1305),
+           CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+                            HpkeKdf::HKDF_SHA256, HpkeAead::AES_128_GCM),
+           CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+                            HpkeKdf::HKDF_SHA384, HpkeAead::AES_128_GCM),
+           CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+                            HpkeKdf::HKDF_SHA384, HpkeAead::AES_256_GCM),
+           CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+                            HpkeKdf::HKDF_SHA384, HpkeAead::CHACHA20_POLY1305),
            CreateHpkeParams(HpkeKem::DHKEM_X25519_HKDF_SHA256,
                             HpkeKdf::HKDF_SHA256, HpkeAead::AES_128_GCM),
            CreateHpkeParams(HpkeKem::DHKEM_X25519_HKDF_SHA256,
@@ -144,10 +152,10 @@ INSTANTIATE_TEST_SUITE_P(
                             HpkeKdf::KDF_UNKNOWN, HpkeAead::AES_128_GCM),
            CreateHpkeParams(HpkeKem::DHKEM_X25519_HKDF_SHA256,
                             HpkeKdf::HKDF_SHA256, HpkeAead::AEAD_UNKNOWN),
-           CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+           CreateHpkeParams(HpkeKem::DHKEM_P521_HKDF_SHA512,
                             HpkeKdf::HKDF_SHA256, HpkeAead::AES_128_GCM),
            CreateHpkeParams(HpkeKem::DHKEM_X25519_HKDF_SHA256,
-                            HpkeKdf::HKDF_SHA384, HpkeAead::AES_128_GCM)));
+                            HpkeKdf::HKDF_SHA512, HpkeAead::AES_128_GCM)));
 
 TEST_P(HpkeDecryptWithBadParamTest, BadParamsFails) {
   HpkeParams bad_params = GetParam();
@@ -302,37 +310,11 @@ TEST_P(HpkeDecryptTestVectorTest, DecryptDifferentContextInfoFails) {
 INSTANTIATE_TEST_SUITE_P(HpkeDecryptTestVectorTest, HpkeDecryptTestVectorTest,
                          testing::ValuesIn(internal::CreateHpkeTestVectors()));
 
-TEST(HpkeDecryptNewFromKeyObject, P384DoesNotWork) {
-  EXPECT_THAT(HpkeDecrypt::New(*GetHpkeNistCurveTestCase(
-                                    subtle::EllipticCurveType::NIST_P384)
-                                    .private_key),
-              Not(IsOk()));
-}
-
 TEST(HpkeDecryptNewFromKeyObject, P521DoesNotWork) {
   EXPECT_THAT(HpkeDecrypt::New(*GetHpkeNistCurveTestCase(
                                     subtle::EllipticCurveType::NIST_P521)
                                     .private_key),
               Not(IsOk()));
-}
-
-TEST(HpkeDecryptNewFromKeyObject, SHA384DoesNotWork) {
-  absl::StatusOr<HpkeParameters> parameters =
-      HpkeParameters::Builder()
-          .SetVariant(HpkeParameters::Variant::kNoPrefix)
-          .SetKemId(HpkeParameters::KemId::kDhkemP256HkdfSha256)
-          .SetKdfId(HpkeParameters::KdfId::kHkdfSha384)
-          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
-          .Build();
-  ASSERT_THAT(parameters, IsOk());
-  absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
-      *parameters, P256PointAsString(), /*id_requirement=*/std::nullopt,
-      GetPartialKeyAccess());
-  ASSERT_THAT(public_key, IsOk());
-  absl::StatusOr<HpkePrivateKey> private_key = HpkePrivateKey::Create(
-      *public_key, P256SecretValue(), GetPartialKeyAccess());
-  ASSERT_THAT(private_key, IsOk());
-  EXPECT_THAT(HpkeDecrypt::New(*private_key), Not(IsOk()));
 }
 
 TEST(HpkeDecryptNewFromKeyObject, SHA512DoesNotWork) {

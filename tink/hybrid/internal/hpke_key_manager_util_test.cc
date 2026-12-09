@@ -48,6 +48,10 @@ TEST(HpkeKeyManagerUtilTest, ValidateValidParamsSucceeds) {
                                               HpkeKdf::HKDF_SHA256,
                                               HpkeAead::AES_256_GCM)),
               IsOk());
+  ASSERT_THAT(ValidateParams(CreateHpkeParams(HpkeKem::DHKEM_P384_HKDF_SHA384,
+                                              HpkeKdf::HKDF_SHA384,
+                                              HpkeAead::AES_256_GCM)),
+              IsOk());
 }
 
 TEST(HpkeKeyManagerUtilTest, ValidateInvalidParamsFails) {

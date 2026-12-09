@@ -165,13 +165,15 @@ absl::StatusOr<std::unique_ptr<HybridDecrypt>> HpkeDecrypt::New(
     const SecretData& recipient_private_key, absl::string_view output_prefix) {
   HpkeKemProto kem = hpke_params.kem();
   if (kem != HpkeKemProto::DHKEM_P256_HKDF_SHA256 &&
+      kem != HpkeKemProto::DHKEM_P384_HKDF_SHA384 &&
       kem != HpkeKemProto::DHKEM_X25519_HKDF_SHA256 &&
       kem != HpkeKemProto::X_WING && kem != HpkeKemProto::ML_KEM768 &&
       kem != HpkeKemProto::ML_KEM1024) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Recipient private key has an unsupported KEM");
   }
-  if (hpke_params.kdf() != HpkeKdfProto::HKDF_SHA256) {
+  HpkeKdfProto kdf = hpke_params.kdf();
+  if (kdf != HpkeKdfProto::HKDF_SHA256 && kdf != HpkeKdfProto::HKDF_SHA384) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Recipient private key has an unsupported KDF");
   }

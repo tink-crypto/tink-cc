@@ -113,39 +113,11 @@ TEST(CreateHpkeHybridDecryptTest,
   }
 }
 
-TEST(CreateHpkeHybridDecryptTest, P384Fails) {
-  EXPECT_THAT(CreateHpkeHybridDecrypt(*GetHpkeNistCurveTestCase(
-                                           subtle::EllipticCurveType::NIST_P384)
-                                           .private_key)
-                  .status(),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-}
-
 TEST(CreateHpkeHybridDecryptTest, P521Fails) {
   EXPECT_THAT(CreateHpkeHybridDecrypt(*GetHpkeNistCurveTestCase(
                                            subtle::EllipticCurveType::NIST_P521)
                                            .private_key)
                   .status(),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-}
-
-TEST(CreateHpkeHybridDecryptTest, Sha384Fails) {
-  absl::StatusOr<HpkeParameters> parameters =
-      HpkeParameters::Builder()
-          .SetVariant(HpkeParameters::Variant::kNoPrefix)
-          .SetKemId(HpkeParameters::KemId::kDhkemP256HkdfSha256)
-          .SetKdfId(HpkeParameters::KdfId::kHkdfSha384)
-          .SetAeadId(HpkeParameters::AeadId::kAesGcm128)
-          .Build();
-  ASSERT_THAT(parameters, IsOk());
-  absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
-      *parameters, P256PointAsString(), /*id_requirement=*/std::nullopt,
-      GetPartialKeyAccess());
-  ASSERT_THAT(public_key, IsOk());
-  absl::StatusOr<HpkePrivateKey> private_key = HpkePrivateKey::Create(
-      *public_key, P256SecretValue(), GetPartialKeyAccess());
-  ASSERT_THAT(private_key, IsOk());
-  EXPECT_THAT(CreateHpkeHybridDecrypt(*private_key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 

@@ -244,6 +244,23 @@ class HybridKeyTemplates {
   //   - OutputPrefixType: RAW
   static const google::crypto::tink::KeyTemplate&
   HpkeP256HkdfSha256Aes128GcmRaw();
+
+  // Returns a KeyTemplate that generates new instances of
+  // HpkePrivateKey with the following parameters:
+  //   - KEM: ECDH over curve P-384 plus HKDF-SHA384
+  //   - KDF: HKDF-SHA384
+  //   - AEAD: AES-256-GCM
+  //   - OutputPrefixType: TINK
+  static const google::crypto::tink::KeyTemplate& HpkeP384HkdfSha384Aes256Gcm();
+
+  // Returns a KeyTemplate that generates new instances of
+  // HpkePrivateKey with the following parameters:
+  //   - KEM: ECDH over curve P-384 plus HKDF-SHA384
+  //   - KDF: HKDF-SHA384
+  //   - AEAD: AES-256-GCM
+  //   - OutputPrefixType: RAW
+  static const google::crypto::tink::KeyTemplate&
+  HpkeP384HkdfSha384Aes256GcmRaw();
 };
 
 }  // namespace tink

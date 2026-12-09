@@ -170,6 +170,7 @@ INSTANTIATE_TEST_SUITE_P(
     Hybrid2026KeyTypesTestSuite, Hybrid2026KeyTypesTest,
     Values(HybridKeyTemplates::EciesP256HkdfHmacSha256Aes128Gcm(),
            HybridKeyTemplates::HpkeP256HkdfSha256Aes128Gcm(),
+           HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm(),
            HybridKeyTemplates::HpkeX25519HkdfSha256Aes128Gcm()));
 
 TEST_P(Hybrid2026KeyTypesTest, GetPrimitive) {

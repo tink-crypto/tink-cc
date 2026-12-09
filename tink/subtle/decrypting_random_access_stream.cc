@@ -170,6 +170,11 @@ void DecryptingRandomAccessStream::InitializeIfNeeded()
   } else {
     segment_count_ = full_segment_count;
   }
+  if (segment_count_ <= 0) {
+    status_ = absl::Status(absl::StatusCode::kInvalidArgument,
+                           "ciphertext stream is too short");
+    return;
+  }
   // Tink supports up to 2^32 segments.
   if (segment_count_ - 1 > std::numeric_limits<uint32_t>::max()) {
     status_ = absl::Status(absl::StatusCode::kInvalidArgument,
@@ -256,13 +261,14 @@ absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
             position));
   }
 
-  auto pt_size_result = size();
-  if (pt_size_result.ok()) {
-    auto pt_size = pt_size_result.value();
-    if (position > pt_size) {
-      return absl::Status(absl::StatusCode::kOutOfRange,
-                          "position is larger than stream size");
-    }
+  absl::StatusOr<int64_t> pt_size_result = size();
+  if (!pt_size_result.ok()) {
+    return pt_size_result.status();
+  }
+  int64_t pt_size = pt_size_result.value();
+  if (position > pt_size) {
+    return absl::Status(absl::StatusCode::kOutOfRange,
+                        "position is larger than stream size");
   }
   auto ct_buffer_result = Buffer::New(ct_segment_size_);
   if (!ct_buffer_result.ok()) {
@@ -270,7 +276,17 @@ absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
                      "Invalid ciphertext segment size %d.", ct_segment_size_);
   }
   auto ct_buffer = std::move(ct_buffer_result.value());
+  // Zero-byte reads succeed immediately without decrypting any segments.
+  if (count == 0) {
+    return absl::OkStatus();
+  }
   std::vector<uint8_t> pt_segment;
+  // At EOF (with count > 0), authenticate the final segment and return
+  // OUT_OF_RANGE on success (GetSegmentNr(pt_size) may equal segment_count_).
+  if (position == pt_size) {
+    return ReadAndDecryptSegment(segment_count_ - 1, ct_buffer.get(),
+                                 &pt_segment);
+  }
   int remaining = count;
   int read_count = 0;
   int pt_offset = GetPlaintextOffset(position);
@@ -279,18 +295,22 @@ absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
     auto status =
         ReadAndDecryptSegment(segment_nr, ct_buffer.get(), &pt_segment);
     if (status.ok() || status.code() == absl::StatusCode::kOutOfRange) {
-      int pt_count = pt_segment.size() - pt_offset;
+      int pt_count =
+          std::max(0, static_cast<int>(pt_segment.size()) - pt_offset);
       int to_copy_count = std::min(pt_count, remaining);
       auto s = dest_buffer->set_size(read_count + to_copy_count);
       if (!s.ok()) return s;
-      std::memcpy(dest_buffer->get_mem_block() + read_count,
-                  pt_segment.data() + pt_offset, to_copy_count);
+      if (to_copy_count > 0) {
+        std::memcpy(dest_buffer->get_mem_block() + read_count,
+                    pt_segment.data() + pt_offset, to_copy_count);
+      }
       pt_offset = 0;
-      if (status.code() == absl::StatusCode::kOutOfRange &&
-          to_copy_count == pt_count)
-        return status;
       read_count += to_copy_count;
       remaining = count - dest_buffer->size();
+      if (status.code() == absl::StatusCode::kOutOfRange &&
+          to_copy_count == pt_count) {
+        return status;
+      }
     } else {  // some other error happened
       return status;
     }

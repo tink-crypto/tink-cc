@@ -24,6 +24,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -48,12 +49,17 @@ namespace subtle {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::TestRandomAccessStream;
 using ::crypto::tink::subtle::test::DummyStreamingAead;
 using ::crypto::tink::subtle::test::DummyStreamSegmentDecrypter;
+using ::crypto::tink::subtle::test::DummyStreamSegmentEncrypter;
 using ::crypto::tink::subtle::test::WriteToStream;
 using ::testing::HasSubstr;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 // A dummy RandomAccessStream that fakes its size.
 class DummyRandomAccessStream : public RandomAccessStream {
@@ -175,6 +181,38 @@ TEST(DecryptingRandomAccessStreamTest, TooManySegments) {
   EXPECT_EQ(absl::StatusCode::kInvalidArgument, result.status().code());
   EXPECT_THAT(std::string(result.status().message()),
               HasSubstr("too many segments"));
+}
+
+TEST(DecryptingRandomAccessStreamTest, ZeroCiphertextSize) {
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  constexpr int kPtSegmentSize = 50;
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> dec_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<DummyRandomAccessStream>(/*size=*/0, kCtOffset));
+  ASSERT_THAT(dec_stream, IsOk());
+
+  EXPECT_THAT((*dec_stream)->size(),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ciphertext stream is too short")));
+}
+
+TEST(DecryptingRandomAccessStreamTest, NegativeCiphertextSize) {
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  constexpr int kPtSegmentSize = 50;
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> dec_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<DummyRandomAccessStream>(/*size=*/-100, kCtOffset));
+  ASSERT_THAT(dec_stream, IsOk());
+
+  EXPECT_THAT((*dec_stream)->size(),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ciphertext stream is too short")));
 }
 
 TEST(DecryptingRandomAccessStreamTest, BasicDecryption) {
@@ -391,6 +429,123 @@ TEST(DecryptingRandomAccessStreamTest, NullCiphertextSource) {
   EXPECT_THAT(dec_stream_result.status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("cipertext_source must be non-null")));
+}
+
+struct PReadAtEofTestCase {
+  std::string test_name;
+  int pt_size;
+};
+
+using DecryptingRandomAccessStreamEofTest = TestWithParam<PReadAtEofTestCase>;
+
+TEST_P(DecryptingRandomAccessStreamEofTest,
+       PReadAtEofAuthenticatesFinalSegment) {
+  constexpr int kPtSegmentSize = 50;
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  const int pt_size = GetParam().pt_size;
+  DummyStreamingAead saead(kPtSegmentSize, kHeaderSize, kCtOffset);
+  std::string plaintext = subtle::Random::GetRandomBytes(pt_size);
+  std::string ciphertext =
+      GetCiphertext(&saead, plaintext, "some aad", kCtOffset);
+
+  absl::StatusOr<std::unique_ptr<util::Buffer>> buffer = util::Buffer::New(4);
+  ASSERT_THAT(buffer, IsOk());
+
+  // Valid ciphertext at EOF returns OUT_OF_RANGE with 0 bytes read.
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> valid_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<TestRandomAccessStream>(ciphertext));
+  ASSERT_THAT(valid_stream, IsOk());
+  EXPECT_THAT((*valid_stream)->size(), IsOkAndHolds(pt_size));
+  EXPECT_THAT((*valid_stream)->PRead(pt_size, 0, buffer->get()), IsOk());
+  EXPECT_THAT((*valid_stream)->PRead(pt_size, 4, buffer->get()),
+              StatusIs(absl::StatusCode::kOutOfRange));
+  EXPECT_EQ((*buffer)->size(), 0);
+
+  // Corrupted final segment tag at EOF must fail authentication.
+  std::string corrupted_ciphertext = ciphertext;
+  corrupted_ciphertext.back() ^= 0x01;
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> corrupted_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<TestRandomAccessStream>(corrupted_ciphertext));
+  ASSERT_THAT(corrupted_stream, IsOk());
+  EXPECT_THAT((*corrupted_stream)->PRead(pt_size, 4, buffer->get()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DecryptingRandomAccessStreamEofTests, DecryptingRandomAccessStreamEofTest,
+    Values(
+        // Empty stream (0B, single empty segment).
+        PReadAtEofTestCase{"EmptyStream", 0},
+        // Exact 2-full-segment stream (40B + 50B = 90B).
+        PReadAtEofTestCase{"ExactFullSegments", 90}),
+    [](const TestParamInfo<PReadAtEofTestCase>& info) {
+      return info.param.test_name;
+    });
+
+TEST(DecryptingRandomAccessStreamTest, PReadPastEndWithEmptyFinalSegment) {
+  constexpr int kPtSegmentSize = 50;
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  constexpr int kFirstPtSegmentSize = kPtSegmentSize - kHeaderSize - kCtOffset;
+
+  // Build a 2-segment ciphertext whose final segment has 0 plaintext bytes.
+  DummyStreamSegmentEncrypter encrypter(kPtSegmentSize, kHeaderSize, kCtOffset);
+  std::string plaintext = subtle::Random::GetRandomBytes(kFirstPtSegmentSize);
+  std::string ciphertext(encrypter.get_header().begin(),
+                         encrypter.get_header().end());
+  std::vector<uint8_t> ct_segment;
+  ASSERT_THAT(encrypter.EncryptSegment(
+                  std::vector<uint8_t>(plaintext.begin(), plaintext.end()),
+                  /*is_last_segment=*/false, &ct_segment),
+              IsOk());
+  ciphertext.append(reinterpret_cast<const char*>(ct_segment.data()),
+                    ct_segment.size());
+  ASSERT_THAT(
+      encrypter.EncryptSegment(/*plaintext=*/{}, /*is_last_segment=*/true,
+                               &ct_segment),
+      IsOk());
+  ciphertext.append(reinterpret_cast<const char*>(ct_segment.data()),
+                    ct_segment.size());
+
+  absl::StatusOr<std::unique_ptr<util::Buffer>> buffer =
+      util::Buffer::New(kFirstPtSegmentSize + 10);
+  ASSERT_THAT(buffer, IsOk());
+
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> valid_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<TestRandomAccessStream>(ciphertext));
+  ASSERT_THAT(valid_stream, IsOk());
+  EXPECT_THAT((*valid_stream)->size(), IsOkAndHolds(kFirstPtSegmentSize));
+  EXPECT_THAT(
+      (*valid_stream)->PRead(0, kFirstPtSegmentSize + 10, buffer->get()),
+      StatusIs(absl::StatusCode::kOutOfRange));
+  EXPECT_EQ(absl::string_view(
+                reinterpret_cast<const char*>((*buffer)->get_mem_block()),
+                (*buffer)->size()),
+            plaintext);
+
+  // Corrupted empty final segment tag must fail authentication when read past
+  // the first segment.
+  std::string corrupted_ciphertext = ciphertext;
+  corrupted_ciphertext.back() ^= 0x01;
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> corrupted_stream =
+      DecryptingRandomAccessStream::New(
+          std::make_unique<DummyStreamSegmentDecrypter>(
+              kPtSegmentSize, kHeaderSize, kCtOffset),
+          std::make_unique<TestRandomAccessStream>(corrupted_ciphertext));
+  ASSERT_THAT(corrupted_stream, IsOk());
+  EXPECT_THAT(
+      (*corrupted_stream)->PRead(0, kFirstPtSegmentSize + 10, buffer->get()),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

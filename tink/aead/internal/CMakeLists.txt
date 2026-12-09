@@ -439,6 +439,7 @@ tink_cc_test(
     tink::aead::x_aes_gcm_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::x_aes_gcm_test_vectors
+    tink::internal::fips_utils
     tink::subtle::random
 )
 
@@ -449,6 +450,7 @@ tink_cc_library(
     base_x_aes_gcm.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     absl::str_format
     absl::string_view
@@ -459,6 +461,7 @@ tink_cc_library(
     tink::core::secret_key_access_token
     tink::aead::x_aes_gcm_key
     tink::internal::call_with_core_dump_protection
+    tink::internal::fips_utils
     tink::internal::secret_buffer
     tink::internal::ssl_unique_ptr
     tink::util::secret_data
@@ -482,6 +485,8 @@ tink_cc_test(
     tink::core::secret_data
     tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::random
     tink::util::secret_data
     tink::util::test_util
@@ -534,6 +539,7 @@ tink_cc_test(
     tink::aead::x_aes_gcm_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::x_aes_gcm_test_vectors
+    tink::internal::fips_utils
     tink::subtle::random
     tink::subtle::subtle_util
     tink::util::secret_data

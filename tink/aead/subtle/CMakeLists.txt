@@ -280,6 +280,7 @@ tink_cc_test(
     tink::aead::x_aes_gcm_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::x_aes_gcm_test_vectors
+    tink::internal::fips_utils
 )
 
 tink_cc_library(
@@ -345,4 +346,5 @@ tink_cc_test(
     tink::aead::x_aes_gcm_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::x_aes_gcm_test_vectors
+    tink::internal::fips_utils
 )

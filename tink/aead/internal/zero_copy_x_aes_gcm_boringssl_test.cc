@@ -39,6 +39,7 @@
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
@@ -82,6 +83,9 @@ absl::StatusOr<XAesGcmKey> CreateKey(int salt_size) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, EncryptDecrypt) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
@@ -106,6 +110,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, EncryptDecrypt) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, EncryptWithInsufficientBufferSizeFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
@@ -122,6 +129,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, EncryptWithInsufficientBufferSizeFails) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithSmallCiphertextFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
@@ -138,6 +148,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithSmallCiphertextFails) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, MaxDecryptionSizeIsZeroOrPossitive) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
@@ -147,6 +160,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, MaxDecryptionSizeIsZeroOrPossitive) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithInsufficientBufferSizeFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
@@ -210,6 +226,9 @@ std::vector<XAesGcmTestVector> GetTestVectors() {
 }
 
 TEST_P(XAesGcmTestVectors, DecryptKnownTestVectors) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const XAesGcmTestVector& test_case = GetParam();
   absl::StatusOr<XAesGcmKey> key =
       CreateKey(test::HexDecodeOrDie(test_case.hex_key), kDefaultSaltSize);
@@ -238,6 +257,9 @@ INSTANTIATE_TEST_SUITE_P(
 using ZeroCopyXAesGcmBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, Decrypt) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -257,6 +279,9 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, Decrypt) {
 }
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -287,6 +312,9 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
        MaxEncryptionSizeEqualsCiphertextSize) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -300,6 +328,9 @@ TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
 
 TEST_P(ZeroCopyXAesGcmBoringSslTestVectorTest,
        MaxDecryptionSizeEqualsPlaintextSize) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -316,6 +347,9 @@ INSTANTIATE_TEST_SUITE_P(ZeroCopyXAesGcmBoringSslTestVectorTests,
                          ValuesIn(CreateXAesGcmTestVectors()));
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithBadPrefixFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
   const XAesGcmKey* key =
@@ -339,6 +373,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithBadPrefixFails) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithShortPrefixedCiphertextFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
   const XAesGcmKey* key =
@@ -361,6 +398,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithShortPrefixedCiphertextFails) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, EncryptOverlappingPlaintextCiphertextFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
   const XAesGcmKey* key =
@@ -383,6 +423,9 @@ TEST(XAesGcmBoringSslZeroCopyAead, EncryptOverlappingPlaintextCiphertextFails) {
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptOverlappingPlaintextCiphertextFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
   const XAesGcmKey* key =

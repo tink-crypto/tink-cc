@@ -30,6 +30,7 @@
 #include "tink/aead/internal/testing/x_aes_gcm_test_vectors.h"
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/rtti.h"
 
 namespace crypto {
@@ -50,6 +51,9 @@ using ::testing::ValuesIn;
 using CreateXAesGcmAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateXAesGcmAeadTestVectorTest, DecryptTestVectors) {
+  if (internal::IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -63,6 +67,9 @@ TEST_P(CreateXAesGcmAeadTestVectorTest, DecryptTestVectors) {
 }
 
 TEST_P(CreateXAesGcmAeadTestVectorTest, EncryptDecryptTestVectors) {
+  if (internal::IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -85,6 +92,9 @@ INSTANTIATE_TEST_SUITE_P(CreateXAesGcmAeadTestVectorTests,
 
 TEST(CreateXAesGcmAeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
+  if (internal::IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector =
       GetXAesGcmTestVector(12, XAesGcmParameters::Variant::kTink);
   const XAesGcmKey* key =

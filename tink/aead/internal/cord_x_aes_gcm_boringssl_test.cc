@@ -32,6 +32,7 @@
 #include "tink/aead/internal/testing/x_aes_gcm_test_vectors.h"
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/rtti.h"
 #include "tink/subtle/random.h"
 
@@ -58,6 +59,9 @@ constexpr int kCtOverhead = kIvSize + 16;
 using XAesGcmTestVectors = TestWithParam<AeadTestVector>;
 
 TEST_P(XAesGcmTestVectors, DecryptKnownTestVectors) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -72,6 +76,9 @@ TEST_P(XAesGcmTestVectors, DecryptKnownTestVectors) {
 }
 
 TEST_P(XAesGcmTestVectors, EncryptDecrypt) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -89,6 +96,9 @@ TEST_P(XAesGcmTestVectors, EncryptDecrypt) {
 }
 
 TEST_P(XAesGcmTestVectors, EncryptDecryptEmptyPlaintext) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -106,6 +116,9 @@ TEST_P(XAesGcmTestVectors, EncryptDecryptEmptyPlaintext) {
 }
 
 TEST_P(XAesGcmTestVectors, DecryptWithInvalidCiphertextSizeFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -127,6 +140,9 @@ TEST_P(XAesGcmTestVectors, DecryptWithInvalidCiphertextSizeFails) {
 }
 
 TEST_P(XAesGcmTestVectors, DecryptWithInvalidAssociatedDataFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -143,6 +159,9 @@ TEST_P(XAesGcmTestVectors, DecryptWithInvalidAssociatedDataFails) {
 }
 
 TEST_P(XAesGcmTestVectors, EncryptReturnsDifferentSaltAndIv) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -170,6 +189,9 @@ TEST_P(XAesGcmTestVectors, EncryptReturnsDifferentSaltAndIv) {
 }
 
 TEST_P(XAesGcmTestVectors, SaltModificationFailsDecryption) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -188,6 +210,9 @@ TEST_P(XAesGcmTestVectors, SaltModificationFailsDecryption) {
 }
 
 TEST_P(XAesGcmTestVectors, PrefixModificationFailsDecryption) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& test_vector = GetParam();
   const XAesGcmKey* key =
       DynamicCast<const XAesGcmKey*>(test_vector.aead_key.get());
@@ -212,6 +237,9 @@ INSTANTIATE_TEST_SUITE_P(XAesGcmTestVectors, XAesGcmTestVectors,
                          ValuesIn(CreateXAesGcmTestVectors()));
 
 TEST(XAesGcmTest, DifferentSaltSizeFailsDecryption) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AeadTestVector& min_salt_vector =
       GetXAesGcmTestVector(kMinSaltSize, XAesGcmParameters::Variant::kNoPrefix);
   const XAesGcmKey* key =

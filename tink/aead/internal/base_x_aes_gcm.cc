@@ -23,6 +23,7 @@
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
@@ -32,6 +33,7 @@
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/partial_key_access.h"
@@ -138,6 +140,7 @@ absl::Status InitializeCmacContext(SslUniquePtr<CMAC_CTX>& cmac_ctx,
 }  // namespace
 
 absl::StatusOr<BaseXAesGcm> BaseXAesGcm::New(XAesGcmKey key) {
+  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<BaseXAesGcm>());
   // XAesGcmKey validates key size and parameters.
   SslUniquePtr<CMAC_CTX> cmac_ctx(CMAC_CTX_new());
   if (cmac_ctx == nullptr) {

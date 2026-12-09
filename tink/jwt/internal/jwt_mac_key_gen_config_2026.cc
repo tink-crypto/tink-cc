@@ -16,14 +16,12 @@
 
 #include "tink/jwt/internal/jwt_mac_key_gen_config_2026.h"
 
-#include <memory>
 #include <optional>
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/jwt/internal/jwt_hmac_key_manager.h"
 #include "tink/jwt/internal/jwt_hmac_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_mac_key_creator.h"
 #include "tink/jwt/jwt_hmac_parameters.h"
@@ -39,15 +37,12 @@ absl::Status AddJwtMacKeyGen2026(KeyGenConfiguration& config) {
       internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
   ABSL_RETURN_IF_ERROR(internal::RegisterJwtHmacProtoSerializationWithRegistry(
       *serialization_registry));
-  ABSL_RETURN_IF_ERROR(
-      internal::KeyGenConfigurationImpl::AddKeyCreator<JwtHmacParameters>(
-          [](const JwtHmacParameters& parameters,
-             std::optional<int> id_requirement) {
-            return internal::CreateJwtMacKey(parameters, id_requirement);
-          },
-          config));
-  return internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<JwtHmacKeyManager>(), config);
+  return internal::KeyGenConfigurationImpl::AddKeyCreator<JwtHmacParameters>(
+      [](const JwtHmacParameters& parameters,
+         std::optional<int> id_requirement) {
+        return internal::CreateJwtMacKey(parameters, id_requirement);
+      },
+      config);
 }
 
 }  // namespace jwt_internal

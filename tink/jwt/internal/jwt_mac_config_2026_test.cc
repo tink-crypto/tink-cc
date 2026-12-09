@@ -87,15 +87,7 @@ TEST(JwtMac2026Test, KeyManagers) {
       internal::ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddJwtMacKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const internal::KeyTypeInfoStore*> key_gen_store =
-      internal::KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const internal::KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(JwtHmacKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(JwtHmacKeyManager().get_key_type()), IsOk());
 }
 
 using JwtMac2026KeyTypesTest = TestWithParam<KeyTemplate>;

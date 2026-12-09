@@ -16,7 +16,6 @@
 
 #include "tink/jwt/internal/jwt_signature_key_gen_config_2026.h"
 
-#include <memory>
 #include <optional>
 
 #include "absl/status/status.h"
@@ -25,18 +24,12 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/jwt/internal/jwt_ecdsa_key_creator.h"
 #include "tink/jwt/internal/jwt_ecdsa_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_ecdsa_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_ecdsa_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_ml_dsa_key_creator.h"
 #include "tink/jwt/internal/jwt_ml_dsa_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_key_creator.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_key_creator.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_verify_key_manager.h"
 #include "tink/jwt/jwt_ecdsa_parameters.h"
 #include "tink/jwt/jwt_ml_dsa_parameters.h"
 #include "tink/jwt/jwt_ml_dsa_proto_serialization.h"
@@ -88,42 +81,14 @@ absl::Status AddJwtSignatureKeyGen2026(KeyGenConfiguration& config) {
           },
           config));
 
-  absl::Status status =
-      internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<JwtEcdsaSignKeyManager>(),
-          std::make_unique<JwtEcdsaVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<JwtRsaSsaPkcs1SignKeyManager>(),
-      std::make_unique<JwtRsaSsaPkcs1VerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<JwtRsaSsaPssSignKeyManager>(),
-      std::make_unique<JwtRsaSsaPssVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-
   // JWT ML-DSA
-  status = RegisterJwtMlDsaProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = internal::KeyGenConfigurationImpl::AddKeyCreator<JwtMlDsaParameters>(
+  ABSL_RETURN_IF_ERROR(RegisterJwtMlDsaProtoSerialization());
+  return internal::KeyGenConfigurationImpl::AddKeyCreator<JwtMlDsaParameters>(
       [](const JwtMlDsaParameters& parameters,
          std::optional<int> id_requirement) {
         return internal::CreateJwtMlDsaKey(parameters, id_requirement);
       },
       config);
-  if (!status.ok()) {
-    return status;
-  }
-
-  return absl::OkStatus();
 }
 
 }  // namespace jwt_internal

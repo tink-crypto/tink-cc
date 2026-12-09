@@ -1454,7 +1454,6 @@ tink_cc_library(
     jwt_mac_key_gen_config_2026.cc
     jwt_mac_key_gen_config_2026.h
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_hmac_proto_serialization_impl
     tink::jwt::internal::jwt_mac_key_creator
     absl::status
@@ -1615,18 +1614,12 @@ tink_cc_library(
   DEPS
     tink::jwt::internal::jwt_ecdsa_key_creator
     tink::jwt::internal::jwt_ecdsa_proto_serialization_impl
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
     tink::jwt::internal::jwt_ml_dsa_key_creator
     tink::jwt::internal::jwt_ml_dsa_proto_serialization_impl
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration

@@ -39,7 +39,6 @@
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
-#include "tink/parameters.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/chunked_prehash.h"
@@ -102,18 +101,12 @@ TEST(Signature2026Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddSignatureKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(Ed25519VerifyKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(RsaSsaPssVerifyKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(Ed25519VerifyKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()),
+              IsOk());
+  EXPECT_THAT((*store)->Get(RsaSsaPssVerifyKeyManager().get_key_type()),
+              IsOk());
 }
 
 TEST(SignatureConfig2026Test, MlDsaPrehashPrimitiveCreatorWorks) {

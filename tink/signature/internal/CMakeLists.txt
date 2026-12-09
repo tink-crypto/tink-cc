@@ -1539,7 +1539,6 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
-    tink::core::parameters
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::internal::configuration_impl
@@ -1608,21 +1607,13 @@ tink_cc_library(
     tink::signature::composite_ml_dsa_proto_serialization
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_proto_serialization
-    tink::signature::ecdsa_sign_key_manager
-    tink::signature::ecdsa_verify_key_manager
     tink::signature::ed25519_parameters
     tink::signature::ed25519_proto_serialization
-    tink::signature::ed25519_sign_key_manager
-    tink::signature::ed25519_verify_key_manager
     tink::signature::ml_dsa_parameters
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_proto_serialization
-    tink::signature::rsa_ssa_pkcs1_sign_key_manager
-    tink::signature::rsa_ssa_pkcs1_verify_key_manager
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_proto_serialization
-    tink::signature::rsa_ssa_pss_sign_key_manager
-    tink::signature::rsa_ssa_pss_verify_key_manager
     tink::signature::slh_dsa_parameters
 )
 

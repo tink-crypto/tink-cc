@@ -25,8 +25,8 @@
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "tink/secret_data.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/status.h"
 #include "tink/util/test_matchers.h"
 
@@ -129,7 +129,7 @@ TEST(ReadSecretBytesTest, ReadExact) {
   IstreamInputStream input_stream{std::make_unique<std::stringstream>(content)};
   auto text_or = ReadSecretBytesFromStream(content.size(), &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq(content));
 }
 
@@ -145,7 +145,7 @@ TEST(ReadSecretBytesTest, ReadLess) {
       std::make_unique<std::stringstream>("0123456789abcdefghijklmnop")};
   auto text_or = ReadSecretBytesFromStream(7, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq("0123456"));
 }
 
@@ -154,12 +154,12 @@ TEST(ReadSecretBytesTest, ReadTwice) {
       std::make_unique<std::stringstream>("0123456789abcdefghijklmnop")};
   auto text_or = ReadSecretBytesFromStream(7, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq("0123456"));
 
   text_or = ReadSecretBytesFromStream(5, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  text = std::string(util::SecretDataAsStringView(std::move(text_or).value()));
+  text = std::string(text_or->AsStringView());
   EXPECT_THAT(text, Eq("789ab"));
 }
 
@@ -170,12 +170,12 @@ TEST(ReadSecretBytesTest, ReadMoreThanBlockSize) {
       std::make_unique<std::stringstream>("0123456789abcdefghijklmnop"), 4};
   auto text_or = ReadSecretBytesFromStream(11, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq("0123456789a"));
 
   text_or = ReadSecretBytesFromStream(5, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  text = std::string(util::SecretDataAsStringView(std::move(text_or).value()));
+  text = std::string(text_or->AsStringView());
   EXPECT_THAT(text, Eq("bcdef"));
 }
 
@@ -184,19 +184,19 @@ TEST(ReadSecretBytesTest, Request0) {
       std::make_unique<std::stringstream>("012345678"));
   auto text_or = ReadSecretBytesFromStream(4, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq("0123"));
   text_or = ReadSecretBytesFromStream(0, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  text = std::string(util::SecretDataAsStringView(std::move(text_or).value()));
+  text = std::string(text_or->AsStringView());
   EXPECT_THAT(text, Eq(""));
   text_or = ReadSecretBytesFromStream(5, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  text = std::string(util::SecretDataAsStringView(std::move(text_or).value()));
+  text = std::string(text_or->AsStringView());
   EXPECT_THAT(text, Eq("45678"));
   text_or = ReadSecretBytesFromStream(0, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  text = std::string(util::SecretDataAsStringView(std::move(text_or).value()));
+  text = std::string(text_or->AsStringView());
   EXPECT_THAT(text, Eq(""));
 }
 
@@ -205,7 +205,7 @@ TEST(ReadSecretBytesTest, RequestNegative) {
       std::make_unique<std::stringstream>("012345678"));
   auto text_or = ReadSecretBytesFromStream(-1, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq(""));
 }
 
@@ -213,7 +213,7 @@ TEST(ReadSecretBytesTest, EmptyInput) {
   IstreamInputStream input_stream(std::make_unique<std::stringstream>(""));
   auto text_or = ReadSecretBytesFromStream(0, &input_stream);
   ASSERT_THAT(text_or, IsOk());
-  std::string text(util::SecretDataAsStringView(std::move(text_or).value()));
+  std::string text(text_or->AsStringView());
   EXPECT_THAT(text, Eq(""));
   text_or = ReadSecretBytesFromStream(1, &input_stream);
   EXPECT_THAT(text_or.status(), StatusIs(absl::StatusCode::kOutOfRange));

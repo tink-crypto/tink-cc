@@ -430,13 +430,13 @@ tink_cc_test(
   DEPS
     tink::util::input_stream_util
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::util::status
     tink::util::test_matchers
     GTest::gmock
     absl::memory
     absl::status
     absl::status_matchers
+    tink::core::secret_data
 )
 
 tink_cc_library(

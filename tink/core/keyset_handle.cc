@@ -649,6 +649,34 @@ KeysetHandle::GetPublicKeysetHandle(const KeyGenConfiguration& config) const {
     const Entry& entry = (*this)[i];
     const PrivateKey* private_key =
         DynamicCast<const PrivateKey*>(entry.GetKey().get());
+    // Keysets loaded without a config only consult the global serialization
+    // registry and may hold `LegacyProtoKey` entries. Reparse them with
+    // `config`'s `SerializationRegistry` so `PrivateKey::GetPublicKey()` works
+    // without legacy `KeyTypeManager`s in `config`.
+    std::unique_ptr<Key> parsed_key;
+    if (private_key == nullptr &&
+        !internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+      if (const internal::LegacyProtoKey* legacy_key =
+              DynamicCast<const internal::LegacyProtoKey*>(
+                  entry.GetKey().get());
+          legacy_key != nullptr) {
+        ABSL_ASSIGN_OR_RETURN(
+            const internal::SerializationRegistry* registry,
+            internal::KeyGenConfigurationImpl::GetSerializationRegistry(
+                config));
+        ABSL_ASSIGN_OR_RETURN(
+            const internal::ProtoKeySerialization& serialization,
+            legacy_key->Serialization(InsecureSecretKeyAccess::Get()));
+        absl::StatusOr<std::unique_ptr<Key>> reparsed =
+            registry->ParseKey(serialization, InsecureSecretKeyAccess::Get());
+        if (reparsed.ok()) {
+          parsed_key = *std::move(reparsed);
+          private_key = DynamicCast<const PrivateKey*>(parsed_key.get());
+        } else if (reparsed.status().code() != absl::StatusCode::kNotFound) {
+          return reparsed.status();
+        }
+      }
+    }
     if (private_key != nullptr) {
       ABSL_ASSIGN_OR_RETURN(KeyStatusType key_status,
                             internal::ToKeyStatusType(entry.GetStatus()));

@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 
 #include "absl/memory/memory.h"
@@ -26,6 +27,7 @@
 #include "openssl/bytestring.h"
 #include "openssl/mlkem.h"
 #include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
@@ -46,10 +48,13 @@ absl::StatusOr<MlKemKey> GenerateMlKem768Key() {
   MlKemKey key;
   subtle::ResizeStringUninitialized(&key.public_key, kMlKem768KeyPubKeySize);
   SecretBuffer private_key_buffer(kMlKemKeyPrivKeySize);
+  auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM768_private_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM768_private_key>();
+    ScopedAssumeRegionCoreDumpSafe scope(key.public_key.data(),
+                                         key.public_key.size());
     MLKEM768_generate_key(reinterpret_cast<uint8_t*>(key.public_key.data()),
                           private_key_buffer.data(), bssl_private_key.get());
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     return absl::OkStatus();
   });
   if (!status.ok()) {
@@ -64,10 +69,13 @@ absl::StatusOr<MlKemKey> GenerateMlKem1024Key() {
   MlKemKey key;
   subtle::ResizeStringUninitialized(&key.public_key, kMlKem1024KeyPubKeySize);
   SecretBuffer private_key_buffer(kMlKemKeyPrivKeySize);
+  auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM1024_private_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM1024_private_key>();
+    ScopedAssumeRegionCoreDumpSafe scope(key.public_key.data(),
+                                         key.public_key.size());
     MLKEM1024_generate_key(reinterpret_cast<uint8_t*>(key.public_key.data()),
                            private_key_buffer.data(), bssl_private_key.get());
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     return absl::OkStatus();
   });
   if (!status.ok()) {
@@ -82,21 +90,27 @@ absl::StatusOr<MlKemKey> MlKem768KeyFromPrivateKey(
     const SecretData& private_key) {
   MlKemKey key;
   subtle::ResizeStringUninitialized(&key.public_key, kMlKem768KeyPubKeySize);
+  auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM768_private_key>();
+  auto bssl_public_key = std::make_unique<MLKEM768_public_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM768_private_key>();
-    if (!CallWithCoreDumpProtection([&]() {
-          return MLKEM768_private_key_from_seed(
-              bssl_private_key.get(),
-              reinterpret_cast<const uint8_t*>(private_key.data()),
-              private_key.size());
-        })) {
+    if (!MLKEM768_private_key_from_seed(
+            bssl_private_key.get(),
+            reinterpret_cast<const uint8_t*>(private_key.data()),
+            private_key.size())) {
       return absl::Status(absl::StatusCode::kInternal,
                           "Failed to expand ML-KEM private key from seed.");
     }
 
-    auto bssl_public_key = std::make_unique<MLKEM768_public_key>();
-    MLKEM768_public_from_private(bssl_public_key.get(), bssl_private_key.get());
+    {
+      ScopedAssumeRegionCoreDumpSafe scope(bssl_public_key.get(),
+                                           sizeof(MLKEM768_public_key));
+      MLKEM768_public_from_private(bssl_public_key.get(),
+                                   bssl_private_key.get());
+      DfsanClearLabel(bssl_public_key.get(), sizeof(MLKEM768_public_key));
+    }
 
+    ScopedAssumeRegionCoreDumpSafe pub_bytes_scope(key.public_key.data(),
+                                                   key.public_key.size());
     CBB cbb;
     size_t size;
     if (!CBB_init_fixed(&cbb, reinterpret_cast<uint8_t*>(key.public_key.data()),
@@ -107,6 +121,7 @@ absl::StatusOr<MlKemKey> MlKem768KeyFromPrivateKey(
       return absl::Status(absl::StatusCode::kInternal,
                           "MLKEM768_marshal_public_key failed");
     }
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     return absl::OkStatus();
   });
   if (!status.ok()) {
@@ -121,8 +136,9 @@ absl::StatusOr<MlKemKey> MlKem1024KeyFromPrivateKey(
     const SecretData& private_key) {
   MlKemKey key;
   subtle::ResizeStringUninitialized(&key.public_key, kMlKem1024KeyPubKeySize);
+  auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM1024_private_key>();
+  auto bssl_public_key = std::make_unique<MLKEM1024_public_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    auto bssl_private_key = util::MakeSecretUniquePtr<MLKEM1024_private_key>();
     if (!MLKEM1024_private_key_from_seed(
             bssl_private_key.get(),
             reinterpret_cast<const uint8_t*>(private_key.data()),
@@ -132,10 +148,16 @@ absl::StatusOr<MlKemKey> MlKem1024KeyFromPrivateKey(
           "Failed to expand ML-KEM-1024 private key from seed.");
     }
 
-    auto bssl_public_key = std::make_unique<MLKEM1024_public_key>();
-    MLKEM1024_public_from_private(bssl_public_key.get(),
-                                  bssl_private_key.get());
+    {
+      ScopedAssumeRegionCoreDumpSafe scope(bssl_public_key.get(),
+                                           sizeof(MLKEM1024_public_key));
+      MLKEM1024_public_from_private(bssl_public_key.get(),
+                                    bssl_private_key.get());
+      DfsanClearLabel(bssl_public_key.get(), sizeof(MLKEM1024_public_key));
+    }
 
+    ScopedAssumeRegionCoreDumpSafe pub_bytes_scope(key.public_key.data(),
+                                                   key.public_key.size());
     CBB cbb;
     size_t size;
     if (!CBB_init_fixed(&cbb, reinterpret_cast<uint8_t*>(key.public_key.data()),
@@ -146,6 +168,7 @@ absl::StatusOr<MlKemKey> MlKem1024KeyFromPrivateKey(
       return absl::Status(absl::StatusCode::kInternal,
                           "MLKEM1024_marshal_public_key failed");
     }
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     return absl::OkStatus();
   });
   if (!status.ok()) {

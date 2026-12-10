@@ -1843,6 +1843,7 @@ tink_cc_library(
     mlkem_util.h
   DEPS
     tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::internal::secret_buffer
     absl::memory
     absl::status

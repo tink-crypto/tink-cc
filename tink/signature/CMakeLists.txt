@@ -1178,7 +1178,6 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::ed25519_test_vectors
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
@@ -1189,6 +1188,7 @@ tink_cc_test(
     tink::proto::ed25519_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
     tink::proto::rsa_ssa_pss_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

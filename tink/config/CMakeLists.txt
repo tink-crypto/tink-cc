@@ -59,14 +59,22 @@ tink_cc_library(
     absl::absl_check
     absl::status
     absl::status_macros
+    tink::core::aead
     tink::core::configuration
     tink::aead::aead_wrapper
+    tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_key_manager
+    tink::aead::aes_ctr_hmac_aead_proto_serialization
+    tink::aead::aes_gcm_key
     tink::aead::aes_gcm_key_manager
+    tink::aead::aes_gcm_proto_serialization
     tink::aead::internal::aes_ctr_hmac_aead_proto_serialization_impl
     tink::aead::internal::aes_gcm_proto_serialization_impl
+    tink::aead::subtle::create_aes_ctr_hmac_aead
+    tink::aead::subtle::create_aes_gcm_aead
     tink::internal::configuration_impl
     tink::internal::fips_utils
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
     tink::mac::hmac_key_manager
     tink::mac::mac_wrapper
@@ -271,6 +279,7 @@ tink_cc_test(
     absl::statusor
     tink::core::aead
     tink::core::chunked_mac
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::key_status
@@ -279,6 +288,8 @@ tink_cc_test(
     tink::core::parameters
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
+    tink::aead::aead_key
     tink::aead::aead_key_templates
     tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_eax_key_manager
@@ -292,6 +303,9 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
+    tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
@@ -383,6 +397,7 @@ tink_cc_test(
     tink::internal::configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::primitive_mode
     tink::mac::aes_cmac_key_manager
     tink::mac::hmac_key_manager
     tink::prf::aes_cmac_prf_key_manager

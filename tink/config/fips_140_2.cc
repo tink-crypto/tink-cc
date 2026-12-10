@@ -21,14 +21,22 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
+#include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
+#include "tink/aead/aes_ctr_hmac_aead_key.h"
 #include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
+#include "tink/aead/aes_ctr_hmac_aead_proto_serialization.h"
+#include "tink/aead/aes_gcm_key.h"
 #include "tink/aead/aes_gcm_key_manager.h"
+#include "tink/aead/aes_gcm_proto_serialization.h"
 #include "tink/aead/internal/aes_ctr_hmac_aead_proto_serialization_impl.h"
 #include "tink/aead/internal/aes_gcm_proto_serialization_impl.h"
+#include "tink/aead/subtle/create_aes_ctr_hmac_aead.h"
+#include "tink/aead/subtle/create_aes_gcm_aead.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/mac/hmac_key_manager.h"
 #include "tink/mac/internal/chunked_mac_wrapper.h"
@@ -84,9 +92,12 @@ absl::Status AddAead(Configuration& config) {
           *serialization_registry));
   ABSL_RETURN_IF_ERROR(internal::RegisterAesGcmProtoSerializationWithRegistry(
       *serialization_registry));
+  ABSL_RETURN_IF_ERROR(RegisterAesCtrHmacAeadProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterAesGcmProtoSerialization());
 
   absl::Status status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<AeadWrapper>(), config);
+      std::make_unique<AeadWrapper>(), config,
+      internal::PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
@@ -96,8 +107,18 @@ absl::Status AddAead(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  return internal::ConfigurationImpl::AddKeyTypeManager(
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<
+      Aead, AesCtrHmacAeadKey>(subtle::CreateAesCtrHmacAead, config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = internal::ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesGcmKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
+  return internal::ConfigurationImpl::AddPrimitiveGetter<Aead, AesGcmKey>(
+      subtle::CreateAesGcmAead, config);
 }
 
 absl::Status AddPrf(Configuration& config) {

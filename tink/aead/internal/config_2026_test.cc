@@ -53,6 +53,8 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -71,6 +73,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::google::crypto::tink::KeyTemplate;
+using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::Values;
 
@@ -82,7 +85,11 @@ TEST(Aead2026Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<CordAead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<CordAead>(),
+              IsOkAndHolds(PrimitiveMode::kLegacyOnly));
 }
 
 TEST(Aead2026Test, KeyManagers) {
@@ -260,6 +267,43 @@ TEST_P(Aead2026SerializationTest, SerializationRegistry) {
     ASSERT_THAT(parsed_key, IsOk());
     EXPECT_EQ(**parsed_key, key);
   }
+}
+
+TEST_P(Aead2026SerializationTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+
+  const Key& key = *GetParam().vector.aead_key;
+  absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialized_key =
+      MutableSerializationRegistry::GlobalInstance()
+          .SerializeKey<ProtoKeySerialization>(key,
+                                               InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_key, IsOk());
+  absl::StatusOr<std::unique_ptr<Key>> parsed_key =
+      MutableSerializationRegistry::GlobalInstance().ParseKey(
+          **serialized_key, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(parsed_key, IsOk());
+  EXPECT_EQ(**parsed_key, key);
+}
+
+TEST_P(Aead2026SerializationTest, GetPrimitiveFromKey) {
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+
+  const AeadTestVector& vector = GetParam().vector;
+  absl::StatusOr<std::unique_ptr<Aead>> aead =
+      ConfigurationImpl::GetPrimitiveFromKey<Aead>(config, *vector.aead_key);
+  ASSERT_THAT(aead, IsOk());
+
+  EXPECT_THAT((*aead)->Decrypt(vector.ciphertext, vector.associated_data),
+              IsOkAndHolds(vector.plaintext));
+  absl::StatusOr<std::string> ciphertext =
+      (*aead)->Encrypt(vector.plaintext, vector.associated_data);
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext, StartsWith(vector.aead_key->GetOutputPrefix()));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, vector.associated_data),
+              IsOkAndHolds(vector.plaintext));
 }
 
 }  // namespace

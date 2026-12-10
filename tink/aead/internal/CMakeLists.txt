@@ -1270,16 +1270,36 @@ tink_cc_library(
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
     absl::status
     absl::status_macros
+    tink::core::aead
     tink::core::configuration
     tink::aead::aead_wrapper
+    tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_key_manager
+    tink::aead::aes_ctr_hmac_aead_proto_serialization
+    tink::aead::aes_eax_key
     tink::aead::aes_eax_key_manager
+    tink::aead::aes_eax_proto_serialization
+    tink::aead::aes_gcm_key
     tink::aead::aes_gcm_key_manager
+    tink::aead::aes_gcm_proto_serialization
+    tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_key_manager
+    tink::aead::aes_gcm_siv_proto_serialization
     tink::aead::cord_aead_wrapper
+    tink::aead::x_aes_gcm_key
     tink::aead::x_aes_gcm_key_manager
+    tink::aead::x_aes_gcm_proto_serialization
+    tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_key_manager
+    tink::aead::xchacha20_poly1305_proto_serialization
+    tink::aead::subtle::create_aes_ctr_hmac_aead
+    tink::aead::subtle::create_aes_eax_aead
+    tink::aead::subtle::create_aes_gcm_aead
+    tink::aead::subtle::create_aes_gcm_siv_aead
+    tink::aead::subtle::create_x_aes_gcm_aead
+    tink::aead::subtle::create_xchacha20_poly1305_aead
     tink::internal::configuration_impl
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
 )
 
@@ -1326,6 +1346,8 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization

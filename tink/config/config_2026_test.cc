@@ -42,6 +42,7 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key_manager.h"
@@ -75,7 +76,11 @@ TEST(Config2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<Mac>(), IsOk());
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<DeterministicAead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<DeterministicAead>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<StreamingAead>(), IsOk());
   EXPECT_THAT((*store)->Get<HybridEncrypt>(), IsOk());
   EXPECT_THAT((*store)->Get<HybridDecrypt>(), IsOk());

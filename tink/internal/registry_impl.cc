@@ -42,6 +42,11 @@ using ::crypto::tink::internal::MonitoringClientFactory;
 using ::google::crypto::tink::KeyData;
 using ::google::crypto::tink::KeyTemplate;
 
+RegistryImpl& RegistryImpl::GlobalInstance() {
+  static RegistryImpl* instance = new RegistryImpl();
+  return *instance;
+}
+
 absl::StatusOr<const KeyTypeInfoStore::Info*> RegistryImpl::get_key_type_info(
     absl::string_view type_url) const {
   absl::MutexLock lock(maps_mutex_);

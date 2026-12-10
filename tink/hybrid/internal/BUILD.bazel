@@ -297,7 +297,6 @@ cc_test(
         ":hpke_test_util",
         ":hpke_util",
         "//tink:secret_data",
-        "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",

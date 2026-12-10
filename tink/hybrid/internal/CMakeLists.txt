@@ -234,7 +234,6 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::secret_data
-    tink::util::secret_data
     tink::util::test_matchers
 )
 

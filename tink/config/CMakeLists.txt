@@ -292,11 +292,19 @@ tink_cc_test(
     tink::aead::aead_key
     tink::aead::aead_key_templates
     tink::aead::aes_ctr_hmac_aead_key_manager
-    tink::aead::aes_eax_key_manager
+    tink::aead::aes_eax_parameters
     tink::aead::aes_gcm_key_manager
-    tink::aead::aes_gcm_siv_key_manager
-    tink::aead::x_aes_gcm_key_manager
-    tink::aead::xchacha20_poly1305_key_manager
+    tink::aead::aes_gcm_siv_parameters
+    tink::aead::x_aes_gcm_parameters
+    tink::aead::xchacha20_poly1305_parameters
+    tink::aead::internal::aes_eax_key_creator
+    tink::aead::internal::aes_eax_proto_serialization_impl
+    tink::aead::internal::aes_gcm_siv_key_creator
+    tink::aead::internal::aes_gcm_siv_proto_serialization_impl
+    tink::aead::internal::x_aes_gcm_key_creator
+    tink::aead::internal::x_aes_gcm_proto_serialization_impl
+    tink::aead::internal::xchacha20_poly1305_key_creator
+    tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
     tink::config::internal::fips_140_2_test_params
     tink::internal::configuration_impl
     tink::internal::fips_utils
@@ -310,18 +318,24 @@ tink_cc_test(
     tink::internal::serialization
     tink::internal::serialization_registry
     tink::mac::aes_cmac_key_manager
+    tink::mac::aes_cmac_parameters
     tink::mac::hmac_key_manager
-    tink::prf::aes_cmac_prf_key_manager
-    tink::prf::hkdf_prf_key_manager
+    tink::mac::internal::aes_cmac_key_creator
+    tink::mac::internal::aes_cmac_proto_serialization_impl
+    tink::prf::aes_cmac_prf_parameters
+    tink::prf::hkdf_prf_parameters
     tink::prf::hmac_prf_key_manager
     tink::prf::prf_set
+    tink::prf::internal::aes_cmac_prf_key_creator
+    tink::prf::internal::aes_cmac_prf_proto_serialization_impl
+    tink::prf::internal::hkdf_prf_key_creator
+    tink::prf::internal::hkdf_prf_proto_serialization_impl
     tink::signature::ecdsa_verify_key_manager
-    tink::signature::ed25519_sign_key_manager
-    tink::signature::ed25519_verify_key_manager
-    tink::signature::rsa_ssa_pkcs1_sign_key_manager
+    tink::signature::ed25519_parameters
     tink::signature::rsa_ssa_pkcs1_verify_key_manager
-    tink::signature::rsa_ssa_pss_sign_key_manager
     tink::signature::rsa_ssa_pss_verify_key_manager
+    tink::signature::internal::ed25519_key_creator
+    tink::signature::internal::ed25519_proto_serialization_impl
 )
 
 tink_cc_test(

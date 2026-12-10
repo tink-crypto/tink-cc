@@ -30,11 +30,19 @@
 #include "tink/aead/aead_key.h"
 #include "tink/aead/aead_key_templates.h"
 #include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
-#include "tink/aead/aes_eax_key_manager.h"
+#include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/aes_gcm_key_manager.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
-#include "tink/aead/x_aes_gcm_key_manager.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
+#include "tink/aead/aes_gcm_siv_parameters.h"
+#include "tink/aead/internal/aes_eax_key_creator.h"
+#include "tink/aead/internal/aes_eax_proto_serialization_impl.h"
+#include "tink/aead/internal/aes_gcm_siv_key_creator.h"
+#include "tink/aead/internal/aes_gcm_siv_proto_serialization_impl.h"
+#include "tink/aead/internal/x_aes_gcm_key_creator.h"
+#include "tink/aead/internal/x_aes_gcm_proto_serialization_impl.h"
+#include "tink/aead/internal/xchacha20_poly1305_key_creator.h"
+#include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
+#include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/chunked_mac.h"
 #include "tink/config/internal/fips_140_2_test_params.h"
 #include "tink/config/key_gen_fips_140_2.h"
@@ -56,21 +64,27 @@
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key_manager.h"
+#include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/hmac_key_manager.h"
+#include "tink/mac/internal/aes_cmac_key_creator.h"
+#include "tink/mac/internal/aes_cmac_proto_serialization_impl.h"
 #include "tink/parameters.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
+#include "tink/prf/aes_cmac_prf_parameters.h"
+#include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/hmac_prf_key_manager.h"
+#include "tink/prf/internal/aes_cmac_prf_key_creator.h"
+#include "tink/prf/internal/aes_cmac_prf_proto_serialization_impl.h"
+#include "tink/prf/internal/hkdf_prf_key_creator.h"
+#include "tink/prf/internal/hkdf_prf_proto_serialization_impl.h"
 #include "tink/prf/prf_set.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/rtti.h"
 #include "tink/signature/ecdsa_verify_key_manager.h"
-#include "tink/signature/ed25519_sign_key_manager.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pkcs1_sign_key_manager.h"
+#include "tink/signature/ed25519_parameters.h"
+#include "tink/signature/internal/ed25519_key_creator.h"
+#include "tink/signature/internal/ed25519_proto_serialization_impl.h"
 #include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pss_sign_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 
 namespace crypto {
@@ -226,33 +240,54 @@ std::string TestCaseName(const TestParamInfo<Fips1402TestCase>& info) {
 const KeyGenConfiguration& NonFipsKeyGenConfig() {
   static const KeyGenConfiguration* instance = [] {
     KeyGenConfiguration* config = new KeyGenConfiguration();
+    absl::StatusOr<internal::SerializationRegistry*> registry =
+        internal::KeyGenConfigurationImpl::GetSerializationRegistry(*config);
+    ABSL_CHECK_OK(registry);
     // AEAD.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesGcmSivKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesEaxKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<XChaCha20Poly1305KeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        CreateXAesGcmKeyManager(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesGcmSivProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesGcmSivParameters>(
+            internal::CreateAesGcmSivKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesEaxProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesEaxParameters>(
+            internal::CreateAesEaxKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterXChaCha20Poly1305ProtoSerializationWithRegistry(
+            **registry));
+    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyCreator<
+                  XChaCha20Poly1305Parameters>(
+        internal::CreateXChaCha20Poly1305Key, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterXAesGcmProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<XAesGcmParameters>(
+            internal::CreateXAesGcmKey, *config));
     // MAC.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesCmacKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesCmacProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesCmacParameters>(
+            internal::CreateAesCmacKey, *config));
     // PRF.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesCmacPrfKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<HkdfPrfKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesCmacPrfProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesCmacPrfParameters>(
+            internal::CreateAesCmacPrfKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterHkdfPrfProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<HkdfPrfParameters>(
+            internal::CreateHkdfPrfKey, *config));
     // Signature.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<RsaSsaPkcs1SignKeyManager>(),
-        std::make_unique<RsaSsaPkcs1VerifyKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<RsaSsaPssSignKeyManager>(),
-        std::make_unique<RsaSsaPssVerifyKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<Ed25519SignKeyManager>(),
-        std::make_unique<Ed25519VerifyKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterEd25519ProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<Ed25519Parameters>(
+            internal::CreateEd25519Key, *config));
     return config;
   }();
   return *instance;

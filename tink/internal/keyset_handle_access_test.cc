@@ -60,8 +60,12 @@ using ::testing::UnorderedElementsAre;
 // algorithm.
 Keyset CreateKeyset(uint32_t& key_id) {
   KeyGenConfiguration key_gen_config;
-  ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<TestOnlyKeyTypeManager>(), key_gen_config));
+  absl::StatusOr<SerializationRegistry*> registry =
+      KeyGenConfigurationImpl::GetSerializationRegistry(key_gen_config);
+  ABSL_CHECK_OK(registry);
+  ABSL_CHECK_OK(RegisterTestOnlyProtoSerializationWithRegistry(**registry));
+  ABSL_CHECK_OK(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+      CreateTestOnlyKey, key_gen_config));
 
   Keyset keyset;
   absl::StatusOr<uint32_t> id = KeysetHandleAccess::AddToKeyset(
@@ -72,15 +76,6 @@ Keyset CreateKeyset(uint32_t& key_id) {
 }
 
 TEST(KeysetHandleAccessTest, AddToKeyset) {
-  uint32_t key_id;
-  Keyset keyset = CreateKeyset(key_id);
-
-  ASSERT_THAT(keyset.key(), SizeIs(1));
-  EXPECT_THAT(keyset.key(0).key_id(), Eq(key_id));
-  EXPECT_THAT(keyset.primary_key_id(), Eq(key_id));
-}
-
-TEST(KeysetHandleAccessTest, AddToKeysetWithKeyCreator) {
   KeyGenConfiguration key_gen_config;
   absl::StatusOr<SerializationRegistry*> registry =
       KeyGenConfigurationImpl::GetSerializationRegistry(key_gen_config);

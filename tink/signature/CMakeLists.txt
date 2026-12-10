@@ -1003,6 +1003,7 @@ tink_cc_test(
     GTest::gmock
     absl::absl_check
     absl::status
+    absl::status_macros
     absl::status_matchers
     absl::statusor
     absl::strings
@@ -1017,7 +1018,9 @@ tink_cc_test(
     tink::core::rtti
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
+    tink::internal::serialization_registry
     tink::internal::ssl_util
+    tink::signature::internal::ecdsa_proto_serialization_impl
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::signature_test_vector
     tink::util::istream_input_stream
@@ -1105,6 +1108,7 @@ tink_cc_test(
     absl::flat_hash_set
     absl::absl_check
     absl::status
+    absl::status_macros
     absl::status_matchers
     absl::statusor
     absl::strings
@@ -1121,7 +1125,9 @@ tink_cc_test(
     tink::internal::bn_util
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
+    tink::internal::serialization_registry
     tink::internal::ssl_unique_ptr
+    tink::signature::internal::rsa_ssa_pss_proto_serialization_impl
     tink::signature::internal::rsa_ssa_pss_verify_boringssl
     tink::signature::internal::testing::rsa_ssa_pss_test_vectors
     tink::signature::internal::testing::signature_test_vector

@@ -852,14 +852,13 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::proto_keyset_format
     GTest::gmock
-    absl::memory
     absl::status
     absl::status_matchers
+    absl::statusor
     tink::internal::key_gen_configuration_impl
-    tink::internal::testing::test_only_key_managers
+    tink::internal::serialization_registry
+    tink::internal::testing::test_only_key
     tink::util::secret_data
-    tink::util::statusor
-    tink::util::test_matchers
     tink::util::test_util
     tink::proto::tink_cc_proto
 )
@@ -1204,17 +1203,14 @@ tink_cc_test(
     tink::core::restricted_data
     tink::core::secret_data
     GTest::gmock
-    absl::memory
     absl::status_matchers
     absl::statusor
     absl::string_view
     tink::internal::key_gen_configuration_impl
+    tink::internal::serialization_registry
     tink::internal::testing::test_only_key
-    tink::internal::testing::test_only_key_managers
     tink::util::secret_data
-    tink::util::test_matchers
     tink::util::test_util
-    tink::proto::tink_cc_proto
 )
 
 tink_cc_test(

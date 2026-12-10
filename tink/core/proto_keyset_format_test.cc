@@ -24,7 +24,6 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
@@ -32,8 +31,10 @@
 #include "tink/binary_keyset_writer.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/test_only_asymmetric_parameters.h"
 #include "tink/internal/testing/test_only_key.h"
-#include "tink/internal/testing/test_only_key_managers.h"
+#include "tink/internal/testing/test_only_private_key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -42,9 +43,7 @@
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
-#include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
-#include "proto/tink.pb.h"
 
 namespace crypto {
 namespace tink {
@@ -53,16 +52,16 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::crypto::tink::internal::CreateTestOnlyKey;
+using ::crypto::tink::internal::CreateTestOnlyPrivateKey;
 using ::crypto::tink::internal::KeyGenConfigurationImpl;
 using ::crypto::tink::internal::RegisterTestOnlyProtoSerialization;
+using ::crypto::tink::internal::RegisterTestOnlyProtoSerializationWithRegistry;
+using ::crypto::tink::internal::SerializationRegistry;
+using ::crypto::tink::internal::TestOnlyAsymmetricParameters;
 using ::crypto::tink::internal::TestOnlyParameters;
-using ::crypto::tink::internal::TestOnlyPrivateKeyTemplate;
-using ::crypto::tink::internal::TestOnlyPrivateKeyTypeManager;
-using ::crypto::tink::internal::TestOnlyPublicKeyTypeManager;
 using ::crypto::tink::internal::TestOnlySymmetricKey;
 using ::crypto::tink::test::DummyAead;
 using ::crypto::tink::util::SecretDataAsStringView;
-using ::google::crypto::tink::OutputPrefixType;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::Not;
@@ -237,15 +236,22 @@ TEST_F(SerializeKeysetToProtoKeysetFormatTest, TestVector) {
 
 TEST_F(SerializeKeysetToProtoKeysetFormatTest, SerializeAndParsePublicKey) {
   KeyGenConfiguration key_gen_config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      KeyGenConfigurationImpl::GetSerializationRegistry(key_gen_config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
   ASSERT_THAT(
-      KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<TestOnlyPrivateKeyTypeManager>(),
-          std::make_unique<TestOnlyPublicKeyTypeManager>(), key_gen_config),
+      KeyGenConfigurationImpl::AddKeyCreator<TestOnlyAsymmetricParameters>(
+          CreateTestOnlyPrivateKey, key_gen_config),
       IsOk());
 
+  absl::StatusOr<TestOnlyAsymmetricParameters> params =
+      TestOnlyAsymmetricParameters::Create(
+          TestOnlyParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
-      KeysetHandle::GenerateNew(
-          TestOnlyPrivateKeyTemplate(OutputPrefixType::RAW), key_gen_config);
+      KeysetHandle::GenerateNewFromParameters(*params, key_gen_config);
   ASSERT_THAT(handle, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
       (*handle)->GetPublicKeysetHandle(key_gen_config);

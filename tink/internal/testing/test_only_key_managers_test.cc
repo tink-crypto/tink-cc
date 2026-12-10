@@ -29,17 +29,17 @@
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
+#include "tink/config/global_registry.h"
 #include "tink/configuration.h"
 #include "tink/core/key_type_manager.h"
 #include "tink/internal/configuration_impl.h"
-#include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_private_key.h"
 #include "tink/internal/testing/test_only_public_key.h"
-#include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/registry.h"
 #include "tink/rtti.h"
 #include "tink/signature/public_key_sign_wrapper.h"
 #include "tink/signature/public_key_verify_wrapper.h"
@@ -82,7 +82,13 @@ TEST(TestOnlyKeyTemplatesTest, KeyTemplates) {
   EXPECT_THAT(private_key_template.value(), Eq(key_format.SerializeAsString()));
 }
 
-TEST(TestOnlyKeyTypeManagerTest, CreateKey) {
+class TestOnlyKeyTypeManagerTest : public ::testing::Test {
+ protected:
+  void SetUp() override { Registry::Reset(); }
+  void TearDown() override { Registry::Reset(); }
+};
+
+TEST_F(TestOnlyKeyTypeManagerTest, CreateKey) {
   TestOnlyKeyFormat key_format;
   key_format.set_key_size(kTestOnlyKeySizeInBytes);
 
@@ -94,7 +100,7 @@ TEST(TestOnlyKeyTypeManagerTest, CreateKey) {
   EXPECT_THAT(TestOnlyKeyTypeManager().ValidateKey(*key), IsOk());
 }
 
-TEST(TestOnlyKeyTypeManagerTest, ValidateInvalidKeyAndKeyFormatFails) {
+TEST_F(TestOnlyKeyTypeManagerTest, ValidateInvalidKeyAndKeyFormatFails) {
   TestOnlyKey key;
   key.set_version(1);
   key.set_key_value("key");
@@ -106,11 +112,11 @@ TEST(TestOnlyKeyTypeManagerTest, ValidateInvalidKeyAndKeyFormatFails) {
               Not(IsOk()));
 }
 
-TEST(TestOnlyKeyTypeManagerTest, GeneratesUsableKeys) {
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyTypeManager(
-                  std::make_unique<TestOnlyKeyTypeManager>(), key_gen_config),
-              IsOk());
+TEST_F(TestOnlyKeyTypeManagerTest, GeneratesUsableKeys) {
+  ASSERT_THAT(
+      Registry::RegisterKeyTypeManager(
+          std::make_unique<TestOnlyKeyTypeManager>(), /*new_key_allowed=*/true),
+      IsOk());
   Configuration config;
   ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
                   std::make_unique<AeadWrapper>(), config),
@@ -121,7 +127,7 @@ TEST(TestOnlyKeyTypeManagerTest, GeneratesUsableKeys) {
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
       KeysetHandle::GenerateNew(TestOnlyKeyTemplate(OutputPrefixType::RAW),
-                                key_gen_config);
+                                KeyGenConfigGlobalRegistry());
   ASSERT_THAT(handle, IsOk());
   absl::StatusOr<std::unique_ptr<Aead>> aead =
       (*handle)->GetPrimitive<Aead>(config);
@@ -131,7 +137,13 @@ TEST(TestOnlyKeyTypeManagerTest, GeneratesUsableKeys) {
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, "ad"), IsOkAndHolds("plaintext"));
 }
 
-TEST(TestOnlyPrivateKeyTypeManagerTest, CreateKeyAndGetPublicKey) {
+class TestOnlyPrivateKeyTypeManagerTest : public ::testing::Test {
+ protected:
+  void SetUp() override { Registry::Reset(); }
+  void TearDown() override { Registry::Reset(); }
+};
+
+TEST_F(TestOnlyPrivateKeyTypeManagerTest, CreateKeyAndGetPublicKey) {
   TestOnlyKeyFormat key_format;
   key_format.set_key_size(kTestOnlyKeySizeInBytes);
 
@@ -153,7 +165,7 @@ TEST(TestOnlyPrivateKeyTypeManagerTest, CreateKeyAndGetPublicKey) {
   EXPECT_THAT(TestOnlyPublicKeyTypeManager().ValidateKey(*public_key), IsOk());
 }
 
-TEST(TestOnlyPrivateKeyTypeManagerTest, ValidateInvalidKeysFails) {
+TEST_F(TestOnlyPrivateKeyTypeManagerTest, ValidateInvalidKeysFails) {
   TestOnlyPrivateKeyProto private_key;
   private_key.set_key_value("ab");
   private_key.mutable_public_key()->set_key_value("ba");
@@ -178,14 +190,13 @@ TEST(TestOnlyPrivateKeyTypeManagerTest, ValidateInvalidKeysFails) {
               Not(IsOk()));
 }
 
-TEST(TestOnlyPrivateKeyTypeManagerTest,
-     PublicKeyVerifiesSignaturesOfPrivateKey) {
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(
-      KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<TestOnlyPrivateKeyTypeManager>(),
-          std::make_unique<TestOnlyPublicKeyTypeManager>(), key_gen_config),
-      IsOk());
+TEST_F(TestOnlyPrivateKeyTypeManagerTest,
+       PublicKeyVerifiesSignaturesOfPrivateKey) {
+  ASSERT_THAT(Registry::RegisterAsymmetricKeyManagers(
+                  std::make_unique<TestOnlyPrivateKeyTypeManager>(),
+                  std::make_unique<TestOnlyPublicKeyTypeManager>(),
+                  /*new_key_allowed=*/true),
+              IsOk());
   Configuration config;
   ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
                   std::make_unique<PublicKeySignWrapper>(), config),
@@ -200,10 +211,11 @@ TEST(TestOnlyPrivateKeyTypeManagerTest,
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> private_handle =
       KeysetHandle::GenerateNew(
-          TestOnlyPrivateKeyTemplate(OutputPrefixType::RAW), key_gen_config);
+          TestOnlyPrivateKeyTemplate(OutputPrefixType::RAW),
+          KeyGenConfigGlobalRegistry());
   ASSERT_THAT(private_handle, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
-      (*private_handle)->GetPublicKeysetHandle(key_gen_config);
+      (*private_handle)->GetPublicKeysetHandle(KeyGenConfigGlobalRegistry());
   ASSERT_THAT(public_handle, IsOk());
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> sign =
@@ -218,14 +230,13 @@ TEST(TestOnlyPrivateKeyTypeManagerTest,
   EXPECT_THAT((*verify)->Verify(*signature, "other data"), Not(IsOk()));
 }
 
-TEST(TestOnlyPrivateKeyTypeManagerTest, CompatibleWithKeyClasses) {
+TEST_F(TestOnlyPrivateKeyTypeManagerTest, CompatibleWithKeyClasses) {
   ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(
-      KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<TestOnlyPrivateKeyTypeManager>(),
-          std::make_unique<TestOnlyPublicKeyTypeManager>(), key_gen_config),
-      IsOk());
+  ASSERT_THAT(Registry::RegisterAsymmetricKeyManagers(
+                  std::make_unique<TestOnlyPrivateKeyTypeManager>(),
+                  std::make_unique<TestOnlyPublicKeyTypeManager>(),
+                  /*new_key_allowed=*/true),
+              IsOk());
   Configuration key_manager_config;
   ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
                   std::make_unique<PublicKeySignWrapper>(), key_manager_config),
@@ -257,10 +268,11 @@ TEST(TestOnlyPrivateKeyTypeManagerTest, CompatibleWithKeyClasses) {
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> private_handle =
       KeysetHandle::GenerateNew(
-          TestOnlyPrivateKeyTemplate(OutputPrefixType::TINK), key_gen_config);
+          TestOnlyPrivateKeyTemplate(OutputPrefixType::TINK),
+          KeyGenConfigGlobalRegistry());
   ASSERT_THAT(private_handle, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
-      (*private_handle)->GetPublicKeysetHandle(key_gen_config);
+      (*private_handle)->GetPublicKeysetHandle(KeyGenConfigGlobalRegistry());
   ASSERT_THAT(public_handle, IsOk());
 
   const std::vector<std::pair<absl::string_view, const Configuration*>>

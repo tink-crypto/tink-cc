@@ -25,6 +25,7 @@
 #include "gtest/gtest.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
@@ -33,6 +34,7 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/serialization_registry.h"
 #include "tink/internal/ssl_util.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -46,6 +48,7 @@
 #include "tink/signature/ecdsa_proto_serialization.h"
 #include "tink/signature/ecdsa_public_key.h"
 #include "tink/signature/ecdsa_verify_key_manager.h"
+#include "tink/signature/internal/ecdsa_proto_serialization_impl.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/public_key_sign_wrapper.h"
@@ -520,13 +523,11 @@ absl::Status AddEcdsa(Configuration& config) {
 
 // Adds to `config` only what the test vector tests below need.
 absl::Status AddEcdsaKeyGen(KeyGenConfiguration& config) {
-  absl::Status status =
-      internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<EcdsaSignKeyManager>(),
-          std::make_unique<EcdsaVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_ASSIGN_OR_RETURN(
+      internal::SerializationRegistry * serialization_registry,
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
+  ABSL_RETURN_IF_ERROR(internal::RegisterEcdsaProtoSerializationWithRegistry(
+      *serialization_registry));
   return RegisterEcdsaProtoSerialization();
 }
 

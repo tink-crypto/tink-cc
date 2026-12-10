@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
@@ -28,10 +29,14 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
 #include "openssl/slhdsa.h"
+#include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
+#include "tink/internal/secret_buffer.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/signature/internal/slh_dsa_parameter_set.h"
 #include "tink/signature/slh_dsa_parameters.h"
 #include "tink/signature/slh_dsa_private_key.h"
@@ -78,11 +83,14 @@ absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> CreateSlhDsaKey(
 
   std::string public_key_bytes;
   public_key_bytes.resize(public_key_size);
-  std::string private_key_bytes;
-  private_key_bytes.resize(private_key_size);
+  SecretBuffer private_key_bytes(private_key_size);
 
-  generate_key_func(reinterpret_cast<uint8_t*>(&public_key_bytes[0]),
-                    reinterpret_cast<uint8_t*>(&private_key_bytes[0]));
+  CallWithCoreDumpProtection([&]() {
+    ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes[0], public_key_size);
+    generate_key_func(reinterpret_cast<uint8_t*>(&public_key_bytes[0]),
+                      private_key_bytes.data());
+    DfsanClearLabel(&public_key_bytes[0], public_key_size);
+  });
 
   absl::StatusOr<SlhDsaPublicKey> public_key = SlhDsaPublicKey::Create(
       params, absl::string_view(public_key_bytes.data(), public_key_size),
@@ -93,9 +101,8 @@ absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> CreateSlhDsaKey(
 
   absl::StatusOr<SlhDsaPrivateKey> private_key = SlhDsaPrivateKey::Create(
       *public_key,
-      RestrictedData(
-          absl::string_view(private_key_bytes.data(), private_key_size),
-          GetInsecureSecretKeyAccessInternal()),
+      RestrictedData(SecretData(std::move(private_key_bytes)),
+                     GetInsecureSecretKeyAccessInternal()),
       GetPartialKeyAccess());
   if (!private_key.ok()) {
     return private_key.status();

@@ -1201,8 +1201,12 @@ tink_cc_library(
     tink::internal::boringssl
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
+    tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
+    tink::internal::secret_buffer
     tink::signature::slh_dsa_parameters
     tink::signature::slh_dsa_private_key
     tink::signature::slh_dsa_public_key

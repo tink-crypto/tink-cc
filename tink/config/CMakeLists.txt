@@ -390,38 +390,55 @@ tink_cc_test(
     absl::statusor
     tink::core::aead
     tink::core::chunked_mac
-    tink::core::configuration
     tink::core::deterministic_aead
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
+    tink::core::key
+    tink::core::key_status
     tink::core::keyset_handle
     tink::core::mac
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::streaming_aead
-    tink::aead::aead_key_templates
-    tink::aead::aes_ctr_hmac_aead_key_manager
-    tink::aead::aes_eax_key_manager
-    tink::aead::aes_gcm_key_manager
-    tink::aead::aes_gcm_siv_key_manager
-    tink::aead::xchacha20_poly1305_key_manager
-    tink::daead::aes_siv_key_manager
-    tink::hybrid::ecies_aead_hkdf_public_key_manager
-    tink::hybrid::internal::hpke_public_key_manager
+    tink::aead::aes_ctr_hmac_aead_parameters
+    tink::aead::aes_eax_parameters
+    tink::aead::aes_gcm_parameters
+    tink::aead::aes_gcm_siv_parameters
+    tink::aead::xchacha20_poly1305_parameters
+    tink::aead::internal::testing::aead_test_vector
+    tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
+    tink::aead::internal::testing::aes_eax_test_vectors
+    tink::aead::internal::testing::aes_gcm_siv_test_vectors
+    tink::aead::internal::testing::aes_gcm_test_vectors
+    tink::aead::internal::testing::xchacha20_poly1305_test_vectors
+    tink::daead::aes_siv_parameters
+    tink::daead::internal::aes_siv_test_vectors
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hybrid_private_key
+    tink::hybrid::internal::testing::ecies_aead_hkdf_test_vectors
+    tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::primitive_mode
-    tink::mac::aes_cmac_key_manager
-    tink::mac::hmac_key_manager
-    tink::prf::aes_cmac_prf_key_manager
-    tink::prf::hkdf_prf_key_manager
-    tink::prf::hmac_prf_key_manager
+    tink::mac::hmac_parameters
+    tink::mac::internal::aes_cmac_test_vectors
+    tink::mac::internal::hmac_test_vectors
+    tink::prf::hkdf_prf_parameters
+    tink::prf::hmac_prf_parameters
     tink::prf::prf_set
-    tink::signature::ecdsa_verify_key_manager
-    tink::signature::ed25519_verify_key_manager
-    tink::signature::rsa_ssa_pkcs1_verify_key_manager
-    tink::signature::rsa_ssa_pss_verify_key_manager
-    tink::streamingaead::aes_ctr_hmac_streaming_key_manager
-    tink::streamingaead::aes_gcm_hkdf_streaming_key_manager
+    tink::prf::internal::aes_cmac_prf_test_vectors
+    tink::prf::internal::hkdf_prf_test_vectors
+    tink::prf::internal::hmac_prf_test_vectors
+    tink::signature::ecdsa_parameters
+    tink::signature::ed25519_parameters
+    tink::signature::rsa_ssa_pkcs1_parameters
+    tink::signature::rsa_ssa_pss_parameters
+    tink::signature::internal::testing::ecdsa_test_vectors
+    tink::signature::internal::testing::ed25519_test_vectors
+    tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors
+    tink::signature::internal::testing::rsa_ssa_pss_test_vectors
+    tink::signature::internal::testing::signature_test_vector
+    tink::streamingaead::internal::testing::aes_ctr_hmac_streaming_test_vectors
+    tink::streamingaead::internal::testing::aes_gcm_hkdf_streaming_test_vectors
+    tink::subtle::common_enums
 )

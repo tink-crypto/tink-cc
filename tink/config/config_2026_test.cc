@@ -17,49 +17,65 @@
 #include "tink/config/config_2026.h"
 
 #include <memory>
-#include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead.h"
-#include "tink/aead/aead_key_templates.h"
-#include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
-#include "tink/aead/aes_eax_key_manager.h"
-#include "tink/aead/aes_gcm_key_manager.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
+#include "tink/aead/aes_ctr_hmac_aead_parameters.h"
+#include "tink/aead/aes_eax_parameters.h"
+#include "tink/aead/aes_gcm_parameters.h"
+#include "tink/aead/aes_gcm_siv_parameters.h"
+#include "tink/aead/internal/testing/aead_test_vector.h"
+#include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
+#include "tink/aead/internal/testing/aes_eax_test_vectors.h"
+#include "tink/aead/internal/testing/aes_gcm_siv_test_vectors.h"
+#include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
+#include "tink/aead/internal/testing/xchacha20_poly1305_test_vectors.h"
+#include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/chunked_mac.h"
 #include "tink/config/key_gen_config_2026.h"
-#include "tink/configuration.h"
-#include "tink/daead/aes_siv_key_manager.h"
+#include "tink/daead/aes_siv_parameters.h"
+#include "tink/daead/internal/aes_siv_test_vectors.h"
 #include "tink/deterministic_aead.h"
-#include "tink/hybrid/ecies_aead_hkdf_public_key_manager.h"
-#include "tink/hybrid/internal/hpke_public_key_manager.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/hybrid_private_key.h"
+#include "tink/hybrid/internal/testing/ecies_aead_hkdf_test_vectors.h"
+#include "tink/hybrid/internal/testing/hpke_test_vectors.h"
 #include "tink/hybrid_decrypt.h"
 #include "tink/hybrid_encrypt.h"
 #include "tink/internal/configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/primitive_mode.h"
+#include "tink/key.h"
+#include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
-#include "tink/mac/aes_cmac_key_manager.h"
-#include "tink/mac/hmac_key_manager.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
-#include "tink/prf/hmac_prf_key_manager.h"
+#include "tink/mac/hmac_parameters.h"
+#include "tink/mac/internal/aes_cmac_test_vectors.h"
+#include "tink/mac/internal/hmac_test_vectors.h"
+#include "tink/prf/hkdf_prf_parameters.h"
+#include "tink/prf/hmac_prf_parameters.h"
+#include "tink/prf/internal/aes_cmac_prf_test_vectors.h"
+#include "tink/prf/internal/hkdf_prf_test_vectors.h"
+#include "tink/prf/internal/hmac_prf_test_vectors.h"
 #include "tink/prf/prf_set.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
-#include "tink/signature/ecdsa_verify_key_manager.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
+#include "tink/signature/ecdsa_parameters.h"
+#include "tink/signature/ed25519_parameters.h"
+#include "tink/signature/internal/testing/ecdsa_test_vectors.h"
+#include "tink/signature/internal/testing/ed25519_test_vectors.h"
+#include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
+#include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
+#include "tink/signature/internal/testing/signature_test_vector.h"
+#include "tink/signature/rsa_ssa_pkcs1_parameters.h"
+#include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/streaming_aead.h"
-#include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
-#include "tink/streamingaead/aes_gcm_hkdf_streaming_key_manager.h"
+#include "tink/streamingaead/internal/testing/aes_ctr_hmac_streaming_test_vectors.h"
+#include "tink/streamingaead/internal/testing/aes_gcm_hkdf_streaming_test_vectors.h"
+#include "tink/subtle/common_enums.h"
 
 namespace crypto {
 namespace tink {
@@ -67,6 +83,8 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 TEST(Config2026Test, PrimitiveWrappers) {
   absl::StatusOr<const internal::KeysetWrapperStore*> store =
@@ -89,59 +107,167 @@ TEST(Config2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<PublicKeyVerify>(), IsOk());
 }
 
-TEST(Config2026Test, KeyManagers) {
-  absl::StatusOr<const internal::KeyTypeInfoStore*> store_or =
-      internal::ConfigurationImpl::GetKeyTypeInfoStore(Config2026());
-  ASSERT_THAT(store_or, IsOk());
-  const crypto::tink::internal::KeyTypeInfoStore* store = *store_or;
-
-  EXPECT_THAT(store->Get(HmacKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(AesCmacKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(AesCtrHmacAeadKeyManager().get_key_type()), IsOk());
-
-  EXPECT_THAT(store->Get(AesGcmKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(AesGcmSivKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(AesEaxKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(XChaCha20Poly1305KeyManager().get_key_type()), IsOk());
-
-  EXPECT_THAT(store->Get(AesSivKeyManager().get_key_type()), IsOk());
-
-  EXPECT_THAT(store->Get(AesGcmHkdfStreamingKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT(store->Get(AesCtrHmacStreamingKeyManager().get_key_type()),
-              IsOk());
-
-  EXPECT_THAT(store->Get(EciesAeadHkdfPublicKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT(store->Get(internal::HpkePublicKeyManager().get_key_type()),
-              IsOk());
-
-  EXPECT_THAT(store->Get(HmacPrfKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(HkdfPrfKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(AesCmacPrfKeyManager().get_key_type()), IsOk());
-
-  EXPECT_THAT(store->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(RsaSsaPssVerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT(store->Get(Ed25519VerifyKeyManager().get_key_type()), IsOk());
+absl::StatusOr<KeysetHandle> BuildKeysetHandle(const Key& key) {
+  return KeysetHandleBuilder()
+      .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+          key.Clone(), KeyStatus::kEnabled, /*is_primary=*/true))
+      .Build(KeyGenConfig2026());
 }
 
-TEST(Config2026Test, GetPrimitive) {
-  absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
-      KeysetHandle::GenerateNew(AeadKeyTemplates::Aes128Gcm(),
-                                KeyGenConfig2026());
+using Config2026MacTest = TestWithParam<const Key*>;
+
+TEST_P(Config2026MacTest, GetPrimitive) {
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(*GetParam());
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<Mac>(Config2026()), IsOk());
+  EXPECT_THAT(handle->GetPrimitive<ChunkedMac>(Config2026()), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Mac, Config2026MacTest,
+    Values(&internal::GetHmacTestVector(/*key_size_in_bytes=*/40,
+                                        HmacParameters::HashType::kSha256,
+                                        HmacParameters::Variant::kTink)
+                .key,
+           &internal::GetAesCmacTestVector(/*key_size_in_bytes=*/32).key));
+
+using Config2026AeadTest = TestWithParam<const internal::AeadTestVector*>;
+
+TEST_P(Config2026AeadTest, GetPrimitive) {
+  const internal::AeadTestVector& test_vector = *GetParam();
+  absl::StatusOr<KeysetHandle> handle =
+      BuildKeysetHandle(*test_vector.aead_key);
   ASSERT_THAT(handle, IsOk());
 
   absl::StatusOr<std::unique_ptr<Aead>> aead =
-      (*handle)->GetPrimitive<Aead>(Config2026());
+      handle->GetPrimitive<Aead>(Config2026());
   ASSERT_THAT(aead, IsOk());
-
-  std::string plaintext = "plaintext";
-  std::string ad = "ad";
-  absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(plaintext, ad);
-  ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT((*aead)->Decrypt(*ciphertext, ad), IsOkAndHolds(plaintext));
+  EXPECT_THAT(
+      (*aead)->Decrypt(test_vector.ciphertext, test_vector.associated_data),
+      IsOkAndHolds(test_vector.plaintext));
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    Aead, Config2026AeadTest,
+    Values(&internal::GetAesCtrHmacAeadTestVector(
+               /*aes_key_size_in_bytes=*/16,
+               AesCtrHmacAeadParameters::Variant::kTink),
+           &internal::GetAesGcmTestVector(/*key_size_in_bytes=*/16,
+                                          AesGcmParameters::Variant::kTink),
+           &internal::GetAesGcmSivTestVector(
+               /*key_size_in_bytes=*/16, AesGcmSivParameters::Variant::kTink),
+           &internal::GetAesEaxTestVector(/*key_size_in_bytes=*/16,
+                                          AesEaxParameters::Variant::kTink),
+           &internal::GetXChaCha20Poly1305TestVector(
+               XChaCha20Poly1305Parameters::Variant::kTink)));
+
+TEST(Config2026Test, GetDeterministicAeadPrimitive) {
+  const internal::AesSivTestVector& test_vector = internal::GetAesSivTestVector(
+      /*key_size_in_bytes=*/64, AesSivParameters::Variant::kTink);
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(test_vector.key);
+  ASSERT_THAT(handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<DeterministicAead>> daead =
+      handle->GetPrimitive<DeterministicAead>(Config2026());
+  ASSERT_THAT(daead, IsOk());
+  EXPECT_THAT((*daead)->DecryptDeterministically(test_vector.ciphertext,
+                                                 test_vector.aad),
+              IsOkAndHolds(test_vector.plaintext));
+}
+
+using Config2026StreamingAeadTest = TestWithParam<const Key*>;
+
+TEST_P(Config2026StreamingAeadTest, GetPrimitive) {
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(*GetParam());
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<StreamingAead>(Config2026()), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    StreamingAead, Config2026StreamingAeadTest,
+    Values(internal::GetAesGcmHkdfStreamingTestVector(/*key_size_in_bytes=*/32)
+               .streamingaead_key.get(),
+           internal::GetAesCtrHmacStreamingTestVector(/*key_size_in_bytes=*/32)
+               .streamingaead_key.get()));
+
+using Config2026HybridTest = TestWithParam<const HybridPrivateKey*>;
+
+TEST_P(Config2026HybridTest, GetPrimitive) {
+  const HybridPrivateKey& private_key = *GetParam();
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(private_key);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<HybridDecrypt>(Config2026()), IsOk());
+
+  absl::StatusOr<KeysetHandle> public_handle =
+      BuildKeysetHandle(private_key.GetPublicKey());
+  ASSERT_THAT(public_handle, IsOk());
+  EXPECT_THAT(public_handle->GetPrimitive<HybridEncrypt>(Config2026()), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Hybrid, Config2026HybridTest,
+    Values(
+        internal::GetEciesPrivateKey(subtle::EllipticCurveType::NIST_P256),
+        internal::GetHpkeTestVector(HpkeParameters::KemId::kDhkemP256HkdfSha256,
+                                    HpkeParameters::KdfId::kHkdfSha256,
+                                    HpkeParameters::AeadId::kAesGcm128,
+                                    HpkeParameters::Variant::kTink)
+            .hybrid_private_key.get()));
+
+using Config2026PrfTest = TestWithParam<const Key*>;
+
+TEST_P(Config2026PrfTest, GetPrimitive) {
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(*GetParam());
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<PrfSet>(Config2026()), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Prf, Config2026PrfTest,
+    Values(&internal::GetHmacPrfTestVector(/*key_size_in_bytes=*/40,
+                                           HmacPrfParameters::HashType::kSha256)
+                .key,
+           &internal::GetHkdfPrfTestVector(/*key_size_in_bytes=*/80,
+                                           HkdfPrfParameters::HashType::kSha256)
+                .key,
+           &internal::GetAesCmacPrfTestVector(/*key_size_in_bytes=*/32).key));
+
+using Config2026SignatureTest =
+    TestWithParam<const internal::SignatureTestVector*>;
+
+TEST_P(Config2026SignatureTest, GetPrimitive) {
+  const internal::SignatureTestVector& test_vector = *GetParam();
+  absl::StatusOr<KeysetHandle> handle =
+      BuildKeysetHandle(*test_vector.signature_private_key);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<PublicKeySign>(Config2026()), IsOk());
+
+  absl::StatusOr<KeysetHandle> public_handle =
+      BuildKeysetHandle(test_vector.signature_private_key->GetPublicKey());
+  ASSERT_THAT(public_handle, IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verify =
+      public_handle->GetPrimitive<PublicKeyVerify>(Config2026());
+  ASSERT_THAT(verify, IsOk());
+  EXPECT_THAT((*verify)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Signature, Config2026SignatureTest,
+    Values(&internal::GetEcdsaTestVector(
+               EcdsaParameters::CurveType::kNistP256,
+               EcdsaParameters::HashType::kSha256,
+               EcdsaParameters::SignatureEncoding::kIeeeP1363,
+               EcdsaParameters::Variant::kTink),
+           &internal::GetEd25519TestVector(Ed25519Parameters::Variant::kTink),
+           &internal::GetRsaSsaPkcs1TestVector(
+               /*modulus_size_in_bits=*/2048,
+               RsaSsaPkcs1Parameters::HashType::kSha512,
+               RsaSsaPkcs1Parameters::Variant::kTink),
+           &internal::GetRsaSsaPssTestVector(
+               /*modulus_size_in_bits=*/2048,
+               RsaSsaPssParameters::HashType::kSha512,
+               RsaSsaPssParameters::Variant::kTink)));
 
 }  // namespace
 }  // namespace tink

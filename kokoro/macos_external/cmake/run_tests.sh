@@ -55,10 +55,26 @@ if ! command -v ccache &> /dev/null; then
   brew install ccache
 fi
 
-export CCACHE_DIR="$(pwd)/ccache"
-mkdir -p "${CCACHE_DIR}"
-EXTRA_CMAKE_ARGS="-DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_ASM_COMPILER_LAUNCHER=ccache"
+SRC_DIR="$(pwd)"
+readonly SRC_DIR
+MACOS_MAJOR_VERSION="$(sw_vers -productVersion | cut -d. -f1)"
+MACOS_ARCH="$(uname -m)"
+readonly MACOS_CACHE_KEY="macos-${MACOS_MAJOR_VERSION}-${MACOS_ARCH}"
+
+EXTRA_CMAKE_ARGS=()
+# Normalize source/build paths and ignore CWD so the remote ccache built under
+# /tmpfs/src/github/tink_cc can be reused by GoB presubmits under
+# /tmpfs/src/git/tink_cc.
+export CCACHE_BASEDIR="${SRC_DIR}"
+export CCACHE_NOHASHDIR=1
+export CCACHE_COMPILERCHECK=content
+source kokoro/testutils/ccache_enable.sh "${MACOS_CACHE_KEY}"
+# Allow recording per-run stats and local misses (the local ccache directory is
+# deleted on exit).
+unset CCACHE_READONLY
+ccache --zero-stats
 
 mkdir -p out out_examples
-./kokoro/testutils/run_cmake_tests.sh -o out . ${EXTRA_CMAKE_ARGS}
-./kokoro/testutils/run_cmake_tests.sh -o out_examples "examples" -DTINK_BUILD_TESTS=OFF ${EXTRA_CMAKE_ARGS}
+./kokoro/testutils/run_cmake_tests.sh -o out . "${EXTRA_CMAKE_ARGS[@]}"
+./kokoro/testutils/run_cmake_tests.sh -o out_examples "examples" -DTINK_BUILD_TESTS=OFF "${EXTRA_CMAKE_ARGS[@]}"
+ccache --show-stats

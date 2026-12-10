@@ -9,23 +9,20 @@ tink_cc_library(
     aead_wrapper.cc
     aead_wrapper.h
   DEPS
-    absl::algorithm_container
     absl::status
     absl::statusor
     absl::string_view
-    absl::span
     tink::core::aead
     tink::core::crypto_format
     tink::core::primitive_wrapper
-    tink::aead::internal::aead_from_zero_copy
     tink::aead::internal::full_aead
-    tink::aead::internal::zero_copy_aead
     tink::internal::monitoring
+    tink::internal::monitoring_context
+    tink::internal::monitoring_key_set_info
     tink::internal::monitoring_util
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util
-    tink::subtle::subtle_util
     tink::util::statusor
 )
 

@@ -16,29 +16,24 @@
 
 #include "tink/aead/aead_wrapper.h"
 
-#include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
-#include "absl/algorithm/container.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 #include "tink/aead.h"
-#include "tink/aead/internal/aead_from_zero_copy.h"
 #include "tink/aead/internal/full_aead.h"
-#include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
+#include "tink/internal/monitoring_context.h"
+#include "tink/internal/monitoring_key_set_info.h"
 #include "tink/internal/monitoring_util.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
-#include "tink/subtle/subtle_util.h"
 
 namespace crypto {
 namespace tink {
@@ -115,37 +110,6 @@ absl::StatusOr<std::string> AeadSetWrapper::Encrypt(
   associated_data = internal::EnsureStringNonNull(associated_data);
   const internal::PrimitiveSet<Aead>::Entry<Aead>* primary =
       aead_set_->get_primary();
-
-  if (!primary->has_full_primitive()) {
-    if (const internal::ZeroCopyAead* zero_copy_primitive =
-            internal::MaybeZeroCopyFromAead(primary->get_primitive());
-        zero_copy_primitive != nullptr) {
-      const std::string& output_prefix = primary->get_identifier();
-      const size_t prefix_size = output_prefix.size();
-      const int64_t max_raw_ciphertext_size =
-          zero_copy_primitive->MaxEncryptionSize(plaintext.size());
-      std::string ciphertext;
-      subtle::ResizeStringUninitialized(&ciphertext,
-                                        prefix_size + max_raw_ciphertext_size);
-      absl::c_copy(output_prefix, ciphertext.begin());
-      absl::StatusOr<int64_t> raw_ciphertext_size =
-          zero_copy_primitive->Encrypt(
-              plaintext, associated_data,
-              absl::MakeSpan(ciphertext).subspan(prefix_size));
-      if (!raw_ciphertext_size.ok()) {
-        if (monitoring_encryption_client_ != nullptr) {
-          monitoring_encryption_client_->LogFailure();
-        }
-        return raw_ciphertext_size.status();
-      }
-      ciphertext.resize(prefix_size + *raw_ciphertext_size);
-      if (monitoring_encryption_client_ != nullptr) {
-        monitoring_encryption_client_->Log(primary->get_key_id(),
-                                           plaintext.size());
-      }
-      return ciphertext;
-    }
-  }
 
   std::optional<internal::FullAead> full_aead_storage;
   const Aead& encrypt_primitive =

@@ -250,7 +250,8 @@ absl::StatusOr<SslUniquePtr<EVP_PKEY>> SslNewEvpKey(SslEvpPkeyType key_type) {
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_PKEY_keygen_init failed");
   }
-  if (EVP_PKEY_keygen(pctx.get(), &private_key) != 1) {
+  if (CallWithCoreDumpProtection(
+          [&]() { return EVP_PKEY_keygen(pctx.get(), &private_key); }) != 1) {
     return absl::Status(absl::StatusCode::kInternal, "EVP_PKEY_keygen failed");
   }
   return {SslUniquePtr<EVP_PKEY>(private_key)};
@@ -313,6 +314,22 @@ absl::StatusOr<std::string> SslEcdsaSignatureToBytes(
   return result;
 }
 
+// Converts `bn` (representing a public EC point coordinate) into a fixed-size
+// big-endian byte string. Runs under core dump protection and clears the DFSan
+// label on the public output bytes in case `bn` was derived from a secret key.
+absl::StatusOr<std::string> PublicCoordinateBignumToString(const BIGNUM& bn,
+                                                           size_t len) {
+  std::string buffer;
+  subtle::ResizeStringUninitialized(&buffer, len);
+  ABSL_RETURN_IF_ERROR(CallWithCoreDumpProtection([&]() {
+    ScopedAssumeRegionCoreDumpSafe scope(buffer.data(), buffer.size());
+    absl::Status res = BignumToBinaryPadded(absl::MakeSpan(buffer), &bn);
+    DfsanClearLabel(buffer.data(), buffer.size());
+    return res;
+  }));
+  return buffer;
+}
+
 }  // namespace
 
 absl::StatusOr<EcKey> EcKeyFromSslEcKey(EllipticCurveType curve,
@@ -333,12 +350,12 @@ absl::StatusOr<EcKey> EcKeyFromSslEcKey(EllipticCurveType curve,
   const int kFieldElementSizeInBytes = SslEcFieldSizeInBytes(group->get());
 
   absl::StatusOr<std::string> pub_x_str =
-      BignumToString(pub_key_bns->x.get(), kFieldElementSizeInBytes);
+      PublicCoordinateBignumToString(*pub_key_bns->x, kFieldElementSizeInBytes);
   if (!pub_x_str.ok()) {
     return pub_x_str.status();
   }
   absl::StatusOr<std::string> pub_y_str =
-      BignumToString(pub_key_bns->y.get(), kFieldElementSizeInBytes);
+      PublicCoordinateBignumToString(*pub_key_bns->y, kFieldElementSizeInBytes);
   if (!pub_y_str.ok()) {
     return pub_y_str.status();
   }
@@ -434,7 +451,8 @@ absl::StatusOr<EcKey> NewEcKey(EllipticCurveType curve_type) {
     return absl::Status(absl::StatusCode::kInternal,
                         "EC_KEY_set_group failed");
   }
-  if (EC_KEY_generate_key(key.get()) != 1) {
+  if (CallWithCoreDumpProtection(
+          [&]() { return EC_KEY_generate_key(key.get()); }) != 1) {
     return absl::Status(absl::StatusCode::kInternal,
                         "EC_KEY_generate_key failed");
   }
@@ -913,12 +931,12 @@ absl::StatusOr<crypto::tink::EcPoint> ComputePublicPoint(
   int32_t field_size_val = *field_size;
 
   absl::StatusOr<std::string> x_str =
-      BignumToString(point_coords.x.get(), field_size_val);
+      PublicCoordinateBignumToString(*point_coords.x, field_size_val);
   if (!x_str.ok()) {
     return x_str.status();
   }
   absl::StatusOr<std::string> y_str =
-      BignumToString(point_coords.y.get(), field_size_val);
+      PublicCoordinateBignumToString(*point_coords.y, field_size_val);
   if (!y_str.ok()) {
     return y_str.status();
   }

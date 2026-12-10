@@ -2210,6 +2210,7 @@ tink_cc_library(
     ec_key_from_seed.cc
     ec_key_from_seed.h
   DEPS
+    tink::internal::call_with_core_dump_protection
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::ssl_unique_ptr

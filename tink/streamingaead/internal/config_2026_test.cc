@@ -86,16 +86,10 @@ TEST(StreamingAeadV0Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddStreamingAeadKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(AesCtrHmacStreamingKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(AesGcmHkdfStreamingKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(AesCtrHmacStreamingKeyManager().get_key_type()),
+              IsOk());
+  EXPECT_THAT((*store)->Get(AesGcmHkdfStreamingKeyManager().get_key_type()),
+              IsOk());
 }
 
 TEST(StreamingAeadV0Test, GetPrimitive) {

@@ -16,16 +16,12 @@
 
 #include "tink/streamingaead/internal/key_gen_config_2026.h"
 
-#include <memory>
-
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
-#include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_parameters.h"
-#include "tink/streamingaead/aes_gcm_hkdf_streaming_key_manager.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_parameters.h"
 #include "tink/streamingaead/internal/aes_ctr_hmac_streaming_key_creator.h"
 #include "tink/streamingaead/internal/aes_ctr_hmac_streaming_proto_serialization_impl.h"
@@ -50,17 +46,8 @@ absl::Status AddStreamingAeadKeyGen2026(KeyGenConfiguration& config) {
   ABSL_RETURN_IF_ERROR(
       KeyGenConfigurationImpl::AddKeyCreator<AesCtrHmacStreamingParameters>(
           CreateAesCtrHmacStreamingKey, config));
-  ABSL_RETURN_IF_ERROR(
-      KeyGenConfigurationImpl::AddKeyCreator<AesGcmHkdfStreamingParameters>(
-          CreateAesGcmHkdfStreamingKey, config));
-
-  absl::Status status = KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCtrHmacStreamingKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  return KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmHkdfStreamingKeyManager>(), config);
+  return KeyGenConfigurationImpl::AddKeyCreator<AesGcmHkdfStreamingParameters>(
+      CreateAesGcmHkdfStreamingKey, config);
 }
 
 }  // namespace internal

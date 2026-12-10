@@ -482,10 +482,8 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
-    tink::mac::aes_cmac_key_manager
     tink::mac::aes_cmac_parameters
     tink::mac::aes_cmac_proto_serialization
-    tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
     tink::mac::hmac_proto_serialization
 )

@@ -267,11 +267,8 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
-    tink::prf::aes_cmac_prf_key_manager
     tink::prf::aes_cmac_prf_parameters
-    tink::prf::hkdf_prf_key_manager
     tink::prf::hkdf_prf_parameters
-    tink::prf::hmac_prf_key_manager
     tink::prf::hmac_prf_parameters
     tink::util::status
 )

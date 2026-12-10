@@ -79,17 +79,9 @@ TEST(Prf2026Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddPrfKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(AesCmacPrfKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(HkdfPrfKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(HmacPrfKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(AesCmacPrfKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(HkdfPrfKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(HmacPrfKeyManager().get_key_type()), IsOk());
 }
 
 using Prf2026KeyTypesTest = TestWithParam<KeyTemplate>;

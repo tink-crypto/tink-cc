@@ -16,18 +16,13 @@
 
 #include "tink/prf/internal/key_gen_config_2026.h"
 
-#include <memory>
-
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key_gen_configuration.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
 #include "tink/prf/aes_cmac_prf_parameters.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
 #include "tink/prf/hkdf_prf_parameters.h"
-#include "tink/prf/hmac_prf_key_manager.h"
 #include "tink/prf/hmac_prf_parameters.h"
 #include "tink/prf/internal/aes_cmac_prf_key_creator.h"
 #include "tink/prf/internal/aes_cmac_prf_proto_serialization_impl.h"
@@ -57,22 +52,8 @@ absl::Status AddPrfKeyGen2026(KeyGenConfiguration& config) {
   ABSL_RETURN_IF_ERROR(
       KeyGenConfigurationImpl::AddKeyCreator<HkdfPrfParameters>(
           CreateHkdfPrfKey, config));
-  ABSL_RETURN_IF_ERROR(
-      KeyGenConfigurationImpl::AddKeyCreator<HmacPrfParameters>(
-          CreateHmacPrfKey, config));
-
-  absl::Status status = KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCmacPrfKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<HkdfPrfKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  return KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<HmacPrfKeyManager>(), config);
+  return KeyGenConfigurationImpl::AddKeyCreator<HmacPrfParameters>(
+      CreateHmacPrfKey, config);
 }
 
 }  // namespace internal

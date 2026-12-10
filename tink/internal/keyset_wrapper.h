@@ -39,12 +39,10 @@ namespace internal {
 // each individual key, and `Q` is the wrapped primitive returned to the caller.
 //
 // `KeysetWrapperImpl<P, Q>` implements `KeysetWrapper<Q>`, performing type
-// erasure on `P` when the wrapper is registered.
-//
-// `UntypedKeysetWrapperImpl<Primitive>` implements `UntypedKeysetWrapper`,
-// further type-erasing `Primitive` into `void*` so that keyset primitive
-// resolution and wrapping can be performed without template instantiation at
-// call sites.
+// erasure on `P` when the wrapper is registered. `KeysetWrapper<Q>` inherits
+// `UntypedKeysetWrapper`, type-erasing `Q` into `void*` so that keyset
+// primitive resolution and wrapping can be performed without template
+// instantiation at call sites.
 
 // A non-templated base interface for keyset wrappers that allows type-erased
 // execution of primitive wrapping without knowing the primitive type at compile
@@ -73,9 +71,9 @@ class UntypedKeysetWrapper {
 
 // Strongly-typed interface for wrapping a Keyset into a specific primitive.
 template <typename Primitive>
-class KeysetWrapper {
+class KeysetWrapper : public UntypedKeysetWrapper {
  public:
-  virtual ~KeysetWrapper() = default;
+  ~KeysetWrapper() override = default;
 
   // Wraps a given `keyset` with annotations `annotations`.
   virtual absl::StatusOr<std::unique_ptr<Primitive>> Wrap(
@@ -92,26 +90,13 @@ class KeysetWrapper {
       const absl::flat_hash_map<std::string, std::string>& annotations) const {
     return Wrap(keyset, annotations);
   }
-};
 
-// Adapter that wraps a typed `KeysetWrapper<Primitive>` into an
-// `UntypedKeysetWrapper` to enable type-erased primitive creation.
-template <typename Primitive>
-class UntypedKeysetWrapperImpl : public UntypedKeysetWrapper {
- public:
-  explicit UntypedKeysetWrapperImpl(
-      std::unique_ptr<KeysetWrapper<Primitive>> keyset_wrapper)
-      : keyset_wrapper_(std::move(keyset_wrapper)) {}
-
-  // Wraps `keyset` into a primitive of type `Primitive` using the underlying
-  // typed wrapper and returns the allocated primitive as an untyped `void*`.
-  // The caller takes ownership of the returned pointer.
   absl::StatusOr<void*> WrapVoid(
       const google::crypto::tink::Keyset& keyset,
       const absl::flat_hash_map<std::string, std::string>& annotations)
-      const override {
+      const final {
     absl::StatusOr<std::unique_ptr<Primitive>> primitive =
-        keyset_wrapper_->Wrap(keyset, annotations);
+        Wrap(keyset, annotations);
     if (!primitive.ok()) {
       return primitive.status();
     }
@@ -122,22 +107,14 @@ class UntypedKeysetWrapperImpl : public UntypedKeysetWrapper {
       const google::crypto::tink::Keyset& keyset,
       absl::Span<const Key* const> keys,
       const absl::flat_hash_map<std::string, std::string>& annotations)
-      const override {
+      const final {
     absl::StatusOr<std::unique_ptr<Primitive>> primitive =
-        keyset_wrapper_->Wrap(keyset, keys, annotations);
+        Wrap(keyset, keys, annotations);
     if (!primitive.ok()) {
       return primitive.status();
     }
     return static_cast<void*>(primitive->release());
   }
-
-  // Returns a pointer to the underlying typed `KeysetWrapper<Primitive>`.
-  const KeysetWrapper<Primitive>* GetTypedWrapper() const {
-    return keyset_wrapper_.get();
-  }
-
- private:
-  std::unique_ptr<KeysetWrapper<Primitive>> keyset_wrapper_;
 };
 
 }  // namespace internal

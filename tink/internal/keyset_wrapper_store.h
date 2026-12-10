@@ -109,11 +109,9 @@ class KeysetWrapperStore {
           q_type_index_(GetStaticTypeIndex<Q>()),
           primitive_mode_(primitive_mode),
           original_wrapper_(nullptr, +[](void*) {}) {
-      auto typed_wrapper = absl::make_unique<KeysetWrapperImpl<P, Q>>(
+      keyset_wrapper_ = absl::make_unique<KeysetWrapperImpl<P, Q>>(
           wrapper.get(), std::move(primitive_getter),
           std::move(primitive_getter_from_key), primitive_mode);
-      keyset_wrapper_ = absl::make_unique<UntypedKeysetWrapperImpl<Q>>(
-          std::move(typed_wrapper));
       original_wrapper_ = std::unique_ptr<void, void (*)(void*)>(
           wrapper.release(),
           +[](void* p) { delete static_cast<PrimitiveWrapper<P, Q>*>(p); });
@@ -126,9 +124,7 @@ class KeysetWrapperStore {
             absl::StatusCode::kInternal,
             "RegistryImpl::KeysetWrapper() called with wrong type");
       }
-      auto* impl = static_cast<const UntypedKeysetWrapperImpl<Q>*>(
-          keyset_wrapper_.get());
-      return impl->GetTypedWrapper();
+      return static_cast<const KeysetWrapper<Q>*>(keyset_wrapper_.get());
     }
 
     // Returns the untyped keyset wrapper for type-erased primitive creation.

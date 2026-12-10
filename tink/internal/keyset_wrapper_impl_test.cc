@@ -874,22 +874,13 @@ class TestKeysetWrapper : public KeysetWrapper<std::string> {
   absl::StatusOr<std::string> result_;
 };
 
-TEST(UntypedKeysetWrapperImplTest, GetTypedWrapperReturnsUnderlyingWrapper) {
-  auto wrapper = std::make_unique<TestKeysetWrapper>("wrapped_primitive");
-  const KeysetWrapper<std::string>* raw_wrapper = wrapper.get();
-  UntypedKeysetWrapperImpl<std::string> untyped_wrapper(std::move(wrapper));
-
-  EXPECT_EQ(untyped_wrapper.GetTypedWrapper(), raw_wrapper);
-}
-
-TEST(UntypedKeysetWrapperImplTest, WrapVoidSuccess) {
-  auto wrapper = std::make_unique<TestKeysetWrapper>("wrapped_primitive");
+TEST(KeysetWrapperTest, WrapVoidSuccess) {
+  TestKeysetWrapper wrapper("wrapped_primitive");
+  const UntypedKeysetWrapper& untyped_wrapper = wrapper;
   const absl::flat_hash_map<std::string, std::string> kAnnotations = {
       {"key1", "val1"}};
   google::crypto::tink::Keyset keyset;
   keyset.set_primary_key_id(42);
-
-  UntypedKeysetWrapperImpl<std::string> untyped_wrapper(std::move(wrapper));
 
   absl::StatusOr<void*> result = untyped_wrapper.WrapVoid(keyset, kAnnotations);
   ASSERT_THAT(result, IsOk());
@@ -899,28 +890,24 @@ TEST(UntypedKeysetWrapperImplTest, WrapVoidSuccess) {
   EXPECT_EQ(*primitive, "wrapped_primitive");
 }
 
-TEST(UntypedKeysetWrapperImplTest, WrapVoidPropagatesError) {
-  auto failing_wrapper = std::make_unique<TestKeysetWrapper>(
+TEST(KeysetWrapperTest, WrapVoidPropagatesError) {
+  TestKeysetWrapper failing_wrapper(
       absl::Status(absl::StatusCode::kInvalidArgument, "wrapping failed"));
+  const UntypedKeysetWrapper& untyped_wrapper = failing_wrapper;
   const absl::flat_hash_map<std::string, std::string> kAnnotations = {
       {"key1", "val1"}};
   google::crypto::tink::Keyset keyset;
-
-  UntypedKeysetWrapperImpl<std::string> untyped_wrapper(
-      std::move(failing_wrapper));
 
   absl::StatusOr<void*> result = untyped_wrapper.WrapVoid(keyset, kAnnotations);
   EXPECT_THAT(result, StatusIs(absl::StatusCode::kInvalidArgument,
                                HasSubstr("wrapping failed")));
 }
 
-TEST(UntypedKeysetWrapperImplTest, WrapVoidWithConcreteKeysetWrapperImpl) {
+TEST(KeysetWrapperTest, WrapVoidWithConcreteKeysetWrapperImpl) {
   Wrapper wrapper;
-  auto wrapper_impl =
-      std::make_unique<KeysetWrapperImpl<InputPrimitive, OutputPrimitive>>(
-          &wrapper, &CreateIn, &CreateInFromKeyFailing);
-  UntypedKeysetWrapperImpl<OutputPrimitive> untyped_wrapper(
-      std::move(wrapper_impl));
+  KeysetWrapperImpl<InputPrimitive, OutputPrimitive> wrapper_impl(
+      &wrapper, &CreateIn, &CreateInFromKeyFailing);
+  const UntypedKeysetWrapper& untyped_wrapper = wrapper_impl;
 
   std::vector<std::pair<int, std::string>> keydata = {
       {111, "one"}, {222, "two"}, {333, "three"}};

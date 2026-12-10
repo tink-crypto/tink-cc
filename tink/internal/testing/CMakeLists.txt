@@ -108,10 +108,10 @@ tink_cc_library(
     tink::core::ec_point
     tink::core::insecure_secret_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::internal::ec_util
     tink::internal::util
     tink::subtle::common_enums
-    tink::util::secret_data
     tink::util::test_util
   TESTONLY
 )

@@ -97,9 +97,10 @@ process_args() {
 #######################################
 audit_library_symbols() {
   # Full-symbol POSIX EREs (matched against the entire demangled symbol name, so
-  # do not use `^` or `$` anchors) for allowlisted strong symbols, initially
-  # sourced from BoringSSL's util/audit_symbols.go (skipSymbols).
-  local -ra strong_symbol_allowlist=(
+  # do not use `^` or `$` anchors) for allowlisted symbols (both weak and
+  # strong), initially sourced from BoringSSL's util/audit_symbols.go
+  # (skipSymbols).
+  local -ra all_symbol_allowlist=(
     # Tink symbols.
     '(.*[^[:alnum:]_])?(tink|tink_parameters)::.*'
     '.*bssl_tink.*'
@@ -114,8 +115,6 @@ audit_library_symbols() {
   # do not use `^` or `$` anchors) for allowlisted weak symbols, initially
   # sourced from BoringSSL's util/audit_symbols.go (skipWeakSymbols).
   local -ra weak_symbol_allowlist=(
-    "${strong_symbol_allowlist[@]}"
-
     # Expected weak symbols of Tink dependencies.
     '(.*[^,(] (\([*&]+)?)?(absl|google::protobuf|testing)::.*'
 
@@ -132,14 +131,15 @@ audit_library_symbols() {
     'operator (new|delete)\((unsigned long|void\*), void\*\)'
   )
 
-  local strong_re weak_re
-  strong_re=$(IFS='|'; echo "(${strong_symbol_allowlist[*]})")
+  local all_re weak_re
+  all_re=$(IFS='|'; echo "(${all_symbol_allowlist[*]})")
   weak_re=$(IFS='|'; echo "(${weak_symbol_allowlist[*]})")
 
   find . -name 'libtink*.a' -o -name 'libtink*.dylib' -o -name 'libtink*.so' | {
-    local tmp_syms
+    local tmp_syms tmp_syms_raw
     tmp_syms="$(mktemp)"
-    trap 'rm -f "${tmp_syms}"' EXIT
+    tmp_syms_raw="$(mktemp)"
+    trap 'rm -f "${tmp_syms}" "${tmp_syms_raw}"' EXIT
     local status=
     local lib
     while IFS= read -r lib; do
@@ -148,6 +148,7 @@ audit_library_symbols() {
       fi
       echo "Checking ${lib}..." >&2
 
+      local address='[-0-9a-fA-F]+'  # Hex or all dashes (for LTO).
       local defined_flags='[^U]'
       local weak_flags='[WwVvuCc]'
       local all_flags='[A-Za-z]'
@@ -178,7 +179,7 @@ audit_library_symbols() {
 
         # Drop lines without value. This strips undefined symbols (`N_UNDF`).
         # Those are unlikely to cause clashes.
-        sed_args+=(-e '/^[0-9a-fA-F]+ /!d')
+        sed_args+=(-e "/^${address} /!d")
 
         # Remove suffix parentheticals (e.g. for `N_INDR` symbols).
         # This ensures the symbol name itself is the last word.
@@ -227,23 +228,25 @@ audit_library_symbols() {
         Darwin:a)
           # As macOS's `nm` does not export weak symbol status, we must use `-m`
           # and then convert the output.
-          nm -m -g -U "${lib}" | darwin_to_gnu false | c++filt -n
+          nm -m -g -U "${lib}" | tee "${tmp_syms_raw}" | darwin_to_gnu false | c++filt -n
           ;;
         Darwin:dylib)
           # As macOS's `nm` does not export weak symbol status, we must use `-m`
           # and then convert the output.
-          nm -m -g -U "${lib}" | darwin_to_gnu true | c++filt -n
+          nm -m -g -U "${lib}" | tee "${tmp_syms_raw}" | darwin_to_gnu true | c++filt -n
           # In shared libraries, all symbols should be considered weak, as they
           # cannot cause symbol resolution conflicts.
           weak_flags="${all_flags}"
           ;;
         *:a)
           # ELF static libraries.
-          nm -C -g "${lib}"
+          nm -C -g "${lib}" | tee "${tmp_syms_raw}" |
+            { grep -E "^${address} ${defined_flags} " || [ "$?" -eq 1 ]; }
           ;;
         *:so)
           # ELF shared libraries: use `-D` to read the `.dynsym` symbol table.
-          nm -C -g -D "${lib}"
+          nm -C -g -D "${lib}" | tee "${tmp_syms_raw}" |
+            { grep -E "^${address} ${defined_flags} " || [ "$?" -eq 1 ]; }
           # In shared libraries, all symbols should be considered weak, as they
           # cannot cause symbol resolution conflicts.
           weak_flags="${all_flags}"
@@ -255,15 +258,19 @@ audit_library_symbols() {
           ;;
       esac > "${tmp_syms}"
 
-      if ! grep -qE "^[0-9a-fA-F]+ ${defined_flags} (.*[^[:alnum:]_])?crypto::tink::" "${tmp_syms}"; then
+      if ! grep -qE "^${address} . (.*[^[:alnum:]_])?crypto::tink::" "${tmp_syms}"; then
         echo "ERROR: No crypto::tink:: symbols found in ${lib}." >&2
+        # This likely implies the `nm` output couldn't be parsed at all.
+        echo "Raw nm output:" >&2
+        cat "${tmp_syms_raw}" >&2
+        echo "Processed nm output:" >&2
+        cat "${tmp_syms}" >&2
         status=1
       fi
 
       if ! {
-        { grep -E "^[0-9a-fA-F]+ ${defined_flags} " "${tmp_syms}" || [[ $? -eq 1 ]]; } |
-        { grep -vE "^[0-9a-fA-F]+ ${weak_flags} ${weak_re}\$" || [[ $? -eq 1 ]]; } |
-        { grep -vE "^[0-9a-fA-F]+ ${all_flags} ${strong_re}\$" || [[ $? -eq 1 ]]; } |
+        { grep -vE "^${address} ${weak_flags} ${weak_re}\$" "${tmp_syms}" || [[ $? -eq 1 ]]; } |
+        { grep -vE "^${address} ${all_flags} ${all_re}\$" || [[ $? -eq 1 ]]; } |
         {
           local unexpected=0
           local unused_addr type sym strength

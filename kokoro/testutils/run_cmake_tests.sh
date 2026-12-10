@@ -80,8 +80,12 @@ process_args() {
 # symbol is in `tink::` / `tink_parameters::`, has a `tink::` /
 # `tink_parameters::` argument or template argument, contains `bssl_tink`, is a
 # Tink protobuf table/descriptor symbol, or matches the corresponding
-# weak/strong allowlist. Also verifies that each library contains at least one
-# `crypto::tink::` symbol.
+# weak/strong allowlist. Matching BoringSSL's util/audit_symbols.go (which
+# treats all symbols in .so/.dylib shared libraries as weak), shared libraries
+# are checked against the weak allowlist regardless of binding, since LTO (such
+# as GCC -flto) may promote resolved COMDAT/weak definitions to strong global
+# symbols in shared libraries without causing cross-DSO link conflicts. Also
+# verifies that each library contains at least one `crypto::tink::` symbol.
 #
 # Globals:
 #   None
@@ -229,6 +233,9 @@ audit_library_symbols() {
           # As macOS's `nm` does not export weak symbol status, we must use `-m`
           # and then convert the output.
           nm -m -g -U "${lib}" | darwin_to_gnu true | c++filt -n
+          # In shared libraries, all symbols should be considered weak, as they
+          # cannot cause symbol resolution conflicts.
+          weak_flags="${all_flags}"
           ;;
         *:a)
           # ELF static libraries.
@@ -237,21 +244,25 @@ audit_library_symbols() {
         *:so)
           # ELF shared libraries: use `-D` to read the `.dynsym` symbol table.
           nm -C -g -D "${lib}"
+          # In shared libraries, all symbols should be considered weak, as they
+          # cannot cause symbol resolution conflicts.
+          weak_flags="${all_flags}"
           ;;
         *)
           # This shouldn't happen due to the above `find` expression.
           echo "ERROR: No way to handle ${lib} on $(uname -s)." >&2
           exit 1
           ;;
-      esac | { grep -E "^[0-9a-fA-F]+ ${defined_flags} " || [[ $? -eq 1 ]]; } > "${tmp_syms}"
+      esac > "${tmp_syms}"
 
-      if ! grep -qE '^[0-9a-fA-F]+ [A-Za-z] (.*[^[:alnum:]_])?crypto::tink::' "${tmp_syms}"; then
+      if ! grep -qE "^[0-9a-fA-F]+ ${defined_flags} (.*[^[:alnum:]_])?crypto::tink::" "${tmp_syms}"; then
         echo "ERROR: No crypto::tink:: symbols found in ${lib}." >&2
         status=1
       fi
 
       if ! {
-        { grep -vE "^[0-9a-fA-F]+ ${weak_flags} ${weak_re}\$" "${tmp_syms}" || [[ $? -eq 1 ]]; } |
+        { grep -E "^[0-9a-fA-F]+ ${defined_flags} " "${tmp_syms}" || [[ $? -eq 1 ]]; } |
+        { grep -vE "^[0-9a-fA-F]+ ${weak_flags} ${weak_re}\$" || [[ $? -eq 1 ]]; } |
         { grep -vE "^[0-9a-fA-F]+ ${all_flags} ${strong_re}\$" || [[ $? -eq 1 ]]; } |
         {
           local unexpected=0

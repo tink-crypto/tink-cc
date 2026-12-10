@@ -190,7 +190,7 @@ TEST(PrivateKeyManagerImplTest, GetPublicKeyData) {
           .value();
   ASSERT_THAT(key_data->type_url(), Eq(public_km.get_key_type()));
   EcdsaPublicKey public_key;
-  public_key.ParseFromString(key_data->value());
+  ASSERT_TRUE(public_key.ParseFromString(key_data->value()));
   EXPECT_THAT(public_key.params().encoding(), Eq(EcdsaSignatureEncoding::DER));
 }
 

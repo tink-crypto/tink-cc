@@ -652,7 +652,6 @@ tink_cc_test(
     tink::core::secret_data
     tink::config::tink_fips
     tink::internal::secret_buffer
-    tink::util::secret_data
     tink::util::test_util
 )
 

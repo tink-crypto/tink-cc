@@ -572,6 +572,7 @@ cc_test(
         "//tink/aead:aead_config",
         "//tink/aead:aead_key_templates",
         "//tink/config:global_registry",
+        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status:status_matchers",
         "@googletest//:gtest_main",
     ],

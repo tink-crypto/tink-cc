@@ -23,6 +23,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status_matchers.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_config.h"
@@ -57,7 +58,7 @@ KeyTemplate NewKmsAeadKeyTemplate(std::string key_uri) {
   key_template.set_output_prefix_type(OutputPrefixType::TINK);
   KmsAeadKeyFormat key_format;
   key_format.set_key_uri(key_uri);
-  key_format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template.mutable_value()));
   return key_template;
 }
 
@@ -71,7 +72,7 @@ KeyTemplate NewKmsEnvelopeKeyTemplate(std::string key_uri,
   KmsEnvelopeAeadKeyFormat key_format;
   key_format.set_kek_uri(key_uri);
   key_format.mutable_dek_template()->MergeFrom(dek_template);
-  key_format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template.mutable_value()));
   return key_template;
 }
 

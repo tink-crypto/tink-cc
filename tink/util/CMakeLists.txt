@@ -540,6 +540,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::util::test_util
     GTest::gmock
+    absl::absl_check
     absl::status_matchers
     tink::core::aead
     tink::core::keyset_handle

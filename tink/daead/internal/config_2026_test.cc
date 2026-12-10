@@ -72,15 +72,7 @@ TEST(DeterministicAead2026Test, KeyManager) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddDeterministicAeadKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(AesSivKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(AesSivKeyManager().get_key_type()), IsOk());
 }
 
 TEST(DeterministicAead2026Test, GetPrimitive) {

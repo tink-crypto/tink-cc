@@ -16,9 +16,7 @@
 
 #include "tink/daead/internal/key_gen_config_2026.h"
 
-#include "absl/memory/memory.h"
 #include "absl/status/status_macros.h"
-#include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_key_creator.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
@@ -37,11 +35,8 @@ absl::Status AddDeterministicAeadKeyGen2026(KeyGenConfiguration& config) {
       KeyGenConfigurationImpl::GetSerializationRegistry(config));
   ABSL_RETURN_IF_ERROR(
       RegisterAesSivProtoSerializationWithRegistry(*serialization_registry));
-  ABSL_RETURN_IF_ERROR(
-      KeyGenConfigurationImpl::AddKeyCreator<AesSivParameters>(
-          CreateAesSivKey, config));
-  return KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesSivKeyManager>(), config);
+  return KeyGenConfigurationImpl::AddKeyCreator<AesSivParameters>(
+      CreateAesSivKey, config);
 }
 
 }  // namespace internal

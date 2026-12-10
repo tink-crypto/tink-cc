@@ -71,6 +71,7 @@ mkdir -p out
 
 EXTRA_CMAKE_ARGS=(
   -DBUILD_SHARED_LIBS=ON
+  -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON
 )
 if [[ "${IS_KOKORO}" == "true" ]]; then
   source kokoro/testutils/ccache_enable.sh "${TINK_CC_CMAKE_IMAGE_HASH}"

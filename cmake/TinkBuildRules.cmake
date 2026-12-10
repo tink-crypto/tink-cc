@@ -197,7 +197,14 @@ function(_tink_target_link_merged_library)
                        ))
   else()
     # Other systems either have GNU ar or LLVM ar, both of which support
-    # `-M` MRI scripts.
+    # `-M` MRI scripts. Prefer the compiler's LTO-aware archiver (`gcc-ar` /
+    # `llvm-ar`) when available so static archives built with
+    # CMAKE_INTERPROCEDURAL_OPTIMIZATION preserve their LTO symbol index.
+    set(merge_ar "${CMAKE_AR}")
+    if(NOT ANDROID AND CMAKE_CXX_COMPILER_AR
+       AND NOT CMAKE_CXX_COMPILER_AR MATCHES "-NOTFOUND$")
+      set(merge_ar "${CMAKE_CXX_COMPILER_AR}")
+    endif()
     set(mri "${PROJECT_BINARY_DIR}/merge_${arg_TARGET}_$<CONFIG>.mri")
     string(CONCAT mri_content
            "CREATE $<TARGET_FILE:${arg_TARGET}>.merged\n"
@@ -208,7 +215,7 @@ function(_tink_target_link_merged_library)
     file(GENERATE OUTPUT "${mri}" CONTENT "${mri_content}")
     add_custom_command(TARGET ${arg_TARGET}
                        POST_BUILD COMMAND
-                       "${CMAKE_AR}"
+                       "${merge_ar}"
                          -M < "\"${mri}\"" &&
                        "\"${CMAKE_COMMAND}\"" -E rename
                          "\"$<TARGET_FILE:${arg_TARGET}>.merged\""

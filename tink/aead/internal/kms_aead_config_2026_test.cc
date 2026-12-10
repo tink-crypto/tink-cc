@@ -93,16 +93,9 @@ TEST(KmsAeadV0Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddKmsAeadKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(KmsAeadKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(KmsEnvelopeAeadKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(KmsAeadKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(KmsEnvelopeAeadKeyManager().get_key_type()),
+              IsOk());
 }
 
 using KmsAeadSerializationTest = TestWithParam<std::shared_ptr<const Key>>;

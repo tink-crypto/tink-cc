@@ -92,20 +92,13 @@ TEST(Aead2026Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddAeadKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(AesCtrHmacAeadKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(AesEaxKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(AesGcmKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(AesGcmSivKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(CreateXAesGcmKeyManager()->get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(XChaCha20Poly1305KeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(AesCtrHmacAeadKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(AesEaxKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(AesGcmKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(AesGcmSivKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(CreateXAesGcmKeyManager()->get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(XChaCha20Poly1305KeyManager().get_key_type()),
+              IsOk());
 }
 
 using Aead2026KeyTypesTest = TestWithParam<KeyTemplate>;

@@ -1230,8 +1230,6 @@ tink_cc_library(
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
-    tink::aead::kms_aead_key_manager
-    tink::aead::kms_envelope_aead_key_manager
     tink::aead::legacy_kms_aead_parameters
     tink::aead::legacy_kms_envelope_aead_parameters
     tink::internal::key_gen_configuration_impl
@@ -1251,14 +1249,11 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::aead::aes_gcm_parameters
-    tink::aead::kms_aead_key_manager
-    tink::aead::kms_envelope_aead_key_manager
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
     tink::aead::legacy_kms_envelope_aead_key
     tink::aead::legacy_kms_envelope_aead_parameters
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
 )
 
 tink_cc_library(
@@ -1359,22 +1354,16 @@ tink_cc_library(
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
-    tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::aes_ctr_hmac_aead_proto_serialization
-    tink::aead::aes_eax_key_manager
     tink::aead::aes_eax_parameters
     tink::aead::aes_eax_proto_serialization
-    tink::aead::aes_gcm_key_manager
     tink::aead::aes_gcm_parameters
     tink::aead::aes_gcm_proto_serialization
-    tink::aead::aes_gcm_siv_key_manager
     tink::aead::aes_gcm_siv_parameters
     tink::aead::aes_gcm_siv_proto_serialization
-    tink::aead::x_aes_gcm_key_manager
     tink::aead::x_aes_gcm_parameters
     tink::aead::x_aes_gcm_proto_serialization
-    tink::aead::xchacha20_poly1305_key_manager
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::xchacha20_poly1305_proto_serialization
     tink::internal::key_gen_configuration_impl

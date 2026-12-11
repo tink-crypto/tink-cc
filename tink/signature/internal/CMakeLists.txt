@@ -1497,13 +1497,9 @@ tink_cc_library(
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_proto_serialization
     tink::signature::ecdsa_public_key
-    tink::signature::ecdsa_sign_key_manager
-    tink::signature::ecdsa_verify_key_manager
     tink::signature::ed25519_private_key
     tink::signature::ed25519_proto_serialization
     tink::signature::ed25519_public_key
-    tink::signature::ed25519_sign_key_manager
-    tink::signature::ed25519_verify_key_manager
     tink::signature::ml_dsa_private_key
     tink::signature::ml_dsa_public_key
     tink::signature::prehash
@@ -1512,13 +1508,9 @@ tink_cc_library(
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::rsa_ssa_pkcs1_proto_serialization
     tink::signature::rsa_ssa_pkcs1_public_key
-    tink::signature::rsa_ssa_pkcs1_sign_key_manager
-    tink::signature::rsa_ssa_pkcs1_verify_key_manager
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::rsa_ssa_pss_proto_serialization
     tink::signature::rsa_ssa_pss_public_key
-    tink::signature::rsa_ssa_pss_sign_key_manager
-    tink::signature::rsa_ssa_pss_verify_key_manager
     tink::signature::sign_prehash
     tink::signature::slh_dsa_private_key
     tink::signature::slh_dsa_public_key
@@ -1547,7 +1539,6 @@ tink_cc_test(
     tink::core::public_key_verify
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1556,16 +1547,12 @@ tink_cc_test(
     tink::signature::chunked_prehash
     tink::signature::composite_ml_dsa_parameters
     tink::signature::ecdsa_parameters
-    tink::signature::ecdsa_verify_key_manager
     tink::signature::ed25519_parameters
-    tink::signature::ed25519_verify_key_manager
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
     tink::signature::prehash
     tink::signature::rsa_ssa_pkcs1_parameters
-    tink::signature::rsa_ssa_pkcs1_verify_key_manager
     tink::signature::rsa_ssa_pss_parameters
-    tink::signature::rsa_ssa_pss_verify_key_manager
     tink::signature::sign_prehash
     tink::signature::signature_private_key
     tink::signature::slh_dsa_parameters

@@ -29,7 +29,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
@@ -44,9 +43,7 @@
 #include "tink/signature/chunked_prehash.h"
 #include "tink/signature/composite_ml_dsa_parameters.h"
 #include "tink/signature/ecdsa_parameters.h"
-#include "tink/signature/ecdsa_verify_key_manager.h"
 #include "tink/signature/ed25519_parameters.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/signature/internal/key_gen_config_2026.h"
 #include "tink/signature/internal/ml_dsa_key_creator.h"
 #include "tink/signature/internal/testing/composite_ml_dsa_test_vectors.h"
@@ -61,9 +58,7 @@
 #include "tink/signature/ml_dsa_private_key.h"
 #include "tink/signature/prehash.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
-#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
-#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 #include "tink/signature/sign_prehash.h"
 #include "tink/signature/signature_private_key.h"
 #include "tink/signature/slh_dsa_parameters.h"
@@ -92,21 +87,6 @@ TEST(Signature2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<Prehash>(), IsOk());
   EXPECT_THAT((*store)->Get<SignPrehash>(), IsOk());
   EXPECT_THAT((*store)->Get<ChunkedPrehash>(), IsOk());
-}
-
-TEST(Signature2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddSignature2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(Ed25519VerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPssVerifyKeyManager().get_key_type()),
-              IsOk());
 }
 
 TEST(SignatureConfig2026Test, MlDsaPrehashPrimitiveCreatorWorks) {

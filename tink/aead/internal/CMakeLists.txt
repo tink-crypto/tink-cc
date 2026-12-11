@@ -1179,9 +1179,11 @@ tink_cc_library(
     absl::status
     absl::status_macros
     tink::core::configuration
+    tink::aead::aead_wrapper
     tink::aead::kms_aead_key_manager
     tink::aead::kms_envelope_aead_key_manager
     tink::internal::configuration_impl
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
 )
 
@@ -1196,25 +1198,31 @@ tink_cc_test(
     absl::absl_check
     absl::status_matchers
     absl::statusor
+    absl::string_view
+    tink::core::aead
     tink::core::configuration
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::keyset_handle
+    tink::core::kms_clients
     tink::core::parameters
+    tink::core::registry
+    tink::aead::aes_gcm_key_manager
     tink::aead::aes_gcm_parameters
-    tink::aead::kms_aead_key_manager
-    tink::aead::kms_envelope_aead_key_manager
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
     tink::aead::legacy_kms_envelope_aead_key
     tink::aead::legacy_kms_envelope_aead_parameters
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
+    tink::internal::keyset_wrapper_store
+    tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::util::test_util
 )
 
 tink_cc_library(

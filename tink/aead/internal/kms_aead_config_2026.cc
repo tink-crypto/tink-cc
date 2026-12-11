@@ -20,12 +20,14 @@
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
+#include "tink/aead/aead_wrapper.h"
 #include "tink/aead/internal/legacy_kms_aead_proto_serialization_impl.h"
 #include "tink/aead/internal/legacy_kms_envelope_aead_proto_serialization_impl.h"
 #include "tink/aead/kms_aead_key_manager.h"
 #include "tink/aead/kms_envelope_aead_key_manager.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 
 namespace crypto {
@@ -41,11 +43,10 @@ absl::Status AddKmsAead2026(Configuration& config) {
       RegisterLegacyKmsEnvelopeAeadProtoSerializationWithRegistry(
           *serialization_registry));
 
-  absl::Status status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<KmsAeadKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddPrimitiveWrapper(
+      std::make_unique<AeadWrapper>(), config, PrimitiveMode::kPreferFull));
+  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddKeyTypeManager(
+      std::make_unique<KmsAeadKeyManager>(), config));
   return ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<KmsEnvelopeAeadKeyManager>(), config);
 }

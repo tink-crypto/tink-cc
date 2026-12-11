@@ -707,7 +707,7 @@ TEST_F(JwkSetToPublicKeysetHandleTest, Rs256CorrectlySetsKid) {
   EXPECT_THAT(keyset->key(0).output_prefix_type(),
               Eq(google::crypto::tink::OutputPrefixType::RAW));
   google::crypto::tink::JwtRsaSsaPkcs1PublicKey key;
-  key.ParseFromString(keyset->key(0).key_data().value());
+  ASSERT_TRUE(key.ParseFromString(keyset->key(0).key_data().value()));
   EXPECT_THAT(key.custom_kid().value(), Eq("DfpE4Q"));
 }
 
@@ -900,11 +900,12 @@ TEST_F(JwkSetToPublicKeysetHandleTest, Es256CorrectlySetsKid) {
   absl::StatusOr<google::crypto::tink::Keyset> keyset =
       CleartextKeysetHandle::GetKeysetOrError(**public_handle,
                                               InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(keyset, IsOk());
   ASSERT_THAT(keyset->key_size(), Eq(1));
   EXPECT_THAT(keyset->key(0).output_prefix_type(),
               Eq(google::crypto::tink::OutputPrefixType::RAW));
   google::crypto::tink::JwtEcdsaPublicKey key;
-  key.ParseFromString(keyset->key(0).key_data().value());
+  ASSERT_TRUE(key.ParseFromString(keyset->key(0).key_data().value()));
   EXPECT_THAT(key.custom_kid().value(), Eq("EhuduQ"));
 }
 

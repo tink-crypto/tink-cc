@@ -792,6 +792,83 @@ TEST(KeysetWrapperImpl2Test,
 }
 
 TEST(KeysetWrapperImpl2Test,
+     LegacyOnlyPropagatesParseKeyErrorWhenNoLegacyKeyManager) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+  keyset->mutable_key(0)->mutable_key_data()->set_value("invalid_proto");
+
+  MockWrapper<Aead, Aead> wrapper;
+  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
+      &wrapper,
+      [](const google::crypto::tink::KeyData&)
+          -> absl::StatusOr<std::unique_ptr<Aead>> {
+        return absl::Status(absl::StatusCode::kNotFound, "No key manager");
+      },
+      &GetPrimitiveFromTestOnlyKey, PrimitiveMode::kLegacyOnly);
+
+  EXPECT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(KeysetWrapperImpl2Test,
+     LegacyOnlyFallsBackToLegacyKeyManagerOnParseKeyError) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+  keyset->mutable_key(0)->mutable_key_data()->set_value("invalid_proto");
+
+  MockWrapper<Aead, Aead> wrapper;
+  std::unique_ptr<PrimitiveSet<Aead>> captured_set;
+  EXPECT_CALL(wrapper, Wrap(testing::_))
+      .WillOnce([&captured_set](std::unique_ptr<PrimitiveSet<Aead>> pset) {
+        captured_set = std::move(pset);
+        return std::make_unique<::crypto::tink::test::DummyAead>("wrapped");
+      });
+  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
+      &wrapper,
+      [](const google::crypto::tink::KeyData&)
+          -> absl::StatusOr<std::unique_ptr<Aead>> {
+        return std::make_unique<::crypto::tink::test::DummyAead>("legacy");
+      },
+      &GetPrimitiveFromTestOnlyKey, PrimitiveMode::kLegacyOnly);
+
+  ASSERT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}), IsOk());
+  ASSERT_NE(captured_set, nullptr);
+  ASSERT_EQ(captured_set->get_all().size(), 1);
+  EXPECT_FALSE(captured_set->get_primary()->has_full_primitive());
+  ASSERT_TRUE(captured_set->get_primary()->has_primitive());
+  absl::StatusOr<std::string> ciphertext =
+      captured_set->get_primary()->get_primitive().Encrypt("plaintext", "ad");
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(
+      captured_set->get_primary()->get_primitive().Decrypt(*ciphertext, "ad"),
+      IsOkAndHolds("plaintext"));
+}
+
+TEST(KeysetWrapperImpl2Test,
+     LegacyOnlyPropagatesLegacyKeyManagerErrorOnParseKeyError) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+  keyset->mutable_key(0)->mutable_key_data()->set_value("invalid_proto");
+
+  MockWrapper<Aead, Aead> wrapper;
+  auto wrapper_impl = std::make_unique<KeysetWrapperImpl<Aead, Aead>>(
+      &wrapper,
+      [](const google::crypto::tink::KeyData&)
+          -> absl::StatusOr<std::unique_ptr<Aead>> {
+        return absl::Status(absl::StatusCode::kFailedPrecondition,
+                            "Legacy key manager error");
+      },
+      &GetPrimitiveFromTestOnlyKey, PrimitiveMode::kLegacyOnly);
+
+  EXPECT_THAT(wrapper_impl->Wrap(*keyset, /*annotations=*/{}),
+              StatusIs(absl::StatusCode::kFailedPrecondition,
+                       HasSubstr("Legacy key manager error")));
+}
+
+TEST(KeysetWrapperImpl2Test,
      PreferFullFallsBackToLegacyKeyPrimitiveOnNotFound) {
   absl::StatusOr<Keyset> keyset =
       CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});

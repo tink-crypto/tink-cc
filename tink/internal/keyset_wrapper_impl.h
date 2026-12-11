@@ -179,6 +179,14 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
             primitive = primitive_getter_(proto_key.key_data());
           }
           if (!primitive.ok()) {
+            // If `ParseKey` failed with a non-NotFound error (e.g., invalid
+            // key proto) and no legacy key manager was registered, propagate
+            // the parse error instead of overwriting it with `kNotFound`.
+            if (!key.ok() &&
+                key.status().code() != absl::StatusCode::kNotFound &&
+                primitive.status().code() == absl::StatusCode::kNotFound) {
+              return key.status();
+            }
             // `primitive` is mandatory.
             return primitive.status();
           }

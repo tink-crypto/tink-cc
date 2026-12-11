@@ -53,6 +53,8 @@ tink_cc_library(
     tink::core::restricted_data
     tink::core::rtti
     tink::experimental::kem::kem_private_key
+    tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::util::secret_data
     tink::util::status
     tink::util::statusor

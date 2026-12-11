@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "absl/memory/memory.h"
@@ -30,6 +31,8 @@
 #include "openssl/mlkem.h"
 #include "tink/experimental/pqcrypto/kem/ml_kem_public_key.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/dfsan_forwarders.h"
 #include "tink/key.h"
 #include "tink/partial_key_access_token.h"
 #include "tink/restricted_data.h"
@@ -74,20 +77,37 @@ absl::StatusOr<MlKemPrivateKey> MlKemPrivateKey::Create(
   }
 
   auto bssl_public_key = std::make_unique<MLKEM768_public_key>();
-  MLKEM768_public_from_private(bssl_public_key.get(), bssl_private_key.get());
+  CallWithCoreDumpProtection([&]() {
+    internal::ScopedAssumeRegionCoreDumpSafe scope(bssl_public_key.get(),
+                                                   sizeof(MLKEM768_public_key));
+    MLKEM768_public_from_private(bssl_public_key.get(), bssl_private_key.get());
+    internal::DfsanClearLabel(bssl_public_key.get(),
+                              sizeof(MLKEM768_public_key));
+  });
 
   std::string public_key_bytes_regen;
   public_key_bytes_regen.resize(MLKEM768_PUBLIC_KEY_BYTES);
 
-  CBB cbb;
-  size_t size;
-  if (!CBB_init_fixed(&cbb,
-                      reinterpret_cast<uint8_t*>(&public_key_bytes_regen[0]),
-                      MLKEM768_PUBLIC_KEY_BYTES) ||
-      !MLKEM768_marshal_public_key(&cbb, bssl_public_key.get()) ||
-      !CBB_finish(&cbb, nullptr, &size) || size != MLKEM768_PUBLIC_KEY_BYTES) {
-    return absl::Status(absl::StatusCode::kInvalidArgument,
-                        "Invalid ML-KEM public key.");
+  absl::Status status = CallWithCoreDumpProtection([&]() {
+    internal::ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes_regen[0],
+                                                   MLKEM768_PUBLIC_KEY_BYTES);
+    CBB cbb;
+    size_t size;
+    if (!CBB_init_fixed(&cbb,
+                        reinterpret_cast<uint8_t*>(&public_key_bytes_regen[0]),
+                        MLKEM768_PUBLIC_KEY_BYTES) ||
+        !MLKEM768_marshal_public_key(&cbb, bssl_public_key.get()) ||
+        !CBB_finish(&cbb, nullptr, &size) ||
+        size != MLKEM768_PUBLIC_KEY_BYTES) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Invalid ML-KEM public key.");
+    }
+    internal::DfsanClearLabel(&public_key_bytes_regen[0],
+                              MLKEM768_PUBLIC_KEY_BYTES);
+    return absl::OkStatus();
+  });
+  if (!status.ok()) {
+    return status;
   }
 
   absl::string_view expected_public_key_bytes =

@@ -33,9 +33,13 @@
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_proto_serialization.h"
 #include "tink/signature/ecdsa_public_key.h"
+#include "tink/signature/ecdsa_sign_key_manager.h"
+#include "tink/signature/ecdsa_verify_key_manager.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/ed25519_proto_serialization.h"
 #include "tink/signature/ed25519_public_key.h"
+#include "tink/signature/ed25519_sign_key_manager.h"
+#include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/signature/internal/chunked_prehash_wrapper.h"
 #include "tink/signature/internal/composite_ml_dsa_proto_serialization_impl.h"
 #include "tink/signature/internal/composite_ml_dsa_sign_boringssl.h"
@@ -72,9 +76,13 @@
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_proto_serialization.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
+#include "tink/signature/rsa_ssa_pkcs1_sign_key_manager.h"
+#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/rsa_ssa_pss_proto_serialization.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
+#include "tink/signature/rsa_ssa_pss_sign_key_manager.h"
+#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 #include "tink/signature/sign_prehash.h"
 #include "tink/signature/slh_dsa_private_key.h"
 #include "tink/signature/slh_dsa_public_key.h"
@@ -138,6 +146,12 @@ absl::Status AddSignature2026(Configuration& config) {
   }
 
   // ECDSA
+  status = ConfigurationImpl::AddAsymmetricKeyManagers(
+      std::make_unique<EcdsaSignKeyManager>(),
+      std::make_unique<EcdsaVerifyKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
   status = RegisterEcdsaProtoSerialization();
   if (!status.ok()) {
     return status;
@@ -155,6 +169,12 @@ absl::Status AddSignature2026(Configuration& config) {
     return status;
   }
   // Ed25519
+  status = ConfigurationImpl::AddAsymmetricKeyManagers(
+      std::make_unique<Ed25519SignKeyManager>(),
+      std::make_unique<Ed25519VerifyKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
   status = RegisterEd25519ProtoSerialization();
   if (!status.ok()) {
     return status;
@@ -173,6 +193,12 @@ absl::Status AddSignature2026(Configuration& config) {
   }
 
   // RSA SSA PKCS1
+  status = ConfigurationImpl::AddAsymmetricKeyManagers(
+      std::make_unique<RsaSsaPkcs1SignKeyManager>(),
+      std::make_unique<RsaSsaPkcs1VerifyKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
   status = RegisterRsaSsaPkcs1ProtoSerialization();
   if (!status.ok()) {
     return status;
@@ -207,6 +233,12 @@ absl::Status AddSignature2026(Configuration& config) {
   status = ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
                                                  RsaSsaPssPublicKey>(
       NewRsaSsaPssVerifyBoringSsl, config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = ConfigurationImpl::AddAsymmetricKeyManagers(
+      std::make_unique<RsaSsaPssSignKeyManager>(),
+      std::make_unique<RsaSsaPssVerifyKeyManager>(), config);
   if (!status.ok()) {
     return status;
   }

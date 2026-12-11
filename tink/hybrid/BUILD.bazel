@@ -104,6 +104,7 @@ cc_library(
         "//proto:tink_cc_proto",
         "//tink/aead:aead_key_templates",
         "//tink/daead:deterministic_aead_key_templates",
+        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/strings",
     ],
 )

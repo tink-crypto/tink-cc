@@ -91,6 +91,7 @@ tink_cc_library(
     hybrid_key_templates.cc
     hybrid_key_templates.h
   DEPS
+    absl::absl_check
     absl::strings
     tink::aead::aead_key_templates
     tink::daead::deterministic_aead_key_templates

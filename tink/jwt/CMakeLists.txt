@@ -679,13 +679,13 @@ tink_cc_test(
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
-    tink::internal::tink_proto_structs
     tink::internal::testing::ec_test_vectors
     tink::subtle::common_enums
     tink::util::secret_data
     tink::proto::jwt_ecdsa_cc_proto
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::jwt_rsa_ssa_pss_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

@@ -1185,7 +1185,7 @@ TEST_F(RegistryTest, KeyTypeManagerNewKey) {
   EXPECT_THAT(key_data.key_material_type(),
               Eq(google::crypto::tink::KeyData::SYMMETRIC));
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
   EXPECT_THAT(key.key_value(), SizeIs(32));
 }
 
@@ -1777,7 +1777,7 @@ TEST_F(PrivateKeyManagerImplTest, AsymmetricFactoryNewKeyFromMessage) {
   EXPECT_THAT(key_data->type_url(),
               Eq(TestPrivateKeyTypeManager().get_key_type()));
   EcdsaPrivateKey private_key;
-  private_key.ParseFromString(key_data->value());
+  ASSERT_TRUE(private_key.ParseFromString(key_data->value()));
   EXPECT_THAT(private_key.public_key().params().encoding(),
               Eq(EcdsaSignatureEncoding::DER));
 }
@@ -1824,7 +1824,7 @@ TEST_F(RegistryTest, AsymmetricGetPublicKeyData) {
   ASSERT_THAT(key_data->type_url(),
               Eq(TestPublicKeyTypeManager().get_key_type()));
   EcdsaPublicKey public_key;
-  public_key.ParseFromString(key_data->value());
+  ASSERT_TRUE(public_key.ParseFromString(key_data->value()));
   EXPECT_THAT(public_key.params().encoding(), Eq(EcdsaSignatureEncoding::DER));
 }
 

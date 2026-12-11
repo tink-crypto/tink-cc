@@ -128,6 +128,7 @@ cc_test(
     deps = [
         ":aes_siv_proto_serialization_impl",
         "//proto:aes_siv_cc_proto",
+        "//proto:tink_cc_tinkpb",
         "//tink:insecure_secret_key_access_testonly",
         "//tink:key",
         "//tink:parameters",
@@ -141,7 +142,6 @@ cc_test(
         "//tink/internal:proto_parameters_serialization",
         "//tink/internal:serialization",
         "//tink/internal:serialization_registry",
-        "//tink/internal:tink_proto_structs",
         "//tink/subtle:random",
         "//tink/util:test_matchers",
         "@abseil-cpp//absl/status",

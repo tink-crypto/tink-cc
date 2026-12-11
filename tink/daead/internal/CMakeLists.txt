@@ -60,10 +60,10 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_siv_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

@@ -1384,12 +1384,10 @@ tink_cc_library(
     jwt_mac_config_2026.cc
     jwt_mac_config_2026.h
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_hmac_proto_serialization_impl
     tink::jwt::internal::jwt_mac_impl
     tink::jwt::internal::jwt_mac_internal
     tink::jwt::internal::jwt_mac_wrapper
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -1411,7 +1409,6 @@ tink_cc_test(
   SRCS
     jwt_mac_config_2026_test.cc
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_mac_config_2026
     tink::jwt::internal::jwt_mac_key_gen_config_2026
     GTest::gmock
@@ -1433,7 +1430,6 @@ tink_cc_test(
     tink::core::restricted_data
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1471,8 +1467,6 @@ tink_cc_library(
     jwt_signature_config_2026.h
   DEPS
     tink::jwt::internal::jwt_ecdsa_proto_serialization_impl
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
     tink::jwt::internal::jwt_ml_dsa_proto_serialization_impl
     tink::jwt::internal::jwt_ml_dsa_signer
     tink::jwt::internal::jwt_ml_dsa_verifier
@@ -1483,11 +1477,7 @@ tink_cc_library(
     tink::jwt::internal::jwt_public_key_verify_internal
     tink::jwt::internal::jwt_public_key_verify_wrapper
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     absl::status
     absl::status_macros
     absl::statusor
@@ -1540,12 +1530,6 @@ tink_cc_test(
   SRCS
     jwt_signature_config_2026_test.cc
   DEPS
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     tink::jwt::internal::jwt_signature_config_2026
     tink::jwt::internal::jwt_signature_key_gen_config_2026
     GTest::gmock
@@ -1573,7 +1557,6 @@ tink_cc_test(
     tink::internal::bn_util
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization

@@ -36,13 +36,11 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/jwt/internal/jwt_hmac_key_manager.h"
 #include "tink/jwt/internal/jwt_mac_key_gen_config_2026.h"
 #include "tink/jwt/internal/testing/jwt_hmac_test_vectors.h"
 #include "tink/jwt/jwt_hmac_key.h"
@@ -78,16 +76,6 @@ TEST(JwtMac2026Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<JwtMac>(), IsOk());
-}
-
-TEST(JwtMac2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddJwtMac2026(config), IsOk());
-  absl::StatusOr<const internal::KeyTypeInfoStore*> store =
-      internal::ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(JwtHmacKeyManager().get_key_type()), IsOk());
 }
 
 using JwtMac2026KeyTypesTest = TestWithParam<KeyTemplate>;

@@ -389,6 +389,7 @@ using HpkePrivateKeyManagerTest = TestWithParam<HpkeKem>;
 INSTANTIATE_TEST_SUITE_P(HpkePrivateKeyManagerTestSuite,
                          HpkePrivateKeyManagerTest,
                          Values(HpkeKem::DHKEM_P256_HKDF_SHA256,
+                                HpkeKem::DHKEM_P384_HKDF_SHA384,
                                 HpkeKem::DHKEM_X25519_HKDF_SHA256));
 
 TEST_P(HpkePrivateKeyManagerTest, EncryptThenDecryptSucceeds) {
@@ -409,22 +410,6 @@ TEST_P(HpkePrivateKeyManagerTest, EncryptThenDecryptSucceeds) {
   ASSERT_THAT(HybridEncryptThenDecrypt(encrypt->get(), decrypt->get(),
                                        "some text", "some aad"),
               IsOk());
-}
-
-TEST(HpkePrivateKeyManagerTest, GetPrimitiveP384Fails) {
-  absl::StatusOr<HpkePrivateKeyProto> private_key =
-      CreateKey(HpkeKem::DHKEM_P384_HKDF_SHA384, HpkeKdf::HKDF_SHA256,
-                HpkeAead::AES_128_GCM);
-  ASSERT_THAT(private_key, IsOk());
-  absl::StatusOr<HpkePublicKeyProto> public_key =
-      HpkePrivateKeyManager().GetPublicKey(*private_key);
-  ASSERT_THAT(public_key, IsOk());
-  absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypt =
-      HpkePrivateKeyManager().GetPrimitive<HybridDecrypt>(*private_key);
-  ASSERT_THAT(decrypt.status(), StatusIs(absl::StatusCode::kInvalidArgument));
-  absl::StatusOr<std::unique_ptr<HybridEncrypt>> encrypt =
-      HpkeEncrypt::New(*public_key);
-  ASSERT_THAT(encrypt.status(), StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(HpkePrivateKeyManagerTest, GetPrimitiveP521Fails) {

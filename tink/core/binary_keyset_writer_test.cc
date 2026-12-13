@@ -24,18 +24,17 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/testing/test_only_key_managers.h"
+#include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/test_only_key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
 #include "tink/proto_keyset_format.h"
 #include "tink/util/secret_data.h"
-#include "tink/util/statusor.h"
-#include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 #include "proto/tink.pb.h"
 
@@ -45,9 +44,11 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
+using ::crypto::tink::internal::CreateTestOnlyKey;
 using ::crypto::tink::internal::KeyGenConfigurationImpl;
-using ::crypto::tink::internal::TestOnlyKeyTemplate;
-using ::crypto::tink::internal::TestOnlyKeyTypeManager;
+using ::crypto::tink::internal::RegisterTestOnlyProtoSerializationWithRegistry;
+using ::crypto::tink::internal::SerializationRegistry;
+using ::crypto::tink::internal::TestOnlyParameters;
 using ::crypto::tink::test::AddRawKey;
 using ::crypto::tink::test::AddTinkKey;
 using ::crypto::tink::test::DummyAead;
@@ -142,11 +143,19 @@ TEST_F(BinaryKeysetWriterTest, EncryptedKeysetOverhead) {
   DummyAead keyset_encryption_aead("keyset encryption aead");
 
   KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyTypeManager(
-                  std::make_unique<TestOnlyKeyTypeManager>(), key_gen_config),
+  absl::StatusOr<SerializationRegistry*> registry =
+      KeyGenConfigurationImpl::GetSerializationRegistry(key_gen_config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
               IsOk());
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, key_gen_config),
+              IsOk());
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
-      KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), key_gen_config);
+      KeysetHandle::GenerateNewFromParameters(*params, key_gen_config);
   ASSERT_THAT(handle, IsOk());
 
   absl::StatusOr<SecretData> serialized_keyset =

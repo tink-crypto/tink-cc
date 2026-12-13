@@ -18,6 +18,7 @@
 
 #include <string>
 
+#include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
 #include "proto/aes_ctr.pb.h"
 #include "proto/aes_ctr_hmac_aead.pb.h"
@@ -53,7 +54,7 @@ KeyTemplate* NewAesEaxKeyTemplate(int key_size_in_bytes, int iv_size_in_bytes) {
   AesEaxKeyFormat key_format;
   key_format.set_key_size(key_size_in_bytes);
   key_format.mutable_params()->set_iv_size(iv_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -65,7 +66,7 @@ KeyTemplate* NewAesGcmKeyTemplate(int key_size_in_bytes,
   key_template->set_output_prefix_type(output_prefix_type);
   AesGcmKeyFormat key_format;
   key_format.set_key_size(key_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -76,7 +77,7 @@ KeyTemplate* NewAesGcmSivKeyTemplate(int key_size_in_bytes) {
   key_template->set_output_prefix_type(OutputPrefixType::TINK);
   AesGcmSivKeyFormat key_format;
   key_format.set_key_size(key_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -97,7 +98,7 @@ KeyTemplate* NewAesCtrHmacAeadKeyTemplate(int aes_key_size_in_bytes,
   hmac_key_format->set_key_size(hmac_key_size_in_bytes);
   hmac_key_format->mutable_params()->set_hash(hash_type);
   hmac_key_format->mutable_params()->set_tag_size(tag_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -119,7 +120,7 @@ KeyTemplate* NewXAes256GcmKeyTemplate(OutputPrefixType output_prefix_type,
   XAesGcmKeyFormat key_format;
   key_format.set_version(0);
   key_format.mutable_params()->set_salt_size(salt_size);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
 
   return key_template;
 }
@@ -244,7 +245,7 @@ KeyTemplate AeadKeyTemplates::KmsEnvelopeAead(absl::string_view kek_uri,
   KmsEnvelopeAeadKeyFormat key_format;
   key_format.set_kek_uri(kek_uri);
   key_format.mutable_dek_template()->MergeFrom(dek_template);
-  key_format.SerializeToString(key_template.mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template.mutable_value()));
   return key_template;
 }
 

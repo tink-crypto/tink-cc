@@ -66,7 +66,6 @@ tink_cc_library(
     streaming_aead.h
     streaming_aead_config.h
     streaming_aead_key_templates.h
-    streaming_mac.h
     tink_config.h
     "${TINK_VERSION_H}"
   DEPS
@@ -95,7 +94,6 @@ tink_cc_library(
     tink::core::random_access_stream
     tink::core::registry
     tink::core::streaming_aead
-    tink::core::streaming_mac
     tink::core::version
     absl::core_headers
     absl::flat_hash_map
@@ -212,18 +210,6 @@ tink_cc_library(
     tink::core::output_stream
     tink::core::random_access_stream
     tink::core::rtti
-    absl::statusor
-    absl::strings
-)
-
-tink_cc_library(
-  NAME streaming_mac
-  SRCS
-    streaming_mac.h
-  DEPS
-    tink::core::output_stream_with_result
-    tink::core::rtti
-    absl::status
     absl::statusor
     absl::strings
 )
@@ -416,6 +402,7 @@ tink_cc_library(
     tink::core::private_key
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     absl::core_headers
     absl::no_destructor
@@ -479,6 +466,7 @@ tink_cc_library(
     tink::core::keyset_handle
     tink::core::keyset_reader
     tink::core::keyset_writer
+    tink::core::rtti
     absl::flat_hash_map
     absl::absl_check
     absl::memory
@@ -751,6 +739,7 @@ tink_cc_library(
   DEPS
     tink::core::key
     tink::core::parameters
+    tink::core::rtti
     absl::flat_hash_map
     absl::any_invocable
     absl::statusor
@@ -863,14 +852,13 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::proto_keyset_format
     GTest::gmock
-    absl::memory
     absl::status
     absl::status_matchers
+    absl::statusor
     tink::internal::key_gen_configuration_impl
-    tink::internal::testing::test_only_key_managers
+    tink::internal::serialization_registry
+    tink::internal::testing::test_only_key
     tink::util::secret_data
-    tink::util::statusor
-    tink::util::test_matchers
     tink::util::test_util
     tink::proto::tink_cc_proto
 )
@@ -903,6 +891,7 @@ tink_cc_test(
     tink::core::template_util
     tink::core::input_stream
     tink::core::insecure_secret_key_access
+    tink::core::key
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
@@ -911,8 +900,10 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::primitive_wrapper
+    tink::core::private_key
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
@@ -934,6 +925,7 @@ tink_cc_test(
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
     tink::internal::parameters_parser
+    tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -944,6 +936,7 @@ tink_cc_test(
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -962,6 +955,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
@@ -1038,10 +1032,14 @@ tink_cc_test(
     tink::core::cleartext_keyset_handle
     tink::core::insecure_secret_key_access_testonly
     tink::core::keyset_handle
+    tink::core::keyset_reader
     GTest::gmock
+    absl::flat_hash_map
     absl::status
     absl::status_matchers
+    absl::statusor
     protobuf::libprotobuf
+    tink::internal::legacy_annotations
     tink::util::status
     tink::util::test_keyset_handle
     tink::util::test_matchers
@@ -1097,6 +1095,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::key_type_manager
     tink::core::template_util
+    tink::core::rtti
     GTest::gmock
     absl::memory
     absl::status
@@ -1119,6 +1118,7 @@ tink_cc_test(
   DEPS
     tink::core::aead
     tink::core::key_manager_impl
+    tink::core::rtti
     GTest::gmock
     absl::status
     absl::status_matchers
@@ -1148,6 +1148,7 @@ tink_cc_test(
     tink::core::template_util
     tink::core::key_manager
     tink::core::registry
+    tink::core::rtti
     GTest::gmock
     absl::memory
     absl::status
@@ -1202,17 +1203,14 @@ tink_cc_test(
     tink::core::restricted_data
     tink::core::secret_data
     GTest::gmock
-    absl::memory
     absl::status_matchers
     absl::statusor
     absl::string_view
     tink::internal::key_gen_configuration_impl
+    tink::internal::serialization_registry
     tink::internal::testing::test_only_key
-    tink::internal::testing::test_only_key_managers
     tink::util::secret_data
-    tink::util::test_matchers
     tink::util::test_util
-    tink::proto::tink_cc_proto
 )
 
 tink_cc_test(

@@ -28,6 +28,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/core/template_util.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/status.h"
@@ -57,6 +58,8 @@ class AeadVariant {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30065);
+
   std::string s_;
 };
 
@@ -136,7 +139,10 @@ TEST(KeyManagerTest, CreateAeadVariant) {
   EXPECT_THAT(aead_variant->get(), Eq(key.key_value()));
 }
 
-class NotRegistered {};
+class NotRegistered {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30066);
+};
 TEST(KeyManagerTest, CreateFails) {
   auto failing =
       ExampleKeyTypeManager().GetPrimitive<NotRegistered>(AesGcmKeyProto());

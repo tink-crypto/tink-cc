@@ -32,6 +32,7 @@
 #include "tink/key_gen_configuration.h"
 #include "tink/key_manager.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 
@@ -90,10 +91,11 @@ class KeyGenConfigurationImpl {
                           kKeyGenConfigurationImplErr);
     }
     // Check if the key creator already exists.
-    auto it = config.key_creator_fn_map_.find(std::type_index(typeid(P)));
+    auto it = config.key_creator_fn_map_.find(GetStaticTypeIndex<P>());
     if (it != config.key_creator_fn_map_.end()) {
       return absl::Status(absl::StatusCode::kUnimplemented,
-                          absl::StrCat("Key creator for ", typeid(P).name(),
+                          absl::StrCat("Key creator for ",
+                                       GetStaticTypeIndex<P>().name(),
                                        " already exists."));
     }
 
@@ -101,7 +103,7 @@ class KeyGenConfigurationImpl {
         [key_creator_fn = std::move(key_creator_fn)](
             const Parameters& params, absl::optional<int> key_template_index)
         -> absl::StatusOr<std::unique_ptr<Key>> {
-      const P* p = dynamic_cast<const P*>(&params);
+      const P* p = DynamicCast<const P*>(&params);
       if (p) {
         return key_creator_fn(*p, key_template_index);
       } else {
@@ -111,7 +113,7 @@ class KeyGenConfigurationImpl {
     };
 
     config.key_creator_fn_map_.insert(
-        {std::type_index(typeid(P)), std::move(wrapped_fn)});
+        {GetStaticTypeIndex<P>(), std::move(wrapped_fn)});
     return absl::OkStatus();
   }
 
@@ -148,17 +150,23 @@ class KeyGenConfigurationImpl {
   }
 
   // Creates a new key from `parameters` using `config`'s `key_creator_fn_map_`.
-  // Only works for key types added to `config` via `AddKeyCreator`.
+  // Only works for key types added to `config` via `AddKeyCreator`. Returns
+  // `kInvalidArgument` if `id_requirement.has_value()` does not match
+  // `parameters.HasIdRequirement()`.
   static absl::StatusOr<std::unique_ptr<crypto::tink::Key>> CreateKey(
       const crypto::tink::Parameters& parameters,
       absl::optional<int> id_requirement,
       const crypto::tink::KeyGenConfiguration& config) {
-    auto it =
-        config.key_creator_fn_map_.find(std::type_index(typeid(parameters)));
+    auto it = config.key_creator_fn_map_.find(GetTypeIndex(parameters));
     if (it == config.key_creator_fn_map_.end()) {
       return absl::Status(absl::StatusCode::kUnimplemented,
                           absl::StrCat("Key creator not found for ",
-                                       typeid(parameters).name()));
+                                       GetTypeIndex(parameters).name()));
+    }
+    if (parameters.HasIdRequirement() != id_requirement.has_value()) {
+      return absl::InvalidArgumentError(
+          "ID requirement must be set if and only if parameters require an "
+          "ID.");
     }
     return it->second(parameters, id_requirement);
   }

@@ -114,6 +114,13 @@ const BigInteger& GetRsaDefaultPublicExponent() {
 absl::Status NewRsaKeyPair(int modulus_size_in_bits, const BIGNUM* e,
                            RsaPrivateKey* private_key,
                            RsaPublicKey* public_key) {
+  if (modulus_size_in_bits < 0) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Modulus size must be non-negative, got ", modulus_size_in_bits));
+  }
+  ABSL_RETURN_IF_ERROR(
+      ValidateRsaModulusSize(static_cast<size_t>(modulus_size_in_bits)));
+
   internal::SslUniquePtr<RSA> rsa(RSA_new());
   if (rsa == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
@@ -129,8 +136,11 @@ absl::Status NewRsaKeyPair(int modulus_size_in_bits, const BIGNUM* e,
   if (BN_copy(e_copy.get(), e) == nullptr) {
     return absl::Status(absl::StatusCode::kInternal, internal::GetSslErrors());
   }
-  if (RSA_generate_key_ex(rsa.get(), modulus_size_in_bits, e_copy.get(),
-                          /*cb=*/nullptr) != 1) {
+  int generate_key_result = CallWithCoreDumpProtection([&]() {
+    return RSA_generate_key_ex(rsa.get(), modulus_size_in_bits, e_copy.get(),
+                               /*cb=*/nullptr);
+  });
+  if (generate_key_result != 1) {
     return absl::Status(absl::StatusCode::kInternal,
                         absl::StrCat("Error generating private key: ",
                                      internal::GetSslErrors()));
@@ -164,13 +174,13 @@ absl::Status NewRsaKeyPair(int modulus_size_in_bits, const BIGNUM* e,
   // Save factors.
   const BIGNUM *p_bn, *q_bn;
   RSA_get0_factors(rsa.get(), &p_bn, &q_bn);
-  absl::StatusOr<SecretData> p_str =
-      internal::BignumToSecretData(p_bn, BN_num_bytes(p_bn));
+  int p_size = CallWithCoreDumpProtection([&]() { return BN_num_bytes(p_bn); });
+  int q_size = CallWithCoreDumpProtection([&]() { return BN_num_bytes(q_bn); });
+  absl::StatusOr<SecretData> p_str = internal::BignumToSecretData(p_bn, p_size);
   if (!p_str.ok()) {
     return p_str.status();
   }
-  absl::StatusOr<SecretData> q_str =
-      internal::BignumToSecretData(q_bn, BN_num_bytes(q_bn));
+  absl::StatusOr<SecretData> q_str = internal::BignumToSecretData(q_bn, q_size);
   if (!q_str.ok()) {
     return q_str.status();
   }
@@ -181,17 +191,17 @@ absl::Status NewRsaKeyPair(int modulus_size_in_bits, const BIGNUM* e,
   const BIGNUM *dp_bn, *dq_bn, *crt_bn;
   RSA_get0_crt_params(rsa.get(), &dp_bn, &dq_bn, &crt_bn);
   absl::StatusOr<SecretData> dp_str =
-      internal::BignumToSecretData(dp_bn, BN_num_bytes(p_bn));
+      internal::BignumToSecretData(dp_bn, p_size);
   if (!dp_str.ok()) {
     return dp_str.status();
   }
   absl::StatusOr<SecretData> dq_str =
-      internal::BignumToSecretData(dq_bn, BN_num_bytes(q_bn));
+      internal::BignumToSecretData(dq_bn, q_size);
   if (!dq_str.ok()) {
     return dq_str.status();
   }
   absl::StatusOr<SecretData> crt_str =
-      internal::BignumToSecretData(crt_bn, BN_num_bytes(p_bn));
+      internal::BignumToSecretData(crt_bn, p_size);
   if (!crt_str.ok()) {
     return crt_str.status();
   }

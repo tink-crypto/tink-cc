@@ -26,6 +26,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/istream_input_stream.h"
@@ -64,6 +65,8 @@ class AeadVariant {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30067);
+
   std::string s_;
 };
 
@@ -162,7 +165,7 @@ TEST(KeyManagerImplTest, FactoryNewKeyFromKeyData) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
   EXPECT_THAT(key.key_value(), SizeIs(16));
 }
 
@@ -253,8 +256,9 @@ TEST(CreateDeriverFunctionForTest, UseParametersAndReturnValue) {
 
   auto deriver = CreateDeriverFunctionFor(&internal_km);
   auto key_or = deriver(key_format.SerializeAsString(), &input_stream);
+  ASSERT_THAT(key_or, IsOk());
   AesGcmKey result;
-  result.ParseFromString(key_or.value().value());
+  ASSERT_TRUE(result.ParseFromString(key_or.value().value()));
   // Length 9 prefix of the above string.
   EXPECT_THAT(result.key_value(), Eq("012345678"));
 }
@@ -322,7 +326,7 @@ TEST(KeyManagerImplTest, GetPrimitiveAeadVariant) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
   auto aead_variant = key_manager->GetPrimitive(key_data).value();
   EXPECT_THAT(aead_variant->get(), Eq(key.key_value()));
 }
@@ -383,7 +387,7 @@ TEST(KeyManagerImplTest, GetPrimitiveCallsValidate) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
 
   EXPECT_CALL(internal_km, ValidateKey(_))
       .WillOnce(Return(absl::Status(absl::StatusCode::kOutOfRange,
@@ -405,7 +409,7 @@ TEST(KeyManagerImplTest, GetPrimitiveFromKeyCallsValidate) {
                        .value();
 
   AesGcmKey key;
-  key.ParseFromString(key_data.value());
+  ASSERT_TRUE(key.ParseFromString(key_data.value()));
 
   EXPECT_CALL(internal_km, ValidateKey(_))
       .WillOnce(Return(absl::Status(absl::StatusCode::kOutOfRange,
@@ -419,7 +423,10 @@ TEST(KeyManagerImplTest, GetPrimitiveFromKeyCallsValidate) {
 // succeeds, but "GetPrimitive" will fail. Since MakeKeyManager is only supposed
 // to be used internally, we are not doing extra work to make this a compile
 // time error.
-class NotSupported {};
+class NotSupported {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30068);
+};
 TEST(KeyManagerImplTest, GetPrimitiveFails) {
   ExampleKeyTypeManager internal_km;
   std::unique_ptr<KeyManager<NotSupported>> key_manager =

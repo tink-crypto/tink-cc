@@ -177,7 +177,7 @@ KeyTemplate CreateTemplate(OutputPrefixType output_prefix) {
   key_template.set_output_prefix_type(output_prefix);
   JwtEcdsaKeyFormat key_format;
   key_format.set_algorithm(JwtEcdsaAlgorithm::ES256);
-  key_format.SerializeToString(key_template.mutable_value());
+  key_template.set_value(key_format.SerializeAsString());
   return key_template;
 }
 
@@ -771,6 +771,45 @@ TEST_F(JwtPublicKeySetWrapperWithMonitoringTest,
   EXPECT_CALL(*monitoring_client_, LogFailure());
   EXPECT_THAT((*public_key_verify)->VerifyAndDecode(compact, *validator),
               Not(IsOk()));
+}
+
+TEST_F(JwtPublicKeyWrappersTest, SignWrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  internal::PrimitiveSet<JwtPublicKeySignInternal>::Builder sign_set_builder;
+  sign_set_builder.AddPrimaryPrimitive(
+      JwtPublicKeySignImpl::Raw(std::make_unique<DummyPublicKeySign>("sign0"),
+                                "jwtsign0"),
+      keyset_info.key_info(0));
+  absl::StatusOr<internal::PrimitiveSet<JwtPublicKeySignInternal>> built_set =
+      std::move(sign_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto sign_set =
+      std::make_unique<internal::PrimitiveSet<JwtPublicKeySignInternal>>(
+          *std::move(built_set));
+  sign_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(JwtPublicKeySignWrapper().Wrap(std::move(sign_set)).status(),
+              ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(JwtPublicKeyWrappersTest, VerifyWrapFailsWhenEntryHasNoPrimitive) {
+  KeysetInfo keyset_info = CreateTestKeysetInfo();
+  internal::PrimitiveSet<JwtPublicKeyVerifyInternal>::Builder
+      verify_set_builder;
+  verify_set_builder.AddPrimaryPrimitive(
+      JwtPublicKeyVerifyImpl::Raw(
+          std::make_unique<DummyPublicKeyVerify>("verify0"), "jwtverify0"),
+      keyset_info.key_info(0));
+  absl::StatusOr<internal::PrimitiveSet<JwtPublicKeyVerifyInternal>> built_set =
+      std::move(verify_set_builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto verify_set =
+      std::make_unique<internal::PrimitiveSet<JwtPublicKeyVerifyInternal>>(
+          *std::move(built_set));
+  verify_set->get_all()[0]->ReleasePrimitive();
+
+  EXPECT_THAT(JwtPublicKeyVerifyWrapper().Wrap(std::move(verify_set)).status(),
+              ::absl_testing::StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

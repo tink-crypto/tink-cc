@@ -29,6 +29,7 @@
 #include "tink/jwt/internal/raw_jwt_ecdsa_sign_key_manager.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -67,7 +68,7 @@ const EcdsaPrivateKey& GetTestVectorPrivateKey(
     EcdsaParameters::HashType hash_type) {
   const internal::SignatureTestVector& test_vector =
       GetTestVector(curve_type, hash_type);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK_NE(private_key, nullptr);
   return *private_key;

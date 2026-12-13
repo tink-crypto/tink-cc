@@ -28,9 +28,12 @@
 #include "tink/daead/aes_siv_key.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_test_vectors.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -52,13 +55,16 @@ struct TestCase {
 using AesSivKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(AesSivKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesSivKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key = CreateAesSivKey(
       expected_key.GetParameters(), expected_key.GetIdRequirement());
   ASSERT_THAT(key, IsOk());
 
-  const auto* aes_siv_key = dynamic_cast<const AesSivKey*>(key->get());
+  const auto* aes_siv_key = DynamicCast<const AesSivKey*>(key->get());
   ASSERT_NE(aes_siv_key, nullptr);
   EXPECT_THAT(aes_siv_key->GetIdRequirement(),
               Eq(expected_key.GetIdRequirement()));
@@ -68,6 +74,9 @@ TEST_P(AesSivKeyCreatorParameterizedTest, CreateKeyWorks) {
 }
 
 TEST_P(AesSivKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesSivKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 = CreateAesSivKey(
@@ -82,6 +91,9 @@ TEST_P(AesSivKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
 
 TEST_P(AesSivKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesSivKey& expected_key = GetParam().expected_key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<AesSivParameters>(
@@ -123,6 +135,9 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<TestCase>& info) { return info.param.name; });
 
 TEST(AesSivKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesSivParameters& tink_params =
       GetAesSivTestVector(64, AesSivParameters::Variant::kTink)
           .key.GetParameters();
@@ -131,11 +146,23 @@ TEST(AesSivKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
 }
 
 TEST(AesSivKeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesSivParameters& no_prefix_params =
       GetAesSivTestVector(64, AesSivParameters::Variant::kNoPrefix)
           .key.GetParameters();
   EXPECT_THAT(CreateAesSivKey(no_prefix_params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesSivKeyCreatorTest, CreateKeyFailsInFipsOnlyMode) {
+  ScopedFipsRestriction fips_restriction;
+  const AesSivKey& expected_key =
+      GetAesSivTestVector(64, AesSivParameters::Variant::kTink).key;
+  EXPECT_THAT(CreateAesSivKey(expected_key.GetParameters(),
+                              expected_key.GetIdRequirement()),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

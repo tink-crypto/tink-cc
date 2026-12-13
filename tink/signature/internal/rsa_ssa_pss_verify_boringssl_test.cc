@@ -39,6 +39,7 @@
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
@@ -217,7 +218,7 @@ TEST(RsaSsaPssVerifyBoringSslTest, VerifyWithSha384) {
       GetRsaSsaPssTestVector(4096, RsaSsaPssParameters::HashType::kSha384,
                              RsaSsaPssParameters::Variant::kNoPrefix);
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
 
@@ -404,7 +405,7 @@ TEST(RsaSsaPssVerifyBoringSslTest, TestAllowedFipsModuli) {
 
   const SignatureTestVector& test_vector = Create3072BitTestVector();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   EXPECT_THAT(NewRsaSsaPssVerifyBoringSsl(typed_key->GetPublicKey()).status(),
@@ -417,7 +418,7 @@ using RsaSsaPssVerifyBoringSslTestVectorTest =
 TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
   const SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (IsFipsModeEnabled() &&
@@ -444,7 +445,7 @@ TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
 TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, DifferentMessageDoesNotVerify) {
   const SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (IsFipsModeEnabled() &&
@@ -476,7 +477,7 @@ TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, DifferentMessageDoesNotVerify) {
 TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, ModifiedSignatureDoesNotVerify) {
   const SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (IsFipsModeEnabled() &&

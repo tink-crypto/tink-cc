@@ -25,12 +25,15 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/prf/hkdf_prf_key.h"
 #include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/internal/hkdf_prf_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -52,19 +55,25 @@ struct TestCase {
 using HkdfPrfKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(HkdfPrfKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const HkdfPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateHkdfPrfKey(expected_key.GetParameters(), std::nullopt);
   ASSERT_THAT(key, IsOk());
 
-  const auto* hkdf_prf_key = dynamic_cast<const HkdfPrfKey*>(key->get());
+  const auto* hkdf_prf_key = DynamicCast<const HkdfPrfKey*>(key->get());
   ASSERT_NE(hkdf_prf_key, nullptr);
   EXPECT_THAT(hkdf_prf_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(hkdf_prf_key->GetParameters(), Eq(expected_key.GetParameters()));
 }
 
 TEST_P(HkdfPrfKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const HkdfPrfKey& expected_key = GetParam().expected_key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 =
@@ -79,6 +88,9 @@ TEST_P(HkdfPrfKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
 
 TEST_P(HkdfPrfKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const HkdfPrfKey& expected_key = GetParam().expected_key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<HkdfPrfParameters>(
@@ -117,11 +129,24 @@ INSTANTIATE_TEST_SUITE_P(HkdfPrfKeyCreatorParameterizedTests,
                          });
 
 TEST(HkdfPrfKeyCreatorTest, CreateKeyWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const HkdfPrfParameters& params =
       GetHkdfPrfTestVector(22, HkdfPrfParameters::HashType::kSha256)
           .key.GetParameters();
   EXPECT_THAT(CreateHkdfPrfKey(params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HkdfPrfKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<HkdfPrfParameters> params = HkdfPrfParameters::Create(
+      /*key_size_in_bytes=*/22, HkdfPrfParameters::HashType::kSha256,
+      /*salt=*/std::nullopt);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(CreateHkdfPrfKey(*params, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

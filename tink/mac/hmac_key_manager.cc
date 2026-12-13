@@ -53,8 +53,7 @@ absl::StatusOr<std::unique_ptr<Mac>> HmacKeyManager::MacFactory::Create(
     const HmacKeyProto& hmac_key) const {
   return subtle::HmacBoringSsl::New(
       util::Enums::ProtoToSubtle(hmac_key.params().hash()),
-      hmac_key.params().tag_size(),
-      util::SecretDataFromStringView(hmac_key.key_value()));
+      hmac_key.params().tag_size(), SecretData(hmac_key.key_value()));
 }
 
 namespace {
@@ -94,7 +93,7 @@ absl::StatusOr<HmacKeyProto> HmacKeyManager::DeriveKey(
   HmacKeyProto hmac_key;
   hmac_key.set_version(get_version());
   *(hmac_key.mutable_params()) = hmac_key_format.params();
-  hmac_key.set_key_value(util::SecretDataAsStringView(*randomness));
+  hmac_key.set_key_value(randomness->AsStringView());
   return hmac_key;
 }
 

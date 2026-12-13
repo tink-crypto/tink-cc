@@ -31,6 +31,7 @@
 #include "tink/hybrid/subtle/create_hpke_decrypt.h"
 #include "tink/hybrid_decrypt.h"
 #include "tink/hybrid_encrypt.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -49,19 +50,20 @@ using CreateHpkeHybridEncryptTestVectorTest = TestWithParam<HybridTestVector>;
 
 TEST_P(CreateHpkeHybridEncryptTestVectorTest, EncryptDecryptTestVectors) {
   const HybridTestVector& test_vector = GetParam();
-  const HpkePrivateKey& key =
-      dynamic_cast<const HpkePrivateKey&>(*test_vector.hybrid_private_key);
+  const HpkePrivateKey* key =
+      DynamicCast<const HpkePrivateKey*>(test_vector.hybrid_private_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<HybridEncrypt>> encrypter =
-      CreateHpkeHybridEncrypt(key.GetPublicKey());
+      CreateHpkeHybridEncrypt(key->GetPublicKey());
   ASSERT_THAT(encrypter, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*encrypter)->Encrypt(test_vector.plaintext, test_vector.context_info);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetPublicKey().GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetPublicKey().GetOutputPrefix()));
 
   absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
-      CreateHpkeHybridDecrypt(key);
+      CreateHpkeHybridDecrypt(*key);
   ASSERT_THAT(decrypter, IsOk());
   EXPECT_THAT((*decrypter)->Decrypt(*ciphertext, test_vector.context_info),
               IsOkAndHolds(test_vector.plaintext));

@@ -22,6 +22,7 @@
 
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_parameters.h"
@@ -34,6 +35,8 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Key>> CreateHmacKey(
     const HmacParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
   RestrictedData key_bytes(parameters.KeySizeInBytes());
   ABSL_ASSIGN_OR_RETURN(HmacKey key,
                         HmacKey::Create(parameters, key_bytes, id_requirement,

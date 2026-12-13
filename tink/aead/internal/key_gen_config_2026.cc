@@ -16,20 +16,14 @@
 
 #include "tink/aead/internal/key_gen_config_2026.h"
 
-#include <memory>
-
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
-#include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
 #include "tink/aead/aes_ctr_hmac_aead_proto_serialization.h"
-#include "tink/aead/aes_eax_key_manager.h"
 #include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/aes_eax_proto_serialization.h"
-#include "tink/aead/aes_gcm_key_manager.h"
 #include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/aes_gcm_proto_serialization.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
 #include "tink/aead/aes_gcm_siv_parameters.h"
 #include "tink/aead/aes_gcm_siv_proto_serialization.h"
 #include "tink/aead/internal/aes_ctr_hmac_aead_proto_serialization_impl.h"
@@ -44,10 +38,8 @@
 #include "tink/aead/internal/x_aes_gcm_proto_serialization_impl.h"
 #include "tink/aead/internal/xchacha20_poly1305_key_creator.h"
 #include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
-#include "tink/aead/x_aes_gcm_key_manager.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
 #include "tink/aead/x_aes_gcm_proto_serialization.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/aead/xchacha20_poly1305_proto_serialization.h"
 #include "tink/internal/key_gen_configuration_impl.h"
@@ -76,74 +68,33 @@ absl::Status AddAeadKeyGen2026(KeyGenConfiguration& config) {
       *serialization_registry));
 
   // TODO(b/296630956): Alphabetize in all AEAD config files.
-  absl::Status status = internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCtrHmacAeadKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  if (absl::Status status = RegisterAesCtrHmacAeadProtoSerialization();
-      !status.ok()) {
-    return status;
-  }
-  if (absl::Status status = internal::KeyGenConfigurationImpl::AddKeyCreator<
-          AesCtrHmacAeadParameters>(CreateAesCtrHmacKey, config);
-      !status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(RegisterAesCtrHmacAeadProtoSerialization());
+  ABSL_RETURN_IF_ERROR(internal::KeyGenConfigurationImpl::AddKeyCreator<
+                       AesCtrHmacAeadParameters>(CreateAesCtrHmacKey, config));
 
-  status = internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(RegisterAesGcmProtoSerialization());
+  ABSL_RETURN_IF_ERROR(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<AesGcmParameters>(
+          CreateAesGcmKey, config));
 
-  if (absl::Status status = RegisterAesGcmProtoSerialization(); !status.ok()) {
-    return status;
-  }
-  if (absl::Status status =
-          internal::KeyGenConfigurationImpl::AddKeyCreator<AesGcmParameters>(
-              CreateAesGcmKey, config);
-      !status.ok()) {
-    return status;
-  }
-
-  status = internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmSivKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR(RegisterAesGcmSivProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       internal::KeyGenConfigurationImpl::AddKeyCreator<AesGcmSivParameters>(
           CreateAesGcmSivKey, config));
-
-  status = internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesEaxKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
 
   ABSL_RETURN_IF_ERROR(RegisterAesEaxProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       internal::KeyGenConfigurationImpl::AddKeyCreator<AesEaxParameters>(
           CreateAesEaxKey, config));
 
-  status = internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      CreateXAesGcmKeyManager(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR(RegisterXAesGcmProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       internal::KeyGenConfigurationImpl::AddKeyCreator<XAesGcmParameters>(
           CreateXAesGcmKey, config));
 
   ABSL_RETURN_IF_ERROR(RegisterXChaCha20Poly1305ProtoSerialization());
-  ABSL_RETURN_IF_ERROR(
-      internal::KeyGenConfigurationImpl::AddKeyCreator<
-          XChaCha20Poly1305Parameters>(CreateXChaCha20Poly1305Key, config));
-  return internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<XChaCha20Poly1305KeyManager>(), config);
+  return internal::KeyGenConfigurationImpl::AddKeyCreator<
+      XChaCha20Poly1305Parameters>(CreateXChaCha20Poly1305Key, config);
 }
 
 }  // namespace internal

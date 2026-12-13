@@ -46,16 +46,15 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_key.h"
-#include "tink/key.h"
 #include "tink/key_manager.h"
 #include "tink/keyset_handle.h"
-#include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/primitive_wrapper.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
@@ -89,6 +88,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30037);
+
   std::string s_;
 };
 
@@ -98,6 +99,8 @@ class FakePrimitive2 {
   std::string get() { return s_ + "2"; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30038);
+
   std::string s_;
 };
 
@@ -147,32 +150,55 @@ class FakeKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30039);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
 
+using FakePrimitiveWrapperBase =
+    PrimitiveWrapper<FakePrimitive, FakePrimitive>;
+
 // Transforms FakePrimitive into FakePrimitive.
-class FakePrimitiveWrapper
-    : public PrimitiveWrapper<FakePrimitive, FakePrimitive> {
+class FakePrimitiveWrapper : public FakePrimitiveWrapperBase {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
       const override {
-    return std::make_unique<FakePrimitive>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapperBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30040);
 };
 
+using FakePrimitiveWrapper2Base =
+    PrimitiveWrapper<FakePrimitive2, FakePrimitive>;
+
 // Transforms FakePrimitive2 into FakePrimitive.
-class FakePrimitiveWrapper2
-    : public PrimitiveWrapper<FakePrimitive2, FakePrimitive> {
+class FakePrimitiveWrapper2 : public FakePrimitiveWrapper2Base {
  public:
   absl::StatusOr<std::unique_ptr<FakePrimitive>> Wrap(
       std::unique_ptr<PrimitiveSet<FakePrimitive2>> primitive_set)
       const override {
-    return std::make_unique<FakePrimitive>(
-        primitive_set->get_primary()->get_primitive().get());
+    const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr || !primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
+    }
+    return std::make_unique<FakePrimitive>(primary->get_primitive().get());
   }
+
+ private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(FakePrimitiveWrapper2Base);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30041);
 };
 
 std::function<absl::StatusOr<std::unique_ptr<FakePrimitive>>(
@@ -251,6 +277,51 @@ TEST(ConfigurationImplTest, AddPrimitiveGetterForSameTupleTwiceFails) {
                                                      TestOnlySymmetricKey>(
                   FakePrimitiveGetterFromKey(), config)),
               StatusIs(absl::StatusCode::kAlreadyExists));
+}
+
+TEST(ConfigurationImplTest, GetPrimitiveFromKey) {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(16), /*id_requirement=*/13,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kNotFound));
+
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  FakePrimitiveGetterFromKey(), config)),
+              IsOk());
+
+  absl::StatusOr<std::unique_ptr<FakePrimitive>> primitive =
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key);
+  ASSERT_THAT(primitive, IsOk());
+  EXPECT_EQ((*primitive)->get(), "primitive from key");
+
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive2>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kNotFound));
+
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive2,
+                                                     TestOnlySymmetricKey>(
+                  [](const TestOnlySymmetricKey&)
+                      -> absl::StatusOr<std::unique_ptr<FakePrimitive2>> {
+                    return absl::Status(absl::StatusCode::kInternal,
+                                        "getter failed");
+                  },
+                  config)),
+              IsOk());
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive2>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 TEST(ConfigurationImplTest, GetKeyTypeInfoStore) {
@@ -469,6 +540,9 @@ class FakeSignKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30042);
+
   const std::string key_type_ = "some.sign.key.type";
 };
 
@@ -504,6 +578,9 @@ class FakeVerifyKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30043);
+
   const std::string key_type_ = "some.verify.key.type";
 };
 
@@ -573,6 +650,17 @@ TEST(ConfigurationImplTest, GlobalRegistryMode) {
                                                      TestOnlySymmetricKey>(
                   FakePrimitiveGetterFromKey(), config)),
               StatusIs(absl::StatusCode::kFailedPrecondition));
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(16), /*id_requirement=*/std::nullopt,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT(
+      ConfigurationImpl::GetPrimitiveFromKey<FakePrimitive>(config, *key)
+          .status(),
+      StatusIs(absl::StatusCode::kFailedPrecondition));
   FakeKeyTypeManager manager;
   EXPECT_THAT(ConfigurationImpl::AddLegacyKeyManager(
                   MakeKeyManager<FakePrimitive>(&manager), config),
@@ -695,9 +783,17 @@ class FakeFullPrimitiveWrapper
       std::unique_ptr<PrimitiveSet<FakePrimitive>> primitive_set)
       const override {
     const auto* primary = primitive_set->get_primary();
+    if (primary == nullptr) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry is missing.");
+    }
     if (primary->has_full_primitive()) {
       return std::make_unique<FakePrimitive>(
           "full:" + primary->get_full_primitive().get());
+    }
+    if (!primary->has_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Primary entry has no primitive.");
     }
     return std::make_unique<FakePrimitive>("raw:" +
                                            primary->get_primitive().get());
@@ -738,7 +834,7 @@ TEST(ConfigurationImplTest, AddPrimitiveWrapperDefaultsToLegacyOnly) {
 }
 
 TEST(ConfigurationImplTest,
-     AddPrimitiveWrapperOfferFullPopulatesFullPrimitive) {
+     AddPrimitiveWrapperPreferFullPopulatesFullPrimitive) {
   ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
 
   Keyset keyset;
@@ -753,7 +849,7 @@ TEST(ConfigurationImplTest,
   Configuration config;
   ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
                   std::make_unique<FakeFullPrimitiveWrapper>(), config,
-                  PrimitiveMode::kOfferFull),
+                  PrimitiveMode::kPreferFull),
               IsOk());
   ASSERT_THAT(
       (ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
@@ -771,6 +867,57 @@ TEST(ConfigurationImplTest,
   ASSERT_THAT(wrapped, IsOk());
   EXPECT_EQ((*wrapped)->get(),
             std::string("full:") + std::string("\x01\x00\x00\x00\x0d", 5));
+}
+
+TEST(ConfigurationImplFakeWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
+  google::crypto::tink::KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1);
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_status(KeyStatusType::ENABLED);
+
+  {
+    PrimitiveSet<FakePrimitive>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive>("p"), key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakePrimitiveWrapper().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<FakePrimitive2>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive2>("p2"),
+                                key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive2>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive2>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakePrimitiveWrapper2().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+  {
+    PrimitiveSet<FakePrimitive>::Builder builder;
+    builder.AddPrimaryPrimitive(std::make_unique<FakePrimitive>("p"), key_info);
+    absl::StatusOr<PrimitiveSet<FakePrimitive>> built_set =
+        std::move(builder).Build();
+    ASSERT_THAT(built_set, IsOk());
+    auto primitive_set =
+        std::make_unique<PrimitiveSet<FakePrimitive>>(*std::move(built_set));
+    primitive_set->get_all()[0]->ReleasePrimitive();
+
+    EXPECT_THAT(
+        FakeFullPrimitiveWrapper().Wrap(std::move(primitive_set)).status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+  }
 }
 
 }  // namespace

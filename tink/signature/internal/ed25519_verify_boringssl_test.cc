@@ -29,6 +29,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ed25519_private_key.h"
 #include "tink/signature/internal/testing/ed25519_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -47,7 +48,7 @@ using Ed25519VerifyBoringSslTestVectorTest =
 TEST_P(Ed25519VerifyBoringSslTestVectorTest, VerifyTestVectors) {
   const SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
   if (IsFipsModeEnabled()) {
     EXPECT_THAT(NewEd25519VerifyBoringSsl(typed_key->GetPublicKey()),
@@ -66,7 +67,7 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest, VerifyFailsWithModifiedSignature) {
   }
   const SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -88,7 +89,7 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest, VerifyFailsWithModifiedMessage) {
   }
   const SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -107,7 +108,7 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest,
   }
   const SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const Ed25519PrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, testing::NotNull());
 
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =

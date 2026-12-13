@@ -62,6 +62,7 @@ tink_cc_library(
     tink::prf::aes_cmac_prf_key_manager
     tink::prf::hkdf_prf_key_manager
     tink::prf::hmac_prf_key_manager
+    absl::absl_check
     absl::memory
     tink::proto::aes_cmac_prf_cc_proto
     tink::proto::hkdf_prf_cc_proto
@@ -509,6 +510,7 @@ tink_cc_test(
     tink::core::proto_keyset_format
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::config::global_registry
     tink::internal::fips_utils
@@ -587,14 +589,15 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_cmac_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -648,15 +651,16 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::hmac_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -713,16 +717,17 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::util::test_util
     tink::proto::common_cc_proto
     tink::proto::hkdf_prf_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

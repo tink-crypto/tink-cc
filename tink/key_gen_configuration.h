@@ -28,6 +28,7 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -37,7 +38,7 @@ template <class P>
 using KeyCreatorFn = absl::AnyInvocable<absl::StatusOr<std::unique_ptr<Key>>(
     const P&, absl::optional<int>) const>;
 using KeyCreatorFnMap =
-    absl::flat_hash_map<std::type_index, KeyCreatorFn<Parameters>>;
+    absl::flat_hash_map<TypeIndex, KeyCreatorFn<Parameters>>;
 
 class KeyGenConfigurationImpl;
 }  // namespace internal

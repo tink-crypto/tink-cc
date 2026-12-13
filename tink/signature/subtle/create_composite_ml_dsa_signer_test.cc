@@ -27,6 +27,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/composite_ml_dsa_private_key.h"
 #include "tink/signature/internal/testing/composite_ml_dsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -57,7 +58,7 @@ TEST_P(CreateCompositeMlDsaPublicKeySignTest, SignAndVerifyWorks) {
   }
 
   const SignatureTestVector& param = GetParam();
-  const auto* private_key = dynamic_cast<const CompositeMlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const CompositeMlDsaPrivateKey*>(
       param.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -86,7 +87,7 @@ TEST(CreateCompositeMlDsaPublicKeySignSingleTest, FipsMode) {
   }
 
   SignatureTestVector test_vector = CreateMlDsa65Ed2551TestVector();
-  const auto* private_key = dynamic_cast<const CompositeMlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const CompositeMlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 

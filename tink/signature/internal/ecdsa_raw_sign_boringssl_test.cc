@@ -31,6 +31,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/md_util.h"
 #include "tink/internal/testing/ec_test_vectors.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -79,7 +80,7 @@ absl::StatusOr<std::unique_ptr<subtle::EcdsaVerifyBoringSsl>> CreateVerifier(
   const SignatureTestVector& test_vector = internal::GetEcdsaTestVector(
       curve_type, hash_type, signature_encoding,
       EcdsaParameters::Variant::kNoPrefix);
-  const auto* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   if (private_key == nullptr) {
     return absl::InternalError("Failed to cast to EcdsaPrivateKey");

@@ -83,6 +83,10 @@ class KeysetWrapperStore {
   template <class Q>
   absl::StatusOr<const KeysetWrapper<Q>*> Get() const;
 
+  // Gets the PrimitiveMode registered for the wrapper that produces Q.
+  template <class Q>
+  absl::StatusOr<PrimitiveMode> GetPrimitiveMode() const;
+
   // Gets the untyped KeysetWrapper that produces the primitive associated with
   // `type_index`. Returns a NOT_FOUND status if no wrapper is registered for
   // the given type.
@@ -105,11 +109,9 @@ class KeysetWrapperStore {
           q_type_index_(GetStaticTypeIndex<Q>()),
           primitive_mode_(primitive_mode),
           original_wrapper_(nullptr, +[](void*) {}) {
-      auto typed_wrapper = absl::make_unique<KeysetWrapperImpl<P, Q>>(
+      keyset_wrapper_ = absl::make_unique<KeysetWrapperImpl<P, Q>>(
           wrapper.get(), std::move(primitive_getter),
           std::move(primitive_getter_from_key), primitive_mode);
-      keyset_wrapper_ = absl::make_unique<UntypedKeysetWrapperImpl<Q>>(
-          std::move(typed_wrapper));
       original_wrapper_ = std::unique_ptr<void, void (*)(void*)>(
           wrapper.release(),
           +[](void* p) { delete static_cast<PrimitiveWrapper<P, Q>*>(p); });
@@ -122,9 +124,7 @@ class KeysetWrapperStore {
             absl::StatusCode::kInternal,
             "RegistryImpl::KeysetWrapper() called with wrong type");
       }
-      auto* impl = static_cast<const UntypedKeysetWrapperImpl<Q>*>(
-          keyset_wrapper_.get());
-      return impl->GetTypedWrapper();
+      return static_cast<const KeysetWrapper<Q>*>(keyset_wrapper_.get());
     }
 
     // Returns the untyped keyset wrapper for type-erased primitive creation.
@@ -239,6 +239,17 @@ absl::StatusOr<const KeysetWrapper<P>*> KeysetWrapperStore::Get() const {
                      GetStaticTypeIndex<P>().name()));
   }
   return it->second.template Get<P>();
+}
+
+template <class Q>
+absl::StatusOr<PrimitiveMode> KeysetWrapperStore::GetPrimitiveMode() const {
+  auto it = primitive_to_info_.find(GetStaticTypeIndex<Q>());
+  if (it == primitive_to_info_.end()) {
+    return absl::Status(absl::StatusCode::kNotFound,
+                        absl::StrCat("No wrapper registered for type ",
+                                     GetStaticTypeIndex<Q>().name()));
+  }
+  return it->second.primitive_mode();
 }
 
 inline absl::StatusOr<const UntypedKeysetWrapper*> KeysetWrapperStore::Get(

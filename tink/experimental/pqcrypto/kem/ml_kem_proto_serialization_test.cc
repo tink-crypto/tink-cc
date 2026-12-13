@@ -34,15 +34,16 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 #include "proto/experimental/pqcrypto/ml_kem.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -50,8 +51,9 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::MlKemKeyFormat;
 using ::google::crypto::tink::MlKemKeySize;
 using ::google::crypto::tink::MlKemParams;
@@ -109,7 +111,7 @@ TEST_F(MlKemProtoSerializationTest, ParseMlKem768ParametersWorks) {
   EXPECT_EQ((*parameters)->HasIdRequirement(), true);
 
   const MlKemParameters* ml_kem_parameters =
-      dynamic_cast<const MlKemParameters*>(parameters->get());
+      DynamicCast<const MlKemParameters*>(parameters->get());
   ASSERT_THAT(ml_kem_parameters, NotNull());
   EXPECT_THAT(ml_kem_parameters->GetVariant(),
               Eq(MlKemParameters::Variant::kTink));
@@ -234,7 +236,7 @@ TEST_F(MlKemProtoSerializationTest, SerializeMlKem768ParametersWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -265,7 +267,7 @@ TEST_F(MlKemProtoSerializationTest, RoundTripMlKem768Parameters) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -396,7 +398,7 @@ TEST_F(MlKemProtoSerializationTest, SerializePublicKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -441,7 +443,7 @@ TEST_F(MlKemProtoSerializationTest, RoundTripPublicKey) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
@@ -648,7 +650,7 @@ TEST_F(MlKemProtoSerializationTest, SerializePrivateKey) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
@@ -740,7 +742,7 @@ TEST_F(MlKemProtoSerializationTest, RoundTripPrivateKey) {
   ASSERT_THAT(serialization, IsOk());
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 

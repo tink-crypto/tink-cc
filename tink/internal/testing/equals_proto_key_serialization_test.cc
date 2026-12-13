@@ -23,9 +23,9 @@
 #include "absl/strings/string_view.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/proto_key_serialization.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/restricted_data.h"
 #include "tink/util/test_matchers.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -35,9 +35,11 @@ namespace proto_testing {
 namespace {
 
 using ::absl_testing::IsOk;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Not;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 constexpr absl::string_view kTypeUrl = "SomeArbitraryTypeUrl";
 

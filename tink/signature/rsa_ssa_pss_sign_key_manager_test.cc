@@ -24,6 +24,7 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
@@ -34,6 +35,7 @@
 #include "tink/internal/bn_util.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/serialization_registry.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -41,6 +43,8 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
+#include "tink/signature/internal/rsa_ssa_pss_proto_serialization_impl.h"
 #include "tink/signature/internal/rsa_ssa_pss_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -69,6 +73,7 @@ using RsaSsaPssPublicKeyProto = ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
 using ::testing::Gt;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 
 TEST(RsaSsaPssSignKeyManagerTest, Basic) {
@@ -281,9 +286,11 @@ HashType ToProtoHashType(RsaSsaPssParameters::HashType hash_type) {
 
 RsaSsaPssPrivateKeyProto ToRsaSsaPssPrivateKeyProto(
     const internal::SignatureTestVector& test_vector) {
-  const RsaSsaPssPrivateKey& private_key =
-      dynamic_cast<const RsaSsaPssPrivateKey&>(
-          *test_vector.signature_private_key);
+  const RsaSsaPssPrivateKey* private_key_ptr =
+      DynamicCast<const RsaSsaPssPrivateKey*>(
+          test_vector.signature_private_key.get());
+  ABSL_CHECK(private_key_ptr != nullptr);
+  const RsaSsaPssPrivateKey& private_key = *private_key_ptr;
   const RsaSsaPssPublicKey& public_key = private_key.GetPublicKey();
   RsaSsaPssPrivateKeyProto proto;
   proto.set_version(0);
@@ -334,10 +341,11 @@ TEST(RsaSsaPssSignKeyManagerTest, Create) {
       RsaSsaPssSignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer_or, IsOk());
 
-  const auto& private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
-      *test_vector.signature_private_key);
+  const auto* private_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      internal::NewRsaSsaPssVerifyBoringSsl(private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(private_key->GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 
@@ -354,10 +362,14 @@ TEST(RsaSsaPssSignKeyManagerTest, CreateWrongKey) {
       RsaSsaPssSignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer_or, IsOk());
 
-  const auto& second_private_key = dynamic_cast<const RsaSsaPssPrivateKey&>(
-      *internal::CreateWycheproof3072BitTestVector().signature_private_key);
+  const internal::SignatureTestVector& second_test_vector =
+      internal::CreateWycheproof3072BitTestVector();
+  const auto* second_private_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      second_test_vector.signature_private_key.get());
+  ASSERT_THAT(second_private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      internal::NewRsaSsaPssVerifyBoringSsl(second_private_key.GetPublicKey());
+      internal::NewRsaSsaPssVerifyBoringSsl(
+          second_private_key->GetPublicKey());
 
   ASSERT_THAT(direct_verifier_or, IsOk());
 
@@ -390,13 +402,12 @@ absl::Status AddRsaSsaPss(Configuration& config) {
 
 // Adds to `config` only what the test vector tests below need.
 absl::Status AddRsaSsaPssKeyGen(KeyGenConfiguration& config) {
-  absl::Status status =
-      internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-          std::make_unique<RsaSsaPssSignKeyManager>(),
-          std::make_unique<RsaSsaPssVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_ASSIGN_OR_RETURN(
+      internal::SerializationRegistry * serialization_registry,
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config));
+  ABSL_RETURN_IF_ERROR(
+      internal::RegisterRsaSsaPssProtoSerializationWithRegistry(
+          *serialization_registry));
   return RegisterRsaSsaPssProtoSerialization();
 }
 

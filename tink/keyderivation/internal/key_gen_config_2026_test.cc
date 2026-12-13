@@ -24,14 +24,12 @@
 #include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
-#include "tink/keyderivation/internal/prf_based_deriver_key_manager.h"
 #include "tink/keyderivation/internal/prf_based_key_derivation_test_vectors.h"
 #include "tink/keyderivation/prf_based_key_derivation_key.h"
 #include "tink/parameters.h"
@@ -42,17 +40,6 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
-
-TEST(KeyDerivationKeyGenV0Test, KeyManagers) {
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddKeyDerivationKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  EXPECT_THAT((*key_gen_store)->Get(PrfBasedDeriverKeyManager().get_key_type()),
-              IsOk());
-}
 
 TEST(KeyDerivationKeyGenV0Test, SerializationRegistry) {
   KeyGenConfiguration key_gen_config;

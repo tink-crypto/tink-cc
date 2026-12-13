@@ -17,6 +17,7 @@ tink_cc_library(
   DEPS
     absl::flat_hash_map
     absl::statusor
+    absl::span
     tink::util::statusor
     tink::proto::tink_cc_proto
 )
@@ -68,12 +69,12 @@ tink_cc_library(
     tink::internal::primitive_mode
     tink::internal::primitive_set
     tink::internal::proto_key_serialization
-    tink::internal::tink_proto_structs
     absl::flat_hash_map
     absl::any_invocable
     absl::status
     absl::statusor
     absl::optional
+    absl::span
     tink::core::key
     tink::core::primitive_wrapper
     tink::core::restricted_data
@@ -256,7 +257,6 @@ tink_cc_test(
     tink::internal::primitive_set
     GTest::gmock
     absl::flat_hash_map
-    absl::memory
     absl::status
     absl::status_matchers
     absl::statusor
@@ -270,9 +270,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::primitive_wrapper
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
-    tink::util::secret_data
     tink::util::test_keyset_handle
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
@@ -317,6 +317,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::public_key_sign
     tink::core::registry
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
@@ -378,7 +379,7 @@ tink_cc_test(
     tink::internal::boringssl
     tink::core::big_integer
     tink::core::secret_data
-    tink::util::secret_data
+    tink::internal::testing::scoped_fips_restriction
     tink::util::test_matchers
     tink::util::test_util
 )
@@ -603,7 +604,6 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::serialization
     tink::internal::serialization_test_util
-    tink::internal::tink_proto_structs
     GTest::gmock
     absl::status
     absl::status_matchers
@@ -614,6 +614,7 @@ tink_cc_test(
     tink::core::restricted_data
     tink::core::rtti
     tink::util::test_matchers
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -937,6 +938,7 @@ tink_cc_library(
     tink::core::parameters
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::util::secret_proto
     tink::util::statusor
@@ -955,6 +957,7 @@ tink_cc_test(
     tink::internal::legacy_proto_key
     tink::internal::legacy_proto_parameters
     tink::internal::mutable_serialization_registry
+    tink::internal::parameters_parser
     tink::internal::parameters_serializer
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -966,6 +969,7 @@ tink_cc_test(
     absl::statusor
     absl::optional
     tink::core::insecure_secret_key_access
+    tink::core::key
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
@@ -974,6 +978,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::config::global_registry
     tink::internal::testing::test_only_key
@@ -1174,6 +1179,7 @@ tink_cc_library(
     tink::core::configuration
     tink::core::key
     tink::core::key_manager
+    tink::core::rtti
     tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto
@@ -1207,16 +1213,15 @@ tink_cc_test(
     tink::core::template_util
     tink::core::input_stream
     tink::core::insecure_secret_key_access
-    tink::core::key
     tink::core::key_manager
     tink::core::keyset_handle
-    tink::core::parameters
     tink::core::partial_key_access
     tink::core::primitive_wrapper
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::subtle::random
     tink::util::test_util
@@ -1273,6 +1278,7 @@ tink_cc_test(
     tink::core::key_manager
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::aead::cord_aead
     tink::internal::testing::test_only_key_managers
     tink::util::input_stream_util
@@ -1327,6 +1333,7 @@ tink_cc_test(
     tink::core::key
     tink::core::mac
     tink::core::primitive_wrapper
+    tink::core::rtti
     tink::subtle::random
     tink::util::test_util
     tink::proto::aes_gcm_cc_proto
@@ -1349,6 +1356,7 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::core::key_manager
     tink::core::parameters
+    tink::core::rtti
     tink::util::status
     tink::util::statusor
 )
@@ -1385,6 +1393,7 @@ tink_cc_test(
     tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::test_util
@@ -1584,6 +1593,7 @@ tink_cc_library(
     absl::flat_hash_map
     absl::any_invocable
     absl::statusor
+    tink::core::rtti
     tink::util::statusor
 )
 
@@ -1802,6 +1812,7 @@ tink_cc_library(
     xwing_util.h
   DEPS
     tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::internal::secret_buffer
     absl::log
     absl::status
@@ -1832,6 +1843,7 @@ tink_cc_library(
     mlkem_util.h
   DEPS
     tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::internal::secret_buffer
     absl::memory
     absl::status
@@ -2050,6 +2062,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::util::protobuf_helper
     tink::proto::test_only_key_cc_proto
@@ -2087,6 +2100,7 @@ tink_cc_library(
   DEPS
     absl::flat_hash_map
     tink::core::annotations
+    tink::core::rtti
 )
 
 tink_cc_test(
@@ -2126,6 +2140,7 @@ tink_cc_library(
     absl::core_headers
     absl::nullability
     absl::flat_hash_map
+    absl::absl_check
     absl::memory
     absl::status
     absl::statusor
@@ -2196,6 +2211,7 @@ tink_cc_library(
     ec_key_from_seed.cc
     ec_key_from_seed.h
   DEPS
+    tink::internal::call_with_core_dump_protection
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::ssl_unique_ptr
@@ -2267,6 +2283,7 @@ tink_cc_library(
     tink::core::annotations
     tink::core::key_gen_configuration
     tink::core::keyset_handle
+    tink::core::rtti
     tink::util::secret_proto
     tink::proto::tink_cc_proto
 )
@@ -2288,6 +2305,7 @@ tink_cc_test(
     tink::core::annotations
     tink::core::key_gen_configuration
     tink::core::keyset_handle
+    tink::core::rtti
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::util::secret_proto

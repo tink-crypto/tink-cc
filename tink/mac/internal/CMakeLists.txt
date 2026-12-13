@@ -293,7 +293,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::internal::testing::equals_proto_key_serialization
     tink::internal::testing::field_with_number
     tink::mac::aes_cmac_key
@@ -358,7 +357,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::mac::hmac_key
     tink::mac::hmac_parameters
     tink::subtle::random
@@ -484,10 +482,8 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
-    tink::mac::aes_cmac_key_manager
     tink::mac::aes_cmac_parameters
     tink::mac::aes_cmac_proto_serialization
-    tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
     tink::mac::hmac_proto_serialization
 )
@@ -627,6 +623,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
 )
@@ -646,7 +643,10 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::partial_key_access
+    tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
 )
@@ -662,6 +662,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::mac::hmac_key
     tink::mac::hmac_parameters
 )
@@ -679,7 +680,10 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::mac::hmac_key
     tink::mac::hmac_parameters
 )

@@ -17,6 +17,7 @@
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 

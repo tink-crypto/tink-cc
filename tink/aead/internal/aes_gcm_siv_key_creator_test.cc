@@ -28,8 +28,11 @@
 #include "tink/aead/aes_gcm_siv_key.h"
 #include "tink/aead/aes_gcm_siv_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -37,6 +40,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::TestWithParam;
@@ -93,11 +97,14 @@ struct TestVector {
 class AesGcmSivKeyCreatorTest : public TestWithParam<TestVector> {};
 
 TEST_P(AesGcmSivKeyCreatorTest, CreateKey) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestVector& test_vector = GetParam();
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesGcmSivKey(test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
-  AesGcmSivKey* aes_gcm_siv_key = dynamic_cast<AesGcmSivKey*>(key->get());
+  AesGcmSivKey* aes_gcm_siv_key = DynamicCast<AesGcmSivKey*>(key->get());
   ASSERT_NE(aes_gcm_siv_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(aes_gcm_siv_key->GetIdRequirement(),
@@ -114,8 +121,18 @@ TEST_P(AesGcmSivKeyCreatorTest, CreateKey) {
 }
 
 TEST(AesGcmSivKeyCreatorTest, CreateKeyFailsWithInvalidKeyId) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreateAesGcmSivKey(Aes128GcmSivTinkParameters(), std::nullopt),
               Not(IsOk()));
+}
+
+TEST(AesGcmSivKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(
+      CreateAesGcmSivKey(Aes128GcmSivTinkParameters(), /*id_requirement=*/1),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 INSTANTIATE_TEST_SUITE_P(

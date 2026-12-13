@@ -54,6 +54,7 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::partial_key_access
     tink::core::registry
+    tink::core::rtti
     tink::aead::aead_key_templates
     tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_gcm_key
@@ -161,8 +162,13 @@ tink_cc_library(
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::daead::aes_siv_proto_serialization
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_proto_serialization
+    tink::hybrid::hpke_public_key
     tink::internal::ec_key_from_seed
     tink::internal::ec_util
+    tink::internal::xwing_util
     tink::mac::hmac_key
     tink::mac::hmac_parameters
     tink::mac::hmac_proto_serialization
@@ -247,9 +253,14 @@ tink_cc_test(
     tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_proto_serialization_impl
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_public_key
+    tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::internal::xwing_util
     tink::mac::hmac_key
     tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
@@ -377,6 +388,7 @@ tink_cc_library(
     tink::aead::internal::aes_gcm_siv_proto_serialization_impl
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
     tink::daead::internal::aes_siv_proto_serialization_impl
+    tink::hybrid::internal::hpke_proto_serialization_impl
     tink::internal::key_parser
     tink::internal::key_serializer
     tink::internal::mutable_serialization_registry
@@ -389,7 +401,6 @@ tink_cc_library(
     tink::internal::proto_parser_options
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::mac::internal::hmac_proto_serialization_impl
@@ -425,6 +436,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::aes_eax_parameters
     tink::aead::aes_gcm_parameters
@@ -447,6 +459,8 @@ tink_cc_test(
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_test_vectors
+    tink::hybrid::hpke_parameters
+    tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::internal_insecure_secret_key_access
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -454,7 +468,6 @@ tink_cc_test(
     tink::internal::serialization
     tink::internal::serialization_registry
     tink::internal::tink_proto_struct_conversions
-    tink::internal::tink_proto_structs
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::mac::hmac_parameters
@@ -510,7 +523,6 @@ tink_cc_test(
     config_2026_test.cc
   DEPS
     tink::keyderivation::internal::config_2026
-    tink::keyderivation::internal::key_gen_config_2026
     tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_test_vectors
     GTest::gmock
@@ -519,10 +531,8 @@ tink_cc_test(
     tink::core::configuration
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
-    tink::core::key_gen_configuration
     tink::core::parameters
     tink::internal::configuration_impl
-    tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
@@ -539,7 +549,6 @@ tink_cc_library(
     key_gen_config_2026.cc
     key_gen_config_2026.h
   DEPS
-    tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_key_creator
     tink::keyderivation::internal::prf_based_key_derivation_proto_serialization_impl
     absl::status
@@ -556,7 +565,6 @@ tink_cc_test(
     key_gen_config_2026_test.cc
   DEPS
     tink::keyderivation::internal::key_gen_config_2026
-    tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::keyderivation::internal::prf_based_key_derivation_test_vectors
     GTest::gmock
     absl::status_matchers
@@ -566,7 +574,6 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::parameters
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
@@ -612,6 +619,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
+    tink::internal::fips_utils
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::prf::hkdf_prf_key
@@ -635,7 +643,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::rtti
     tink::aead::xchacha20_poly1305_parameters
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::keyderivation::prf_based_key_derivation_key
     tink::keyderivation::prf_based_key_derivation_parameters
     tink::prf::hkdf_prf_key

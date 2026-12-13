@@ -333,6 +333,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_sign
+    tink::core::rtti
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
@@ -392,6 +393,7 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key
@@ -709,6 +711,7 @@ tink_cc_test(
     absl::strings
     absl::time
     benchmark::benchmark_main
+    tink::core::rtti
     tink::jwt::jwt_validator
     tink::jwt::raw_jwt
     tink::jwt::verified_jwt
@@ -1141,6 +1144,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1216,6 +1220,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1292,6 +1297,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1358,6 +1364,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1367,7 +1374,6 @@ tink_cc_test(
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
     tink::subtle::random
-    tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::jwt_hmac_cc_proto
 )
@@ -1378,12 +1384,10 @@ tink_cc_library(
     jwt_mac_config_2026.cc
     jwt_mac_config_2026.h
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_hmac_proto_serialization_impl
     tink::jwt::internal::jwt_mac_impl
     tink::jwt::internal::jwt_mac_internal
     tink::jwt::internal::jwt_mac_wrapper
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -1405,7 +1409,6 @@ tink_cc_test(
   SRCS
     jwt_mac_config_2026_test.cc
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_mac_config_2026
     tink::jwt::internal::jwt_mac_key_gen_config_2026
     GTest::gmock
@@ -1427,7 +1430,6 @@ tink_cc_test(
     tink::core::restricted_data
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1448,7 +1450,6 @@ tink_cc_library(
     jwt_mac_key_gen_config_2026.cc
     jwt_mac_key_gen_config_2026.h
   DEPS
-    tink::jwt::internal::jwt_hmac_key_manager
     tink::jwt::internal::jwt_hmac_proto_serialization_impl
     tink::jwt::internal::jwt_mac_key_creator
     absl::status
@@ -1466,8 +1467,6 @@ tink_cc_library(
     jwt_signature_config_2026.h
   DEPS
     tink::jwt::internal::jwt_ecdsa_proto_serialization_impl
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
     tink::jwt::internal::jwt_ml_dsa_proto_serialization_impl
     tink::jwt::internal::jwt_ml_dsa_signer
     tink::jwt::internal::jwt_ml_dsa_verifier
@@ -1478,11 +1477,7 @@ tink_cc_library(
     tink::jwt::internal::jwt_public_key_verify_internal
     tink::jwt::internal::jwt_public_key_verify_wrapper
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     absl::status
     absl::status_macros
     absl::statusor
@@ -1535,12 +1530,6 @@ tink_cc_test(
   SRCS
     jwt_signature_config_2026_test.cc
   DEPS
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     tink::jwt::internal::jwt_signature_config_2026
     tink::jwt::internal::jwt_signature_key_gen_config_2026
     GTest::gmock
@@ -1568,7 +1557,6 @@ tink_cc_test(
     tink::internal::bn_util
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1609,18 +1597,12 @@ tink_cc_library(
   DEPS
     tink::jwt::internal::jwt_ecdsa_key_creator
     tink::jwt::internal::jwt_ecdsa_proto_serialization_impl
-    tink::jwt::internal::jwt_ecdsa_sign_key_manager
-    tink::jwt::internal::jwt_ecdsa_verify_key_manager
     tink::jwt::internal::jwt_ml_dsa_key_creator
     tink::jwt::internal::jwt_ml_dsa_proto_serialization_impl
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pkcs1_verify_key_manager
     tink::jwt::internal::jwt_rsa_ssa_pss_key_creator
     tink::jwt::internal::jwt_rsa_ssa_pss_proto_serialization_impl
-    tink::jwt::internal::jwt_rsa_ssa_pss_sign_key_manager
-    tink::jwt::internal::jwt_rsa_ssa_pss_verify_key_manager
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
@@ -1660,6 +1642,7 @@ tink_cc_library(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::core::secret_key_access_token
     tink::internal::key_parser
     tink::internal::key_serializer
@@ -1672,6 +1655,7 @@ tink_cc_library(
     tink::internal::proto_parser_fields
     tink::internal::proto_parser_message
     tink::internal::proto_parser_options
+    tink::internal::proto_parser_secret_data_field
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::jwt::jwt_ml_dsa_parameters
@@ -1696,6 +1680,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1717,6 +1702,7 @@ tink_cc_library(
     jwt_ml_dsa_key_creator.h
   DEPS
     absl::status
+    absl::status_macros
     absl::statusor
     absl::string_view
     tink::internal::boringssl
@@ -1724,6 +1710,7 @@ tink_cc_library(
     tink::core::restricted_data
     tink::core::secret_data
     tink::internal::call_with_core_dump_protection
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::secret_buffer
     tink::jwt::jwt_ml_dsa_parameters
@@ -1746,7 +1733,9 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::key_status
     tink::core::keyset_handle
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_ml_dsa_parameters
     tink::jwt::jwt_ml_dsa_private_key
     tink::jwt::jwt_ml_dsa_proto_serialization
@@ -1977,6 +1966,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::jwt::jwt_ecdsa_parameters
     tink::jwt::jwt_ecdsa_private_key
@@ -1996,6 +1986,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_ecdsa_parameters
     tink::jwt::jwt_ecdsa_private_key
 )
@@ -2010,6 +2002,7 @@ tink_cc_library(
     absl::statusor
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
 )
@@ -2025,6 +2018,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_hmac_key
     tink::jwt::jwt_hmac_parameters
 )
@@ -2043,6 +2038,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -2062,6 +2058,8 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::partial_key_access
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_rsa_ssa_pkcs1_parameters
     tink::jwt::jwt_rsa_ssa_pkcs1_private_key
 )
@@ -2080,6 +2078,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::internal::bn_util
+    tink::internal::fips_utils
     tink::internal::internal_insecure_secret_key_access
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
@@ -2098,6 +2097,8 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::jwt::jwt_rsa_ssa_pss_parameters
     tink::jwt::jwt_rsa_ssa_pss_private_key
 )

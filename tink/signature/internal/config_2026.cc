@@ -48,6 +48,7 @@
 #include "tink/signature/internal/ecdsa_sign_boringssl.h"
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 #include "tink/signature/internal/ed25519_proto_serialization_impl.h"
+#include "tink/signature/internal/ed25519_sign_boringssl.h"
 #include "tink/signature/internal/ml_dsa_chunked_prehash_boringssl.h"
 #include "tink/signature/internal/ml_dsa_prehash_boringssl.h"
 #include "tink/signature/internal/ml_dsa_proto_serialization.h"
@@ -85,7 +86,6 @@
 #include "tink/signature/sign_prehash.h"
 #include "tink/signature/slh_dsa_private_key.h"
 #include "tink/signature/slh_dsa_public_key.h"
-#include "tink/subtle/ed25519_sign_boringssl.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
 
 namespace crypto {
@@ -93,11 +93,6 @@ namespace tink {
 namespace internal {
 
 namespace {
-
-absl::StatusOr<std::unique_ptr<PublicKeySign>> NewEd25519SignBoringSsl(
-    const Ed25519PrivateKey& key) {
-  return crypto::tink::subtle::Ed25519SignBoringSsl::New(key);
-}
 
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEd25519VerifyBoringSsl(
     const Ed25519PublicKey& key) {

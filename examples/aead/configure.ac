@@ -22,7 +22,7 @@ AM_INIT_AUTOMAKE([foreign subdir-objects -Wall -Werror])
 
 AC_PROG_CXX
 AX_CXX_COMPILE_STDCXX([17], [noext])
-PKG_CHECK_MODULES([TINK], [tink-2 absl_absl_check absl_flags_parse])
+PKG_CHECK_MODULES([TINK], [tink-3 absl_absl_check absl_flags_parse])
 
 AC_CONFIG_FILES([Makefile])
 AC_OUTPUT

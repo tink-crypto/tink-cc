@@ -43,6 +43,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/aes_gcm_siv_boringssl.h"
 #include "tink/subtle/random.h"
 #include "tink/util/test_util.h"
@@ -158,10 +159,11 @@ absl::Cord MakeFragmentedCord(absl::string_view text, int chunk_size) {
 
 TEST_P(CordAesGcmSivBoringSslTestVectorTest, Decrypt) {
   const internal::AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> aead =
-      NewCordAesGcmSivBoringSsl(key);
+      NewCordAesGcmSivBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
   ASSERT_THAT((*aead)->Decrypt(absl::Cord(test_vector.ciphertext),
                                absl::Cord(test_vector.associated_data)),
@@ -170,17 +172,18 @@ TEST_P(CordAesGcmSivBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(CordAesGcmSivBoringSslTestVectorTest, EncryptDecrypt) {
   const internal::AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> aead =
-      NewCordAesGcmSivBoringSsl(key);
+      NewCordAesGcmSivBoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
   absl::StatusOr<absl::Cord> ct =
       (*aead)->Encrypt(absl::Cord(test_vector.plaintext),
                        absl::Cord(test_vector.associated_data));
   ASSERT_THAT(ct, IsOk());
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_TRUE(ct->StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_TRUE(ct->StartsWith(key->GetOutputPrefix()));
   }
   ASSERT_THAT((*aead)->Decrypt(*ct, absl::Cord(test_vector.associated_data)),
               IsOkAndHolds(test_vector.plaintext));

@@ -26,13 +26,16 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/mac/aes_cmac_key.h"
 #include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/internal/aes_cmac_test_vectors.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -50,13 +53,16 @@ using ::testing::ValuesIn;
 using AesCmacKeyCreatorParameterizedTest = TestWithParam<TinkAesCmacTestVector>;
 
 TEST_P(AesCmacKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacKey& expected_key = GetParam().key;
 
   absl::StatusOr<std::unique_ptr<Key>> key = CreateAesCmacKey(
       expected_key.GetParameters(), expected_key.GetIdRequirement());
   ASSERT_THAT(key, IsOk());
 
-  const auto* aes_cmac_key = dynamic_cast<const AesCmacKey*>(key->get());
+  const auto* aes_cmac_key = DynamicCast<const AesCmacKey*>(key->get());
   ASSERT_NE(aes_cmac_key, nullptr);
   EXPECT_THAT(aes_cmac_key->GetIdRequirement(),
               Eq(expected_key.GetIdRequirement()));
@@ -69,6 +75,9 @@ TEST_P(AesCmacKeyCreatorParameterizedTest, CreateKeyWorks) {
 }
 
 TEST_P(AesCmacKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacKey& expected_key = GetParam().key;
 
   absl::StatusOr<std::unique_ptr<Key>> key1 = CreateAesCmacKey(
@@ -83,6 +92,9 @@ TEST_P(AesCmacKeyCreatorParameterizedTest, CreateKeyTwiceYieldsDifferentKeys) {
 
 TEST_P(AesCmacKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const AesCmacKey& expected_key = GetParam().key;
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<AesCmacParameters>(
@@ -105,6 +117,9 @@ INSTANTIATE_TEST_SUITE_P(AesCmacKeyCreatorParameterizedTests,
                          });
 
 TEST(AesCmacKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<AesCmacParameters> tink_params = AesCmacParameters::Create(
       /*key_size_in_bytes=*/32, /*cryptographic_tag_size_in_bytes=*/16,
       AesCmacParameters::Variant::kTink);
@@ -114,6 +129,9 @@ TEST(AesCmacKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
 }
 
 TEST(AesCmacKeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<AesCmacParameters> no_prefix_params =
       AesCmacParameters::Create(/*key_size_in_bytes=*/32,
                                 /*cryptographic_tag_size_in_bytes=*/16,
@@ -121,6 +139,16 @@ TEST(AesCmacKeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
   ASSERT_THAT(no_prefix_params, IsOk());
   EXPECT_THAT(CreateAesCmacKey(*no_prefix_params, 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesCmacKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<AesCmacParameters> tink_params = AesCmacParameters::Create(
+      /*key_size_in_bytes=*/32, /*cryptographic_tag_size_in_bytes=*/16,
+      AesCmacParameters::Variant::kTink);
+  ASSERT_THAT(tink_params, IsOk());
+  EXPECT_THAT(CreateAesCmacKey(*tink_params, /*id_requirement=*/123),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

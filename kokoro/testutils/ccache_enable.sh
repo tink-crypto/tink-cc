@@ -47,16 +47,23 @@ if [[ "${IS_KOKORO:-false}" == "true" || -n "${KOKORO_ARTIFACTS_DIR:-}" ]] && \
 
   echo "Setting up ccache from GCS..."
   set -x
-  gcloud auth activate-service-account --key-file="${TINK_REMOTE_CACHE_SERVICE_KEY}"
-  gcloud config set project tink-test-infrastructure
-
-  if gcloud storage objects list --stat --fetch-encrypted-object-hashes "${REMOTE_CACHE_URL}/ccache/ccache.tgz" &> /dev/null; then
-    echo "Using ccache: ${REMOTE_CACHE_URL}/ccache/ccache.tgz"
-    mkdir -p ccache
-    gcloud storage cat "${REMOTE_CACHE_URL}/ccache/ccache.tgz" \
-      | tar -C ccache -xzf - --strip-components=1
+  if gcloud auth activate-service-account --key-file="${TINK_REMOTE_CACHE_SERVICE_KEY}" && \
+     gcloud config set project tink-test-infrastructure; then
+    if gcloud storage objects list --stat --fetch-encrypted-object-hashes "${REMOTE_CACHE_URL}/ccache/ccache.tgz" &> /dev/null; then
+      echo "Using ccache: ${REMOTE_CACHE_URL}/ccache/ccache.tgz"
+      mkdir -p ccache
+      if ! (gcloud storage cat "${REMOTE_CACHE_URL}/ccache/ccache.tgz" \
+          | tar -C ccache -xzf - --strip-components=1); then
+        echo "Warning: Failed to download or extract remote ccache; falling back to empty cache." >&2
+        rm -rf ccache
+        REMOTE_CACHE_URL=""
+      fi
+    else
+      echo "No remote ccache found at ${REMOTE_CACHE_URL}"
+    fi
   else
-    echo "No remote ccache found at ${REMOTE_CACHE_URL}"
+    echo "Warning: Failed to authenticate with GCS; falling back to empty cache." >&2
+    REMOTE_CACHE_URL=""
   fi
   set +x
 fi

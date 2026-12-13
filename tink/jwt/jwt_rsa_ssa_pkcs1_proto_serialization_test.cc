@@ -43,6 +43,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/common.pb.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 
@@ -52,16 +53,18 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::JwtRsaSsaPkcs1Algorithm;
 using ::google::crypto::tink::JwtRsaSsaPkcs1KeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 struct TestCase {
   JwtRsaSsaPkcs1Parameters::KidStrategy strategy;
@@ -281,7 +284,7 @@ TEST_P(JwtRsaSsaPkcs1ProtoSerializationTest, SerializeParametersSucceeds) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -578,7 +581,7 @@ TEST_P(JwtRsaSsaPkcs1ProtoSerializationTest, SerializePublicKeySucceeds) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
 
   ASSERT_THAT(proto_serialization, NotNull());
@@ -960,7 +963,7 @@ TEST_P(JwtRsaSsaPkcs1ProtoSerializationTest, SerializePrivateKeySucceeds) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));

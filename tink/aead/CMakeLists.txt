@@ -9,23 +9,20 @@ tink_cc_library(
     aead_wrapper.cc
     aead_wrapper.h
   DEPS
-    absl::algorithm_container
     absl::status
     absl::statusor
     absl::string_view
-    absl::span
     tink::core::aead
     tink::core::crypto_format
     tink::core::primitive_wrapper
-    tink::aead::internal::aead_from_zero_copy
     tink::aead::internal::full_aead
-    tink::aead::internal::zero_copy_aead
     tink::internal::monitoring
+    tink::internal::monitoring_context
+    tink::internal::monitoring_key_set_info
     tink::internal::monitoring_util
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util
-    tink::subtle::subtle_util
     tink::util::statusor
 )
 
@@ -96,6 +93,7 @@ tink_cc_library(
     aead_key_templates.h
   DEPS
     absl::core_headers
+    absl::absl_check
     absl::strings
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto
@@ -924,6 +922,7 @@ tink_cc_test(
     tink::core::proto_parameters_format
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
     tink::aead::internal::testing::aes_eax_test_vectors
     tink::aead::internal::testing::aes_gcm_siv_test_vectors
@@ -1107,6 +1106,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::key_status
     tink::core::keyset_handle
+    tink::core::rtti
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
     tink::subtle::subtle
@@ -1312,6 +1312,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1376,6 +1377,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1441,6 +1443,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1505,6 +1508,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1575,6 +1579,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1640,6 +1645,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1733,6 +1739,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1796,6 +1803,7 @@ tink_cc_test(
     tink::core::key
     tink::core::parameters
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::internal_insecure_secret_key_access
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
@@ -1875,6 +1883,7 @@ tink_cc_test(
     tink::core::key
     tink::core::parameters
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
@@ -1899,8 +1908,9 @@ tink_cc_test(
   SRCS
     aead_benchmarks.cc
   DEPS
-    tink::aead::aead_config
     tink::aead::aead_key_templates
+    tink::aead::config_2026
+    tink::aead::key_gen_config_2026
     GTest::gmock
     absl::absl_check
     absl::statusor
@@ -1908,7 +1918,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::aead
     tink::core::keyset_handle
-    tink::config::global_registry
+    tink::proto::tink_cc_proto
 )
 
 tink_cc_library(

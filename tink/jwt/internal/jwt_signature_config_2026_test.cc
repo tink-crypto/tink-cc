@@ -42,7 +42,6 @@
 #include "tink/internal/bn_util.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
@@ -50,12 +49,6 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/internal/util.h"
-#include "tink/jwt/internal/jwt_ecdsa_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_ecdsa_verify_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_verify_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_signature_key_gen_config_2026.h"
 #include "tink/jwt/internal/testing/jwt_ecdsa_test_vectors.h"
 #include "tink/jwt/internal/testing/jwt_ml_dsa_test_vectors.h"
@@ -112,30 +105,6 @@ TEST(JwtSignature2026Test, PrimitiveWrappers) {
 
   EXPECT_THAT((*store)->Get<JwtPublicKeySign>(), IsOk());
   EXPECT_THAT((*store)->Get<JwtPublicKeyVerify>(), IsOk());
-}
-
-TEST(JwtSignature2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddJwtSignature2026(config), IsOk());
-  absl::StatusOr<const internal::KeyTypeInfoStore*> store =
-      internal::ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddJwtSignatureKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const internal::KeyTypeInfoStore*> key_gen_store =
-      internal::KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const internal::KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(JwtEcdsaSignKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(JwtEcdsaVerifyKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(JwtRsaSsaPkcs1SignKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(JwtRsaSsaPkcs1VerifyKeyManager().get_key_type()),
-                IsOk());
-    EXPECT_THAT(s->Get(JwtRsaSsaPssSignKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(JwtRsaSsaPssVerifyKeyManager().get_key_type()), IsOk());
-  }
 }
 
 using JwtSignature2026KeyTypesTest = TestWithParam<KeyTemplate>;

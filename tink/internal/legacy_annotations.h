@@ -22,6 +22,7 @@
 
 #include "absl/container/flat_hash_map.h"
 #include "tink/annotations.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -47,6 +48,8 @@ class LegacyAnnotations : public ::crypto::tink::Annotations {
   }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(14);
+
   absl::flat_hash_map<std::string, std::string> annotations_;
 };
 

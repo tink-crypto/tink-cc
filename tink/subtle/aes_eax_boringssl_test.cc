@@ -17,7 +17,6 @@
 #include "tink/subtle/aes_eax_boringssl.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -30,18 +29,16 @@
 #include "absl/status/status_matchers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 #include "tink/aead.h"
 #include "tink/aead/aes_eax_key.h"
 #include "tink/aead/aes_eax_parameters.h"
-#include "tink/aead/internal/aead_from_zero_copy.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_eax_test_vectors.h"
-#include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/config/tink_fips.h"
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/util/test_util.h"
 
@@ -60,6 +57,7 @@ using ::crypto::tink::internal::wycheproof_testing::GetBytesFromHexValue;
 using ::crypto::tink::internal::wycheproof_testing::ReadTestVectorsV1;
 using ::testing::HasSubstr;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::StartsWith;
 using ::testing::Test;
 using ::testing::TestWithParam;
@@ -372,13 +370,15 @@ TEST(AesEaxBoringSslFipsTest, TestFipsOnly) {
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
   const AeadTestVector& test_vector256 =
       GetAesEaxTestVector(32, AesEaxParameters::Variant::kTink);
-  EXPECT_THAT(subtle::AesEaxBoringSsl::New(
-                  dynamic_cast<const AesEaxKey&>(*test_vector128.aead_key))
-                  .status(),
+  const AesEaxKey* aes_eax_key128 =
+      DynamicCast<const AesEaxKey*>(test_vector128.aead_key.get());
+  ASSERT_THAT(aes_eax_key128, NotNull());
+  const AesEaxKey* aes_eax_key256 =
+      DynamicCast<const AesEaxKey*>(test_vector256.aead_key.get());
+  ASSERT_THAT(aes_eax_key256, NotNull());
+  EXPECT_THAT(subtle::AesEaxBoringSsl::New(*aes_eax_key128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(subtle::AesEaxBoringSsl::New(
-                  dynamic_cast<const AesEaxKey&>(*test_vector256.aead_key))
-                  .status(),
+  EXPECT_THAT(subtle::AesEaxBoringSsl::New(*aes_eax_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -393,9 +393,11 @@ class AesEaxBoringSslTestVectorTest : public TestWithParam<AeadTestVector> {
 
 TEST_P(AesEaxBoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -409,9 +411,11 @@ TEST_P(AesEaxBoringSslTestVectorTest, DecryptTestVectors) {
 
 TEST_P(AesEaxBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -421,7 +425,7 @@ TEST_P(AesEaxBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -454,14 +458,16 @@ TEST_F(AesEaxBoringSslTest,
        DecryptWithKeyFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = AesEaxBoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
-  const size_t prefix_size = key.GetOutputPrefix().size();
+  const size_t prefix_size = key->GetOutputPrefix().size();
   const size_t min_ciphertext_size =
-      prefix_size + key.GetParameters().GetIvSizeInBytes() +
-      key.GetParameters().GetTagSizeInBytes();
+      prefix_size + key->GetParameters().GetIvSizeInBytes() +
+      key->GetParameters().GetTagSizeInBytes();
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {
     std::string modified_ciphertext = test_vector.ciphertext;
@@ -491,58 +497,6 @@ TEST_F(AesEaxBoringSslTest,
                                ? "Ciphertext too short"
                                : "Authentication failed")));
   }
-}
-
-TEST_F(AesEaxBoringSslTest, TestZeroCopy) {
-  SecretData key =
-      SecretData(test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
-  constexpr size_t kNonceSize = 12;
-  constexpr size_t kTagSize = 16;
-  absl::StatusOr<std::unique_ptr<Aead>> cipher =
-      AesEaxBoringSsl::New(key, kNonceSize);
-  ASSERT_THAT(cipher, IsOk());
-  const internal::ZeroCopyAead* zc_cipher =
-      internal::MaybeZeroCopyFromAead(**cipher);
-  ASSERT_NE(zc_cipher, nullptr);
-
-  std::string message = "Some data to encrypt.";
-  std::string associated_data = "Some data to authenticate.";
-
-  EXPECT_EQ(zc_cipher->MaxEncryptionSize(message.size()),
-            message.size() + kNonceSize + kTagSize);
-  for (int64_t ct_size = 0; ct_size <= int64_t{kNonceSize + kTagSize};
-       ++ct_size) {
-    EXPECT_EQ(zc_cipher->MaxDecryptionSize(ct_size), 0);
-  }
-
-  std::string ciphertext(zc_cipher->MaxEncryptionSize(message.size()), '\0');
-  EXPECT_THAT(zc_cipher->Encrypt(
-                  message, associated_data,
-                  absl::MakeSpan(ciphertext).subspan(0, ciphertext.size() - 1)),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-  EXPECT_THAT(zc_cipher->Encrypt(
-                  absl::string_view(ciphertext).substr(0, message.size()),
-                  associated_data, absl::MakeSpan(ciphertext)),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-
-  ASSERT_THAT(
-      zc_cipher->Encrypt(message, associated_data, absl::MakeSpan(ciphertext)),
-      IsOkAndHolds<int64_t>(ciphertext.size()));
-
-  std::string plaintext(zc_cipher->MaxDecryptionSize(ciphertext.size()), '\0');
-  EXPECT_THAT(zc_cipher->Decrypt(
-                  ciphertext, associated_data,
-                  absl::MakeSpan(plaintext).subspan(0, plaintext.size() - 1)),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-  EXPECT_THAT(
-      zc_cipher->Decrypt(ciphertext, associated_data,
-                         absl::MakeSpan(ciphertext).subspan(0, message.size())),
-      StatusIs(absl::StatusCode::kInvalidArgument));
-
-  ASSERT_THAT(zc_cipher->Decrypt(ciphertext, associated_data,
-                                 absl::MakeSpan(plaintext)),
-              IsOkAndHolds(message.size()));
-  EXPECT_EQ(plaintext, message);
 }
 
 }  // namespace

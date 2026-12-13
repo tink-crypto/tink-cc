@@ -36,9 +36,12 @@
 #include "tink/aead/legacy_kms_envelope_aead_key.h"
 #include "tink/aead/legacy_kms_envelope_aead_parameters.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -104,6 +107,9 @@ using LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest =
     TestWithParam<TestCase>;
 
 TEST_P(LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
 
   absl::StatusOr<std::unique_ptr<Key>> key = CreateLegacyKmsEnvelopeAeadKey(
@@ -111,7 +117,7 @@ TEST_P(LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* envelope_key =
-      dynamic_cast<const LegacyKmsEnvelopeAeadKey*>(key->get());
+      DynamicCast<const LegacyKmsEnvelopeAeadKey*>(key->get());
   ASSERT_NE(envelope_key, nullptr);
   EXPECT_THAT(envelope_key->GetIdRequirement(), Eq(test_case.id_requirement));
   EXPECT_THAT(envelope_key->GetParameters(), Eq(test_case.parameters));
@@ -121,6 +127,9 @@ TEST_P(LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(LegacyKmsEnvelopeAeadKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(
@@ -153,6 +162,9 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(LegacyKmsEnvelopeAeadKeyCreatorTest,
      CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreateLegacyKmsEnvelopeAeadKey(
                   LegacyKmsEnvelopeAeadAesGcmTinkParameters(), std::nullopt),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -160,10 +172,21 @@ TEST(LegacyKmsEnvelopeAeadKeyCreatorTest,
 
 TEST(LegacyKmsEnvelopeAeadKeyCreatorTest,
      CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(
       CreateLegacyKmsEnvelopeAeadKey(
           LegacyKmsEnvelopeAeadXChaCha20Poly1305NoPrefixParameters(), 123),
       StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(LegacyKmsEnvelopeAeadKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateLegacyKmsEnvelopeAeadKey(
+                  LegacyKmsEnvelopeAeadAesGcmTinkParameters(),
+                  /*id_requirement=*/0x02030400),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

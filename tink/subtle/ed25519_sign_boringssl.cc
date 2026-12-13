@@ -16,6 +16,7 @@
 
 #include "tink/subtle/ed25519_sign_boringssl.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 
@@ -23,8 +24,8 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
+#include "openssl/curve25519.h"
 #include "tink/insecure_secret_key_access.h"
-#include "tink/internal/ec_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/restricted_data.h"
@@ -41,17 +42,14 @@ namespace subtle {
 absl::StatusOr<std::unique_ptr<PublicKeySign>> Ed25519SignBoringSsl::New(
     SecretData private_key) {
   // CreateEd25519PublicKeySign already checks FIPS compatibility.
-  // OpenSSL/BoringSSL consider the ED25519's private key to be: private_key ||
-  // public_key.
-  const int kSslPrivateKeySize =
-      internal::Ed25519KeyPrivKeySize() + internal::Ed25519KeyPubKeySize();
-  if (private_key.size() != kSslPrivateKeySize) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        absl::StrFormat("Invalid ED25519 private key size (%d). "
-                        "The only valid size is %d.",
-                        private_key.size(), kSslPrivateKeySize));
+  // BoringSSL considers the ED25519 private key to be: seed || public_key.
+  if (private_key.size() != ED25519_PRIVATE_KEY_LEN) {
+    return absl::InvalidArgumentError(absl::StrFormat(
+        "Invalid ED25519 private key size (%d). The only valid size is %d.",
+        private_key.size(), ED25519_PRIVATE_KEY_LEN));
   }
+  constexpr size_t kEd25519SeedLen =
+      ED25519_PRIVATE_KEY_LEN - ED25519_PUBLIC_KEY_LEN;
   ABSL_ASSIGN_OR_RETURN(
       Ed25519Parameters parameters,
       Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix));
@@ -59,8 +57,7 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> Ed25519SignBoringSsl::New(
       Ed25519PrivateKey key,
       Ed25519PrivateKey::Create(
           parameters,
-          RestrictedData(private_key.AsStringView().substr(
-                             0, internal::Ed25519KeyPrivKeySize()),
+          RestrictedData(private_key.AsStringView().substr(0, kEd25519SeedLen),
                          InsecureSecretKeyAccess::Get()),
           /*id_requirement=*/std::nullopt, GetPartialKeyAccess()));
   return CreateEd25519PublicKeySign(key);

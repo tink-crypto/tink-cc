@@ -53,18 +53,19 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_gcm_hkdf_streaming_cc_proto
     tink::proto::common_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -117,12 +118,12 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_parameters
     tink::subtle::random
@@ -130,6 +131,7 @@ tink_cc_test(
     tink::proto::aes_ctr_hmac_streaming_cc_proto
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -209,9 +211,7 @@ tink_cc_library(
     tink::core::key_gen_configuration
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
-    tink::streamingaead::aes_ctr_hmac_streaming_key_manager
     tink::streamingaead::aes_ctr_hmac_streaming_parameters
-    tink::streamingaead::aes_gcm_hkdf_streaming_key_manager
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
     tink::util::status
 )
@@ -245,6 +245,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::input_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::internal::fips_utils
     tink::streamingaead::aes_ctr_hmac_streaming_key
@@ -298,6 +299,7 @@ tink_cc_test(
     tink::core::input_stream
     tink::core::output_stream
     tink::core::random_access_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::internal::fips_utils
     tink::internal::test_random_access_stream
@@ -391,6 +393,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_parameters
 )
@@ -411,7 +414,10 @@ tink_cc_test(
     tink::core::key
     tink::core::key_gen_configuration
     tink::core::partial_key_access
+    tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_parameters
 )
@@ -428,6 +434,7 @@ tink_cc_library(
     tink::core::key
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::internal::fips_utils
     tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
 )
@@ -444,7 +451,10 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
     tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
     tink::streamingaead::internal::testing::aes_gcm_hkdf_streaming_test_vectors

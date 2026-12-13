@@ -16,7 +16,10 @@
 
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
@@ -81,79 +84,172 @@ absl::StatusOr<SslUniquePtr<EC_KEY>> BuildEcKey(EllipticCurveType curve,
   return key;
 }
 
-class EcdsaVerifyBoringSslImpl : public PublicKeyVerify {
+// Packs the curve coordinates into a fixed 2 * field_size byte buffer so
+// unverified keys avoid separate per-coordinate string allocations.
+class CompactEcCoordinates {
  public:
-  static constexpr crypto::tink::internal::FipsCompatibility kFipsStatus =
-      crypto::tink::internal::FipsCompatibility::kRequiresBoringCrypto;
+  static absl::StatusOr<CompactEcCoordinates> Create(
+      const EcdsaPublicKey& public_key) {
+    const int field_size = public_key.GetParameters().GetPrivateKeyLength();
+    if (field_size <= 0 || field_size > 255) {
+      return absl::InvalidArgumentError(
+          absl::StrCat("Unsupported EC curve field size: ", field_size));
+    }
+    const absl::string_view x = WithoutLeadingZeros(
+        public_key.GetPublicPoint(GetPartialKeyAccess()).GetX().GetValue());
+    const absl::string_view y = WithoutLeadingZeros(
+        public_key.GetPublicPoint(GetPartialKeyAccess()).GetY().GetValue());
+    const size_t coord_size = static_cast<size_t>(field_size);
+    if (x.size() > coord_size || y.size() > coord_size) {
+      return absl::InvalidArgumentError("EC public point coordinate too large");
+    }
+    auto coords = std::make_unique<char[]>(2 * coord_size);
+    if (!x.empty()) {
+      std::memcpy(coords.get() + (coord_size - x.size()), x.data(), x.size());
+    }
+    if (!y.empty()) {
+      std::memcpy(coords.get() + (2 * coord_size - y.size()), y.data(),
+                  y.size());
+    }
+    return CompactEcCoordinates(std::move(coords),
+                                static_cast<uint8_t>(field_size));
+  }
 
-  EcdsaVerifyBoringSslImpl(internal::SslUniquePtr<EC_KEY> key,
-                           const EVP_MD* hash, EcdsaSignatureEncoding encoding,
-                           absl::string_view output_prefix,
-                           absl::string_view message_suffix)
-      : key_(std::move(key)),
-        hash_(hash),
-        encoding_(encoding),
-        output_prefix_(output_prefix),
-        message_suffix_(message_suffix) {}
+  absl::string_view x() const {
+    return absl::string_view(coords_.get(), field_size_);
+  }
 
-  absl::Status Verify(absl::string_view signature,
-                      absl::string_view data) const override;
+  absl::string_view y() const {
+    return absl::string_view(coords_.get() + field_size_, field_size_);
+  }
 
  private:
-  absl::Status VerifyWithoutPrefix(absl::string_view signature,
-                                   absl::string_view data) const;
+  CompactEcCoordinates(std::unique_ptr<char[]> coords, uint8_t field_size)
+      : coords_(std::move(coords)), field_size_(field_size) {}
 
-  internal::SslUniquePtr<EC_KEY> key_;
-  const EVP_MD* hash_;  // Owned by BoringSSL.
-  EcdsaSignatureEncoding encoding_;
-  const std::string output_prefix_;
-  const std::string message_suffix_;
+  std::unique_ptr<char[]> coords_;
+  uint8_t field_size_ = 0;
+};
+static_assert(sizeof(CompactEcCoordinates) <= 16);
+
+// Holds ECDSA verification state and defers BoringSSL EC_KEY allocation until
+// the first signature verification.
+class EcdsaVerifyCore {
+ public:
+  EcdsaVerifyCore(EllipticCurveType curve, CompactEcCoordinates coords,
+                  const EVP_MD* hash, EcdsaSignatureEncoding encoding)
+      : hash_(hash),
+        coords_(std::move(coords)),
+        curve_(curve),
+        encoding_(encoding) {}
+
+  EcdsaVerifyCore(const EcdsaVerifyCore&) = delete;
+  EcdsaVerifyCore& operator=(const EcdsaVerifyCore&) = delete;
+
+  ~EcdsaVerifyCore() { EC_KEY_free(key_.load(std::memory_order_relaxed)); }
+
+  absl::Status VerifyWithoutPrefix(absl::string_view signature,
+                                   absl::string_view data,
+                                   bool append_null_byte) const {
+    // BoringSSL expects a non-null pointer for data,
+    // regardless of whether the size is 0.
+    data = EnsureStringNonNull(data);
+
+    EC_KEY* key = key_.load(std::memory_order_acquire);
+    if (key == nullptr) {
+      ABSL_ASSIGN_OR_RETURN(key, GetOrCreateEcKey());
+    }
+
+    ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*hash_));
+    ABSL_RETURN_IF_ERROR(hasher.Update(data));
+    if (append_null_byte) {
+      ABSL_RETURN_IF_ERROR(hasher.Update(absl::string_view("\0", 1)));
+    }
+    ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+
+    absl::string_view der_sig = EnsureStringNonNull(signature);
+    std::string converted_der_sig;
+    if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
+      const EC_GROUP* group = EC_KEY_get0_group(key);
+      ABSL_ASSIGN_OR_RETURN(converted_der_sig,
+                            EcSignatureIeeeToDer(group, signature));
+      der_sig = converted_der_sig;
+    }
+
+    if (1 != ECDSA_verify(
+                 0 /* unused */,
+                 reinterpret_cast<const uint8_t*>(digest.data()), digest.size(),
+                 reinterpret_cast<const uint8_t*>(der_sig.data()),
+                 der_sig.size(), key)) {
+      return absl::InvalidArgumentError("Signature is not valid.");
+    }
+    return absl::OkStatus();
+  }
+
+ private:
+  absl::StatusOr<EC_KEY*> GetOrCreateEcKey() const {
+    ABSL_ASSIGN_OR_RETURN(SslUniquePtr<EC_KEY> created,
+                          BuildEcKey(curve_, coords_.x(), coords_.y()));
+    EC_KEY* expected = nullptr;
+    if (key_.compare_exchange_strong(expected, created.get(),
+                                     std::memory_order_release,
+                                     std::memory_order_acquire)) {
+      return created.release();
+    }
+    return expected;
+  }
+
+  // Owned by this instance; initialized at most once and freed on destruction.
+  mutable std::atomic<EC_KEY*> key_{nullptr};
+  const EVP_MD* const hash_;  // Owned by BoringSSL.
+  const CompactEcCoordinates coords_;
+  const EllipticCurveType curve_;
+  const EcdsaSignatureEncoding encoding_;
 };
 
-absl::Status EcdsaVerifyBoringSslImpl::VerifyWithoutPrefix(
-    absl::string_view signature, absl::string_view data) const {
-  // BoringSSL expects a non-null pointer for data,
-  // regardless of whether the size is 0.
-  data = internal::EnsureStringNonNull(data);
+class EcdsaVerifyBoringSslImpl final : public PublicKeyVerify {
+ public:
+  static constexpr FipsCompatibility kFipsStatus =
+      FipsCompatibility::kRequiresBoringCrypto;
 
-  // Compute the digest.
-  ABSL_ASSIGN_OR_RETURN(internal::Hasher hasher,
-                        internal::Hasher::Create(*hash_));
-  ABSL_RETURN_IF_ERROR(hasher.Update(data));
-  ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
-  ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
+  EcdsaVerifyBoringSslImpl(EllipticCurveType curve, CompactEcCoordinates coords,
+                           const EVP_MD* hash, EcdsaSignatureEncoding encoding)
+      : core_(curve, std::move(coords), hash, encoding) {}
 
-  absl::string_view der_sig = internal::EnsureStringNonNull(signature);
-  std::string converted_der_sig;
-  if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
-    const EC_GROUP* group = EC_KEY_get0_group(key_.get());
-    ABSL_ASSIGN_OR_RETURN(converted_der_sig,
-                          EcSignatureIeeeToDer(group, signature));
-    der_sig = converted_der_sig;
+  absl::Status Verify(absl::string_view signature,
+                      absl::string_view data) const override {
+    return core_.VerifyWithoutPrefix(signature, data,
+                                     /*append_null_byte=*/false);
   }
 
-  // Verify the signature.
-  if (1 != ECDSA_verify(
-               0 /* unused */, reinterpret_cast<const uint8_t*>(digest.data()),
-               digest.size(), reinterpret_cast<const uint8_t*>(der_sig.data()),
-               der_sig.size(), key_.get())) {
-    // signature is invalid
-    return absl::InvalidArgumentError("Signature is not valid.");
-  }
-  // signature is valid
-  return absl::OkStatus();
-}
+ private:
+  const EcdsaVerifyCore core_;
+};
 
-absl::Status EcdsaVerifyBoringSslImpl::Verify(absl::string_view signature,
-                                              absl::string_view data) const {
-  if (output_prefix_.empty() && message_suffix_.empty()) {
-    return VerifyWithoutPrefix(signature, data);
+// Handles Tink output-prefix and legacy '\0'-suffix framing separately so
+// unprefixed verifiers do not carry unused prefix/suffix state.
+class EcdsaVerifyWithPrefix final : public PublicKeyVerify {
+ public:
+  EcdsaVerifyWithPrefix(EllipticCurveType curve, CompactEcCoordinates coords,
+                        const EVP_MD* hash, EcdsaSignatureEncoding encoding,
+                        absl::string_view output_prefix, bool append_null_byte)
+      : core_(curve, std::move(coords), hash, encoding),
+        output_prefix_(output_prefix),
+        append_null_byte_(append_null_byte) {}
+
+  absl::Status Verify(absl::string_view signature,
+                      absl::string_view data) const override {
+    if (!absl::ConsumePrefix(&signature, output_prefix_)) {
+      return absl::InvalidArgumentError("OutputPrefix does not match");
+    }
+    return core_.VerifyWithoutPrefix(signature, data, append_null_byte_);
   }
-  if (!absl::ConsumePrefix(&signature, output_prefix_)) {
-    return absl::InvalidArgumentError("OutputPrefix does not match");
-  }
-  return VerifyWithoutPrefix(signature, data);
-}
+
+ private:
+  const EcdsaVerifyCore core_;
+  const std::string output_prefix_;
+  const bool append_null_byte_;
+};
 
 }  // namespace
 
@@ -175,20 +271,19 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEcdsaVerifyBoringSsl(
   ABSL_ASSIGN_OR_RETURN(const EVP_MD* hash,
                         EvpHashFromHashType(converted_hash_type));
 
-  ABSL_ASSIGN_OR_RETURN(
-      SslUniquePtr<EC_KEY> key,
-      BuildEcKey(
-          converted_curve_type,
-          public_key.GetPublicPoint(GetPartialKeyAccess()).GetX().GetValue(),
-          public_key.GetPublicPoint(GetPartialKeyAccess()).GetY().GetValue()));
-
-  return std::make_unique<EcdsaVerifyBoringSslImpl>(
-      std::move(key), hash, converted_signature_encoding,
-      public_key.GetOutputPrefix(),
-      public_key.GetParameters().GetVariant() ==
-              EcdsaParameters::Variant::kLegacy
-          ? std::string(1, 0)
-          : "");
+  ABSL_ASSIGN_OR_RETURN(CompactEcCoordinates coords,
+                        CompactEcCoordinates::Create(public_key));
+  const absl::string_view output_prefix = public_key.GetOutputPrefix();
+  const bool append_null_byte = public_key.GetParameters().GetVariant() ==
+                                EcdsaParameters::Variant::kLegacy;
+  if (output_prefix.empty() && !append_null_byte) {
+    return std::make_unique<EcdsaVerifyBoringSslImpl>(
+        converted_curve_type, std::move(coords), hash,
+        converted_signature_encoding);
+  }
+  return std::make_unique<EcdsaVerifyWithPrefix>(
+      converted_curve_type, std::move(coords), hash,
+      converted_signature_encoding, output_prefix, append_null_byte);
 }
 
 }  // namespace internal

@@ -54,6 +54,8 @@
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
 #include "tink/util/secret_data.h"
+#include "proto/common.tinkpb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

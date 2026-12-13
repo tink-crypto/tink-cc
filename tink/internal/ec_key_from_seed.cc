@@ -19,6 +19,7 @@
 #include "absl/status/statusor.h"
 #include "openssl/ec.h"
 #include "openssl/ec_key.h"
+#include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/ec_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
@@ -48,8 +49,11 @@ absl::StatusOr<EcKey> NewEcKeyFromSeed(EllipticCurveType curve_type,
   if (!group.ok()) {
     return group.status();
   }
-  SslUniquePtr<EC_KEY> key(EC_KEY_derive_from_secret(
-      group->get(), secret_seed.data(), secret_seed.size()));
+  SslUniquePtr<EC_KEY> key(CallWithCoreDumpProtection([&]() {
+    // NOLINTNEXTLINE(google3-runtime-unchecked-statusor-access)
+    return EC_KEY_derive_from_secret(group->get(), secret_seed.data(),
+                                     secret_seed.size());
+  }));
   if (key.get() == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
                         "EC_KEY_derive_from_secret failed");

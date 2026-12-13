@@ -17,6 +17,7 @@
 #include "tink/signature/ecdsa_proto_serialization.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
@@ -27,6 +28,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
 #include "tink/internal/tink_proto_structs.h"
+#include "tink/rtti.h"
 #include "tink/util/secret_data.h"
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
@@ -48,6 +50,7 @@
 #include "tink/util/test_matchers.h"
 #include "proto/common.pb.h"
 #include "proto/ecdsa.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -55,19 +58,21 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::EcdsaKeyFormat;
 using ::google::crypto::tink::EcdsaParams;
 using ::google::crypto::tink::EcdsaSignatureEncoding;
 using ::google::crypto::tink::EllipticCurveType;
 using ::google::crypto::tink::HashType;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 const absl::string_view kPublicTypeUrl =
     "type.googleapis.com/google.crypto.tink.EcdsaPublicKey";
@@ -163,7 +168,7 @@ TEST_P(EcdsaProtoSerializationTest, ParseParametersWorks) {
   EXPECT_EQ((*parameters)->HasIdRequirement(), test_case.id.has_value());
 
   const EcdsaParameters* ecdsa_parameters =
-      dynamic_cast<const EcdsaParameters*>(parameters->get());
+      DynamicCast<const EcdsaParameters*>(parameters->get());
   ASSERT_THAT(ecdsa_parameters, NotNull());
   EXPECT_THAT(ecdsa_parameters->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(ecdsa_parameters->GetCurveType(), Eq(test_case.curve_type));
@@ -346,7 +351,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializeParametersWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -499,7 +504,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePublicKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPublicTypeUrl));
@@ -795,7 +800,7 @@ TEST_P(EcdsaProtoSerializationTest, SerializePrivateKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));

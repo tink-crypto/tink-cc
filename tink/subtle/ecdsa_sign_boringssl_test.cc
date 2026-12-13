@@ -29,6 +29,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -90,7 +91,7 @@ const EcdsaPrivateKey& GetPrivateKey(
   const internal::SignatureTestVector& test_vector =
       internal::GetEcdsaTestVector(curve, hash_type, encoding,
                                    EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ABSL_CHECK(private_key != nullptr)
       << "Selected test vector is not an EcdsaPrivateKey.";
@@ -224,7 +225,7 @@ INSTANTIATE_TEST_SUITE_P(EcdsaSignBoringSSLTestVectorTest,
 TEST_P(EcdsaSignBoringSSLTestVectorTest, FreshSignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(
+      DynamicCast<const EcdsaPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {

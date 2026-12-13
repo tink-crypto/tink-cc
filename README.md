@@ -21,8 +21,9 @@ Bazel                        | [![Bazel_GcpUbuntu][bazel_gcp_ubuntu]](#)        
 CMake                        | [![CMake_GcpUbuntu][cmake_gcp_ubuntu]](#)                     | [![CMake_MacOs][cmake_macos]](#)                 | [![CMake_GcpWindows][cmake_gcp_windows]](#)
 
 
-> [!NOTE] We plan to change Tink to always require BoringSSL as a backend
-> (instead of allowing OpenSSL), starting from Tink 3.0.0. See
+> [!NOTE]
+> Starting from Tink 3.0.0, Tink always requires BoringSSL as a backend
+> (OpenSSL is no longer supported). See
 > https://github.com/tink-crypto/tink-cc/issues/22 for details.
 
 Using crypto in your application [shouldn't have to][devs_are_users_too_slides]
@@ -43,6 +44,8 @@ To get a quick overview of Tink's design please take a look at
 [Tink's goals](https://developers.google.com/tink/design/goals_of_tink).
 
 The official documentation is available at https://developers.google.com/tink.
+For build and installation instructions, see the
+[setup guide](https://developers.google.com/tink/setup/cc).
 
 [devs_are_users_too_slides]: https://www.usenix.org/sites/default/files/conference/protected-files/hotsec15_slides_green.pdf
 

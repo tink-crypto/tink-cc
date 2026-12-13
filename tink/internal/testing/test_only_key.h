@@ -32,6 +32,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access_token.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -113,6 +114,9 @@ class TestOnlyParameters final : public Parameters {
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Parameters);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30020);
+
   explicit TestOnlyParameters(Variant variant) : variant_(variant) {}
 
   Variant variant_;
@@ -161,6 +165,9 @@ class TestOnlySymmetricKey final : public Key {
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Key);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30021);
+
   TestOnlySymmetricKey(const TestOnlyParameters& parameters,
                        const RestrictedData& key_bytes,
                        absl::optional<int> id_requirement,

@@ -24,6 +24,8 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/jwt/jwt_hmac_key.h"
 #include "tink/jwt/jwt_hmac_parameters.h"
 #include "tink/partial_key_access.h"
@@ -42,6 +44,9 @@ using ::testing::Ne;
 using ::testing::NotNull;
 
 TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksBase64EncodedKeyIdStratgy) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32,
       JwtHmacParameters::KidStrategy::kBase64EncodedKeyId,
@@ -56,6 +61,9 @@ TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksBase64EncodedKeyIdStratgy) {
 }
 
 TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksIgnoredStrategy) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/48, JwtHmacParameters::KidStrategy::kIgnored,
       JwtHmacParameters::Algorithm::kHs384);
@@ -69,6 +77,9 @@ TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksIgnoredStrategy) {
 }
 
 TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksCustomKid) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/64, JwtHmacParameters::KidStrategy::kCustom,
       JwtHmacParameters::Algorithm::kHs512);
@@ -83,6 +94,9 @@ TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyWorksCustomKid) {
 }
 
 TEST(JwtMacKeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32,
       JwtHmacParameters::KidStrategy::kBase64EncodedKeyId,
@@ -94,6 +108,9 @@ TEST(JwtMacKeyCreatorTest, MissingIdRequirementForBase64KeyIdFails) {
 }
 
 TEST(JwtMacKeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kCustom,
       JwtHmacParameters::Algorithm::kHs256);
@@ -105,6 +122,9 @@ TEST(JwtMacKeyCreatorTest, MissingCustomKidForCustomKidStrategyFails) {
 }
 
 TEST(JwtMacKeyCreatorTest, IdRequirementProvidedForIgnoredStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kIgnored,
       JwtHmacParameters::Algorithm::kHs256);
@@ -115,6 +135,9 @@ TEST(JwtMacKeyCreatorTest, IdRequirementProvidedForIgnoredStrategyFails) {
 }
 
 TEST(JwtMacKeyCreatorTest, CustomKidProvidedForBase64KeyIdStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32,
       JwtHmacParameters::KidStrategy::kBase64EncodedKeyId,
@@ -127,6 +150,9 @@ TEST(JwtMacKeyCreatorTest, CustomKidProvidedForBase64KeyIdStrategyFails) {
 }
 
 TEST(JwtMacKeyCreatorTest, CustomKidProvidedForIgnoredStrategyFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kIgnored,
       JwtHmacParameters::Algorithm::kHs256);
@@ -138,6 +164,9 @@ TEST(JwtMacKeyCreatorTest, CustomKidProvidedForIgnoredStrategyFails) {
 }
 
 TEST(JwtMacKeyCreatorTest, SuccessiveKeysAreDistinct) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
       /*key_size_in_bytes=*/32,
       JwtHmacParameters::KidStrategy::kBase64EncodedKeyId,
@@ -154,6 +183,33 @@ TEST(JwtMacKeyCreatorTest, SuccessiveKeysAreDistinct) {
 
   EXPECT_THAT((*key1)->GetKeyBytes(GetPartialKeyAccess()),
               Ne((*key2)->GetKeyBytes(GetPartialKeyAccess())));
+}
+
+TEST(JwtMacKeyCreatorTest, CreateJwtMacKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
+      /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kIgnored,
+      JwtHmacParameters::Algorithm::kHs256);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateJwtMacKey(*parameters), IsOkAndHolds(NotNull()));
+}
+
+TEST(JwtMacKeyCreatorTest, CreateJwtMacKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtHmacParameters> parameters = JwtHmacParameters::Create(
+      /*key_size_in_bytes=*/32, JwtHmacParameters::KidStrategy::kIgnored,
+      JwtHmacParameters::Algorithm::kHs256);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateJwtMacKey(*parameters).status(),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

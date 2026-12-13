@@ -72,7 +72,7 @@ FileDescriptorProto TinkFileDescProto() {
   std::string serialized_file_desc;
   ABSL_CHECK(absl::Base64Unescape(kTinkFileDescBase64, &serialized_file_desc));
   FileDescriptorProto file_desc_proto;
-  file_desc_proto.ParseFromString(serialized_file_desc);
+  ABSL_CHECK(file_desc_proto.ParseFromString(serialized_file_desc));
   return file_desc_proto;
 }
 

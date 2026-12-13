@@ -45,6 +45,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/partial_key_access_token.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
@@ -410,7 +411,7 @@ absl::StatusOr<TestOnlyParameters> TestOnlyParameters::Create(Variant variant) {
 
 bool TestOnlyParameters::operator==(const Parameters& other) const {
   const TestOnlyParameters* that =
-      dynamic_cast<const TestOnlyParameters*>(&other);
+      DynamicCast<const TestOnlyParameters*>(&other);
   return that != nullptr && variant_ == that->variant_;
 }
 
@@ -445,7 +446,7 @@ absl::StatusOr<TestOnlySymmetricKey> TestOnlySymmetricKey::Create(
 
 bool TestOnlySymmetricKey::operator==(const Key& other) const {
   const TestOnlySymmetricKey* that =
-      dynamic_cast<const TestOnlySymmetricKey*>(&other);
+      DynamicCast<const TestOnlySymmetricKey*>(&other);
   return that != nullptr && parameters_ == that->parameters_ &&
          key_bytes_ == that->key_bytes_ &&
          id_requirement_ == that->id_requirement_;

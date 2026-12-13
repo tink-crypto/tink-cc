@@ -34,6 +34,7 @@
 #include "tink/aead/internal/testing/aes_eax_test_vectors.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -55,9 +56,11 @@ using CreateAesEaxAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateAesEaxAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -71,9 +74,11 @@ TEST_P(CreateAesEaxAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesEaxAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(key);
-  if (key.GetParameters().GetKeySizeInBytes() == 24) {
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(*key);
+  if (key->GetParameters().GetKeySizeInBytes() == 24) {
     EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                         HasSubstr("Invalid key size")));
     return;
@@ -83,7 +88,7 @@ TEST_P(CreateAesEaxAeadTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -115,14 +120,16 @@ TEST(CreateAesEaxAeadTest, Rejects24ByteAesKey) {
 TEST(CreateAesEaxAeadTest, DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesEaxTestVector(16, AesEaxParameters::Variant::kTink);
-  const AesEaxKey& key = dynamic_cast<const AesEaxKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(key);
+  const AesEaxKey* key =
+      DynamicCast<const AesEaxKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesEaxAead(*key);
   ASSERT_THAT(aead, IsOk());
 
-  const size_t prefix_size = key.GetOutputPrefix().size();
+  const size_t prefix_size = key->GetOutputPrefix().size();
   const size_t min_ciphertext_size =
-      prefix_size + key.GetParameters().GetIvSizeInBytes() +
-      key.GetParameters().GetTagSizeInBytes();
+      prefix_size + key->GetParameters().GetIvSizeInBytes() +
+      key->GetParameters().GetTagSizeInBytes();
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {
     std::string modified_ciphertext = test_vector.ciphertext;

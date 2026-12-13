@@ -162,6 +162,117 @@ const absl::string_view kTestP256HkdfSha256Aes256Gcm[] = {
     "",                  // Missing exporter_values[2]
 };
 
+// Test vector from BoringSSL (hpke_test_vectors_p384.txt, KEM values from
+// draft-ietf-hpke-pq-05 Appendix A.8.1).
+// DHKEM(P-384, HKDF-SHA384), HKDF-SHA256, AES-128-GCM
+const absl::string_view kTestP384HkdfSha256Aes128Gcm[] = {
+    "04a5f53da8564364255bc36850df793672782a5c9e4a7fb5fb2e2146eb12e4d8477ab1f326"
+    "a361dfd1e41212109510e813380547c68c0964c1908f16f67b902a061be27b2f8b43f1fab1"
+    "bf0dbf89f5167ce80aca2c210b8fc0f040699db9ee1229",  // pkRm
+    "253bec4623463f09f36b496c419fd8830fa68cc2981e720becde042c865ae9b6348d1d2795"
+    "be4e23d65c19523fb99f21",                                      // ikmE
+    "4f6465206f6e2061204772656369616e2055726e",                    // info
+    "4265617574792069732074727574682c20747275746820626561757479",  // pt
+    "436f756e742d30",                                              // aad
+    "364edce9438c0e809e505d771e501a7dde7763d16e1a9ee8521921f901ed6fe6f3882dd584"
+    "f65aba03dbfffb28",  // ct
+    "679172205e04663f40fda1018cd46c18ebaa876ede6998ba86b051614ca4d5e4bfbea34b72"
+    "0617a4b958cc80f6305244",  // skRm
+    "049f1da943827d165268869c842962c1feba1fb46402fd3fac50c002cf44bb103c1aa8fb15"
+    "a848f9908554624b0eac4573ec258788335421dcbfa625bfc9136cfa0e335f0de018e4f951"
+    "7ae0a8863f1b3631343c49c67fd240213f86af1b235ba4",  // enc
+    "",                                               // exporter_contexts[0]
+    "00",                                             // exporter_contexts[1]
+    "54657374436f6e74657874",                         // exporter_contexts[2]
+    // exporter_values[0]
+    "df7b5368035e86abe90186f90614e7cff989146dda416693f926845973fc787e",
+    // exporter_values[1]
+    "550ea5ffb47b777430fe3e637168da96478d8ffb13815681728858fb16be5780",
+    // exporter_values[2]
+    "cdc7126a2de67d548967436ebb4cc1e6385a1f4801e0d1142430024674823fb8"};
+
+// Derived from draft-ietf-hpke-pq-05 Appendix A.8.1 KEM values per RFC 9180.
+// DHKEM(P-384, HKDF-SHA384), HKDF-SHA384, AES-128-GCM
+const absl::string_view kTestP384HkdfSha384Aes128Gcm[] = {
+    "04a5f53da8564364255bc36850df793672782a5c9e4a7fb5fb2e2146eb12e4d8477ab1f326"
+    "a361dfd1e41212109510e813380547c68c0964c1908f16f67b902a061be27b2f8b43f1fab1"
+    "bf0dbf89f5167ce80aca2c210b8fc0f040699db9ee1229",  // pkRm
+    "253bec4623463f09f36b496c419fd8830fa68cc2981e720becde042c865ae9b6348d1d2795"
+    "be4e23d65c19523fb99f21",                                      // ikmE
+    "4f6465206f6e2061204772656369616e2055726e",                    // info
+    "4265617574792069732074727574682c20747275746820626561757479",  // pt
+    "436f756e742d30",                                              // aad
+    "1b08a1fb5d058610151ad33b92c1199a259d0ad12a6fb0d20af5eda86a8198dd2e9f295732"
+    "f77f4d30111768a8",  // ct
+    "679172205e04663f40fda1018cd46c18ebaa876ede6998ba86b051614ca4d5e4bfbea34b72"
+    "0617a4b958cc80f6305244",  // skRm
+    "049f1da943827d165268869c842962c1feba1fb46402fd3fac50c002cf44bb103c1aa8fb15"
+    "a848f9908554624b0eac4573ec258788335421dcbfa625bfc9136cfa0e335f0de018e4f951"
+    "7ae0a8863f1b3631343c49c67fd240213f86af1b235ba4",  // enc
+    "",                                               // exporter_contexts[0]
+    "00",                                             // exporter_contexts[1]
+    "54657374436f6e74657874",                         // exporter_contexts[2]
+    // exporter_values[0]
+    "9e9618d94121a5beb6c4e5668a16a01bd774272ba2cd4a685dd5eff75c8c5f78",
+    // exporter_values[1]
+    "83e7533a85687a20f19b5effeb564d5174d56fc387ff6e08cae5a4a6fb0dc06e",
+    // exporter_values[2]
+    "5cf68f311b5896dd3943f7ca0001915f208a5de1bbb9a0a38303b7dae06384c7"};
+
+// DHKEM(P-384, HKDF-SHA384), HKDF-SHA384, AES-256-GCM
+const absl::string_view kTestP384HkdfSha384Aes256Gcm[] = {
+    "04a5f53da8564364255bc36850df793672782a5c9e4a7fb5fb2e2146eb12e4d8477ab1f326"
+    "a361dfd1e41212109510e813380547c68c0964c1908f16f67b902a061be27b2f8b43f1fab1"
+    "bf0dbf89f5167ce80aca2c210b8fc0f040699db9ee1229",  // pkRm
+    "253bec4623463f09f36b496c419fd8830fa68cc2981e720becde042c865ae9b6348d1d2795"
+    "be4e23d65c19523fb99f21",                                      // ikmE
+    "4f6465206f6e2061204772656369616e2055726e",                    // info
+    "4265617574792069732074727574682c20747275746820626561757479",  // pt
+    "436f756e742d30",                                              // aad
+    "474952f9c23ef3cd2e182d3ab1ea35c81c8e688fd28eb4cb57f1386550afc4fefe900e5a39"
+    "b93454cad6146958",  // ct
+    "679172205e04663f40fda1018cd46c18ebaa876ede6998ba86b051614ca4d5e4bfbea34b72"
+    "0617a4b958cc80f6305244",  // skRm
+    "049f1da943827d165268869c842962c1feba1fb46402fd3fac50c002cf44bb103c1aa8fb15"
+    "a848f9908554624b0eac4573ec258788335421dcbfa625bfc9136cfa0e335f0de018e4f951"
+    "7ae0a8863f1b3631343c49c67fd240213f86af1b235ba4",  // enc
+    "",                                               // exporter_contexts[0]
+    "00",                                             // exporter_contexts[1]
+    "54657374436f6e74657874",                         // exporter_contexts[2]
+    // exporter_values[0]
+    "2587d20c588ba549bcc6e880335d3771e086ca29e75f7fbb6bbd2867eb96548e",
+    // exporter_values[1]
+    "10b18127f562a480dfb3d75688b00e6bfc8378111e856348fa587acadb1ab7d2",
+    // exporter_values[2]
+    "6894ea3a3fba442393246e85774207b0777e4b742a652dc267fd98e6b2f5331c"};
+
+// DHKEM(P-384, HKDF-SHA384), HKDF-SHA384, ChaCha20Poly1305
+const absl::string_view kTestP384HkdfSha384ChaCha20Poly1305[] = {
+    "04a5f53da8564364255bc36850df793672782a5c9e4a7fb5fb2e2146eb12e4d8477ab1f326"
+    "a361dfd1e41212109510e813380547c68c0964c1908f16f67b902a061be27b2f8b43f1fab1"
+    "bf0dbf89f5167ce80aca2c210b8fc0f040699db9ee1229",  // pkRm
+    "253bec4623463f09f36b496c419fd8830fa68cc2981e720becde042c865ae9b6348d1d2795"
+    "be4e23d65c19523fb99f21",                                      // ikmE
+    "4f6465206f6e2061204772656369616e2055726e",                    // info
+    "4265617574792069732074727574682c20747275746820626561757479",  // pt
+    "436f756e742d30",                                              // aad
+    "9ba9eadde2931370ad9efed244f0e69cedb019e73a3b200fe5ad024afdbe45b295c57ac744"
+    "8bfe4c4fc0ebf70b",  // ct
+    "679172205e04663f40fda1018cd46c18ebaa876ede6998ba86b051614ca4d5e4bfbea34b72"
+    "0617a4b958cc80f6305244",  // skRm
+    "049f1da943827d165268869c842962c1feba1fb46402fd3fac50c002cf44bb103c1aa8fb15"
+    "a848f9908554624b0eac4573ec258788335421dcbfa625bfc9136cfa0e335f0de018e4f951"
+    "7ae0a8863f1b3631343c49c67fd240213f86af1b235ba4",  // enc
+    "",                                               // exporter_contexts[0]
+    "00",                                             // exporter_contexts[1]
+    "54657374436f6e74657874",                         // exporter_contexts[2]
+    // exporter_values[0]
+    "69328bbed85dbc2549e842985dce9479a85fee995f8368aaeee5b455dbee4ef9",
+    // exporter_values[1]
+    "1f9812c36a89311d331d5045204766fc405edcdc014d493e23d0ed8fbf393886",
+    // exporter_values[2]
+    "7b5606047165433ed72429fbf32e790b0bee31d367661f6346ee337393618fd8"};
+
 // Test vector from BoringSSL (hpke_test_vectors.txt).
 // X-Wing, HKDF-SHA256, AES-128-GCM
 const absl::string_view kTestXWingHkdfSha256Aes128Gcm[] = {
@@ -455,6 +566,9 @@ absl::StatusOr<HpkeTestParams> CreateHpkeTestParams(
     case google::crypto::tink::HpkeKem::DHKEM_P256_HKDF_SHA256:
       params.kem = HpkeKem::kP256HkdfSha256;
       break;
+    case google::crypto::tink::HpkeKem::DHKEM_P384_HKDF_SHA384:
+      params.kem = HpkeKem::kP384HkdfSha384;
+      break;
     case google::crypto::tink::HpkeKem::DHKEM_X25519_HKDF_SHA256:
       params.kem = HpkeKem::kX25519HkdfSha256;
       break;
@@ -476,6 +590,9 @@ absl::StatusOr<HpkeTestParams> CreateHpkeTestParams(
   switch (proto_params.kdf()) {
     case google::crypto::tink::HpkeKdf::HKDF_SHA256:
       params.kdf = HpkeKdf::kHkdfSha256;
+      break;
+    case google::crypto::tink::HpkeKdf::HKDF_SHA384:
+      params.kdf = HpkeKdf::kHkdfSha384;
       break;
     default:
       return absl::Status(absl::StatusCode::kInvalidArgument,
@@ -502,6 +619,26 @@ absl::StatusOr<HpkeTestParams> CreateHpkeTestParams(
 }
 
 absl::StatusOr<HpkeTestParams> CreateHpkeTestParams(const HpkeParams& params) {
+  if (params.kdf == HpkeKdf::kHkdfSha384) {
+    if (params.kem == HpkeKem::kP384HkdfSha384) {
+      switch (params.aead) {
+        case HpkeAead::kAes128Gcm:
+          return HpkeTestParams(kTestP384HkdfSha384Aes128Gcm);
+        case HpkeAead::kAes256Gcm:
+          return HpkeTestParams(kTestP384HkdfSha384Aes256Gcm);
+        case HpkeAead::kChaCha20Poly1305:
+          return HpkeTestParams(kTestP384HkdfSha384ChaCha20Poly1305);
+        default:
+          return absl::Status(
+              absl::StatusCode::kInvalidArgument,
+              absl::StrCat("No test parameters for specified AEAD:",
+                           params.aead));
+      }
+    }
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrCat("No test parameters for specified KEM:", params.kem));
+  }
   if (params.kdf != HpkeKdf::kHkdfSha256) {
     return absl::Status(
         absl::StatusCode::kInvalidArgument,
@@ -515,6 +652,16 @@ absl::StatusOr<HpkeTestParams> CreateHpkeTestParams(const HpkeParams& params) {
         return HpkeTestParams(kTestP256HkdfSha256Aes256Gcm);
       case HpkeAead::kChaCha20Poly1305:
         return HpkeTestParams(kTestP256HkdfSha256ChaCha20Poly1305);
+      default:
+        return absl::Status(
+            absl::StatusCode::kInvalidArgument,
+            absl::StrCat("No test parameters for specified AEAD:",
+                         params.aead));
+    }
+  } else if (params.kem == HpkeKem::kP384HkdfSha384) {
+    switch (params.aead) {
+      case HpkeAead::kAes128Gcm:
+        return HpkeTestParams(kTestP384HkdfSha256Aes128Gcm);
       default:
         return absl::Status(
             absl::StatusCode::kInvalidArgument,

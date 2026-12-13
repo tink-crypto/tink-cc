@@ -91,6 +91,7 @@ tink_cc_library(
     hybrid_key_templates.cc
     hybrid_key_templates.h
   DEPS
+    absl::absl_check
     absl::strings
     tink::aead::aead_key_templates
     tink::daead::deterministic_aead_key_templates
@@ -295,6 +296,7 @@ tink_cc_library(
     tink::hybrid::hybrid_private_key
     absl::log
     absl::status
+    absl::statusor
     absl::strings
     absl::str_format
     tink::internal::boringssl
@@ -312,7 +314,6 @@ tink_cc_library(
     tink::internal::ssl_unique_ptr
     tink::internal::xwing_util
     tink::subtle::common_enums
-    tink::util::statusor
 )
 
 tink_cc_library(
@@ -502,6 +503,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::config::global_registry
     tink::config::tink_fips
     tink::hybrid::internal::hpke_private_key_manager
@@ -791,16 +793,17 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::internal::testing::equals_proto_key_serialization
     tink::internal::testing::field_with_number
     tink::subtle::common_enums
     tink::proto::hpke_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(
@@ -911,6 +914,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::internal::aes_ctr_hmac_proto_structs
     tink::hybrid::internal::testing::ecies_aead_hkdf_test_vectors
     tink::internal::bn_encoding_util

@@ -36,11 +36,11 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "proto/aes_eax.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -52,15 +52,17 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::subtle::Random;
 using ::google::crypto::tink::AesEaxKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 const absl::string_view kAesEaxTypeUrl =
     "type.googleapis.com/google.crypto.tink.AesEaxKey";
@@ -233,7 +235,7 @@ TEST_P(AesEaxProtoSerializationTest, SerializeParametersWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kAesEaxTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -269,7 +271,7 @@ TEST_P(AesEaxProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kAesEaxTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -419,7 +421,7 @@ TEST_F(AesEaxProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
       registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(key, IsOk());
 
-  const AesEaxKey* aes_eax_key = dynamic_cast<const AesEaxKey*>(key->get());
+  const AesEaxKey* aes_eax_key = DynamicCast<const AesEaxKey*>(key->get());
   ASSERT_THAT(aes_eax_key, NotNull());
   EXPECT_THAT(aes_eax_key->GetParameters().GetVariant(),
               Eq(AesEaxParameters::Variant::kCrunchy));
@@ -526,7 +528,7 @@ TEST_P(AesEaxProtoSerializationTest, SerializeKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kAesEaxTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kAesEaxTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -574,7 +576,7 @@ TEST_P(AesEaxProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kAesEaxTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kAesEaxTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),

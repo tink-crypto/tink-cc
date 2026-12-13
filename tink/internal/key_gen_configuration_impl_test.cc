@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
@@ -49,6 +50,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
 #include "proto/rsa_ssa_pss.pb.h"
@@ -72,6 +74,9 @@ using RsaSsaPssPublicKeyProto = ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
 using ::testing::NotNull;
 using ::testing::Pointee;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 class FakePrimitive {
  public:
@@ -79,6 +84,8 @@ class FakePrimitive {
   std::string get() { return s_; }
 
  private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30044);
+
   std::string s_;
 };
 
@@ -126,6 +133,9 @@ class FakeKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30045);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
@@ -150,6 +160,16 @@ TEST(KeyGenConfigurationImplTest, AddKeyCreator) {
   EXPECT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
                   CreateTestOnlyKey, config),
               IsOk());
+}
+
+TEST(KeyGenConfigurationImplTest, AddKeyCreatorForSameParametersTwiceFails) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              IsOk());
+  EXPECT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              StatusIs(absl::StatusCode::kUnimplemented));
 }
 
 TEST(KeyGenConfigurationImplTest, GetKeyTypeInfoStore) {
@@ -215,12 +235,38 @@ TEST(KeyGenConfigurationImplTest, CreateKey) {
                                          /*id_requirement=*/0x02030400, config);
   ASSERT_THAT(generic_key, IsOk());
   const TestOnlySymmetricKey* key =
-      dynamic_cast<const TestOnlySymmetricKey*>(generic_key->get());
+      DynamicCast<const TestOnlySymmetricKey*>(generic_key->get());
 
   ASSERT_THAT(key, NotNull());
   EXPECT_THAT(key->GetIdRequirement(), Eq(0x02030400));
   EXPECT_THAT(key->GetOutputPrefix(),
               Eq(std::string("\x01\x02\x03\x04\x00", 5)));
+  EXPECT_THAT(key->GetParameters(), Eq(*params));
+  EXPECT_THAT(key->GetKeyBytes(GetPartialKeyAccess()).size(),
+              Eq(kTestOnlyKeySizeInBytes));
+}
+
+TEST(KeyGenConfigurationImplTest, CreateKeyWithoutIdRequirement) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kNoPrefix);
+  ASSERT_THAT(params, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Key>> generic_key =
+      KeyGenConfigurationImpl::CreateKey(*params,
+                                         /*id_requirement=*/std::nullopt,
+                                         config);
+  ASSERT_THAT(generic_key, IsOk());
+  const TestOnlySymmetricKey* key =
+      DynamicCast<const TestOnlySymmetricKey*>(generic_key->get());
+
+  ASSERT_THAT(key, NotNull());
+  EXPECT_THAT(key->GetIdRequirement(), Eq(std::nullopt));
+  EXPECT_THAT(key->GetOutputPrefix(), Eq(""));
   EXPECT_THAT(key->GetParameters(), Eq(*params));
   EXPECT_THAT(key->GetKeyBytes(GetPartialKeyAccess()).size(),
               Eq(kTestOnlyKeySizeInBytes));
@@ -239,6 +285,65 @@ TEST(KeyGenConfigurationImplTest, CreateKeyWithMissingKeyCreatorFails) {
           .status(),
       StatusIs(absl::StatusCode::kUnimplemented));
 }
+
+struct MismatchedIdRequirementTestCase {
+  std::string test_name;
+  TestOnlyParameters::Variant variant;
+  std::optional<int> id_requirement;
+};
+
+class KeyGenConfigurationImplMismatchedIdTest
+    : public TestWithParam<MismatchedIdRequirementTestCase> {};
+
+TEST_P(KeyGenConfigurationImplMismatchedIdTest,
+       CreateKeyFailsWithoutInvokingCreator) {
+  const MismatchedIdRequirementTestCase& test_case = GetParam();
+  bool creator_called = false;
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  [&creator_called](const TestOnlyParameters& params,
+                                    std::optional<int> id_requirement)
+                      -> absl::StatusOr<std::unique_ptr<Key>> {
+                    creator_called = true;
+                    return CreateTestOnlyKey(params, id_requirement);
+                  },
+                  config),
+              IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(test_case.variant);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::CreateKey(
+                  *params, test_case.id_requirement, config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_FALSE(creator_called);
+}
+
+TEST_P(KeyGenConfigurationImplMismatchedIdTest,
+       CreateKeyWithMissingKeyCreatorReturnsUnimplemented) {
+  const MismatchedIdRequirementTestCase& test_case = GetParam();
+  KeyGenConfiguration config;
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(test_case.variant);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::CreateKey(
+                  *params, test_case.id_requirement, config),
+              StatusIs(absl::StatusCode::kUnimplemented));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    MismatchedIdRequirement, KeyGenConfigurationImplMismatchedIdTest,
+    Values(MismatchedIdRequirementTestCase{"IdRequiredWithNullopt",
+                                           TestOnlyParameters::Variant::kTink,
+                                           std::nullopt},
+           MismatchedIdRequirementTestCase{
+               "NoIdRequiredWithId", TestOnlyParameters::Variant::kNoPrefix,
+               123}),
+    [](const TestParamInfo<MismatchedIdRequirementTestCase>& info) {
+      return info.param.test_name;
+    });
 
 TEST(KeyGenConfigurationImplTest, GetMissingKeyManagerFails) {
   KeyGenConfiguration config;
@@ -299,6 +404,9 @@ class FakeSignKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30046);
+
   const std::string key_type_ = "some.sign.key.type";
 };
 
@@ -335,6 +443,9 @@ class FakeVerifyKeyManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30047);
+
   const std::string key_type_ = "some.verify.key.type";
 };
 

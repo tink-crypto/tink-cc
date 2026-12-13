@@ -17,6 +17,7 @@
 #include "tink/signature/internal/ml_dsa_sign_key_manager.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "absl/memory/memory.h"
@@ -39,6 +40,7 @@
 #include "tink/util/constants.h"
 #include "tink/util/protobuf_helper.h"
 #include "proto/ml_dsa.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

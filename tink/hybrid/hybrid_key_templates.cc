@@ -18,6 +18,7 @@
 
 #include <string>
 
+#include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead/aead_key_templates.h"
 #include "tink/daead/deterministic_aead_key_templates.h"
@@ -61,7 +62,7 @@ KeyTemplate* NewEciesAeadHkdfKeyTemplate(
   kem_params->set_curve_type(curve_type);
   kem_params->set_hkdf_hash_type(hkdf_hash_type);
   kem_params->set_hkdf_salt(hkdf_salt);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -76,7 +77,7 @@ KeyTemplate* NewHpkeKeyTemplate(HpkeKem kem, HpkeKdf kdf, HpkeAead aead,
   params->set_kem(kem);
   params->set_kdf(kdf);
   params->set_aead(aead);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -279,6 +280,22 @@ const KeyTemplate& HybridKeyTemplates::HpkeP256HkdfSha256Aes128GcmRaw() {
   static const KeyTemplate* key_template =
       NewHpkeKeyTemplate(HpkeKem::DHKEM_P256_HKDF_SHA256, HpkeKdf::HKDF_SHA256,
                          HpkeAead::AES_128_GCM, OutputPrefixType::RAW);
+  return *key_template;
+}
+
+// static
+const KeyTemplate& HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm() {
+  static const KeyTemplate* key_template =
+      NewHpkeKeyTemplate(HpkeKem::DHKEM_P384_HKDF_SHA384, HpkeKdf::HKDF_SHA384,
+                         HpkeAead::AES_256_GCM, OutputPrefixType::TINK);
+  return *key_template;
+}
+
+// static
+const KeyTemplate& HybridKeyTemplates::HpkeP384HkdfSha384Aes256GcmRaw() {
+  static const KeyTemplate* key_template =
+      NewHpkeKeyTemplate(HpkeKem::DHKEM_P384_HKDF_SHA384, HpkeKdf::HKDF_SHA384,
+                         HpkeAead::AES_256_GCM, OutputPrefixType::RAW);
   return *key_template;
 }
 

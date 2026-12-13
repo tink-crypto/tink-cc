@@ -35,11 +35,11 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "proto/aes_gcm.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -51,15 +51,17 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::subtle::Random;
 using ::google::crypto::tink::AesGcmKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 struct TestCase {
   AesGcmParameters::Variant variant;
@@ -126,7 +128,7 @@ TEST_P(AesGcmProtoSerializationTest, ParseParametersWithMutableRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesGcmParameters* gcm_params =
-      dynamic_cast<const AesGcmParameters*>(params->get());
+      DynamicCast<const AesGcmParameters*>(params->get());
   ASSERT_THAT(gcm_params, NotNull());
   EXPECT_THAT(gcm_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(gcm_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -155,7 +157,7 @@ TEST_P(AesGcmProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesGcmParameters* gcm_params =
-      dynamic_cast<const AesGcmParameters*>(params->get());
+      DynamicCast<const AesGcmParameters*>(params->get());
   ASSERT_THAT(gcm_params, NotNull());
   EXPECT_THAT(gcm_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(gcm_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -246,7 +248,7 @@ TEST_P(AesGcmProtoSerializationTest, SerializeParametersWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -282,7 +284,7 @@ TEST_P(AesGcmProtoSerializationTest, SerializeParametersWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -447,7 +449,7 @@ TEST_F(AesGcmProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
       registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get());
   ASSERT_THAT(key, IsOk());
 
-  const AesGcmKey* aes_gcm_key = dynamic_cast<const AesGcmKey*>(key->get());
+  const AesGcmKey* aes_gcm_key = DynamicCast<const AesGcmKey*>(key->get());
   ASSERT_THAT(aes_gcm_key, NotNull());
   EXPECT_THAT(aes_gcm_key->GetParameters().GetVariant(),
               Eq(AesGcmParameters::Variant::kCrunchy));
@@ -551,7 +553,7 @@ TEST_P(AesGcmProtoSerializationTest, SerializeKeyWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));
@@ -598,7 +600,7 @@ TEST_P(AesGcmProtoSerializationTest, SerializeKeyWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.AesGcmKey"));

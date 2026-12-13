@@ -29,7 +29,6 @@
 #include "tink/hybrid/internal/hpke_test_util.h"
 #include "tink/hybrid/internal/hpke_util.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 
 namespace crypto {
@@ -57,6 +56,14 @@ INSTANTIATE_TEST_SUITE_P(
                       HpkeAead::kAes128Gcm},
            HpkeParams{HpkeKem::kP256HkdfSha256, HpkeKdf::kHkdfSha256,
                       HpkeAead::kChaCha20Poly1305},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha256,
+                      HpkeAead::kAes128Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kAes128Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kAes256Gcm},
+           HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                      HpkeAead::kChaCha20Poly1305},
            HpkeParams{HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
                       HpkeAead::kAes128Gcm},
            HpkeParams{HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
@@ -81,7 +88,7 @@ TEST_P(HpkeContextTest, SealAndOpen) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           (*sender_hpke_context)->EncapsulatedKey(), params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -117,7 +124,7 @@ TEST_P(HpkeContextTest, Export) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           (*sender_hpke_context)->EncapsulatedKey(), params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -148,7 +155,7 @@ TEST_P(HpkeContextTest, OpenTruncatedCiphertextFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           params->encapsulated_key, params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -173,7 +180,7 @@ TEST_P(HpkeContextTest, OpenModifiedCiphertextFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           params->encapsulated_key, params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -198,7 +205,7 @@ TEST_P(HpkeContextTest, OpenModifiedAssociatedDataFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           params->encapsulated_key, params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -244,7 +251,7 @@ TEST_P(HpkeContextWithBadHpkeParamTest, RecipientBadHpkeParamFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params.recipient_private_key),
+          SecretData(params.recipient_private_key),
           params.encapsulated_key, params.application_info);
   EXPECT_THAT(recipient_hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -270,7 +277,7 @@ TEST(HpkeContextZeroLengthKeyTest, ZeroLengthPrivateKeyFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          /*recipient_private_key=*/util::SecretDataFromStringView(""),
+          /*recipient_private_key=*/SecretData(""),
           params.encapsulated_key, params.application_info);
   EXPECT_THAT(recipient_hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -284,7 +291,7 @@ TEST(HpkeContextZeroLengthKeyTest, ZeroLengthEncapsulatedKeyFails) {
   absl::StatusOr<std::unique_ptr<HpkeContext>> recipient_hpke_context =
       HpkeContext::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params.recipient_private_key),
+          SecretData(params.recipient_private_key),
           /*encapsulated_key=*/"", params.application_info);
   EXPECT_THAT(recipient_hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -317,8 +324,9 @@ TEST(SplitPayloadTest, InvalidKemFails) {
 
 TEST(SplitPayloadTest, PayloadShorterThanEncapsulatedKeyFails) {
   for (HpkeKem kem :
-       {HpkeKem::kP256HkdfSha256, HpkeKem::kX25519HkdfSha256, HpkeKem::kXWing,
-        HpkeKem::kMlKem768, HpkeKem::kMlKem1024}) {
+       {HpkeKem::kP256HkdfSha256, HpkeKem::kP384HkdfSha384,
+        HpkeKem::kX25519HkdfSha256, HpkeKem::kXWing, HpkeKem::kMlKem768,
+        HpkeKem::kMlKem1024}) {
     SCOPED_TRACE(absl::StrCat("kem = ", kem));
     EXPECT_THAT(SplitPayload(kem, "short").status(),
                 StatusIs(absl::StatusCode::kInvalidArgument,
@@ -345,6 +353,7 @@ TEST(SplitPayloadTest, SplitsAtEncapsulatedKeyLengthForEachKem) {
   };
   for (const KemEncodingLength& test_case : std::vector<KemEncodingLength>{
            {HpkeKem::kP256HkdfSha256, 65},
+           {HpkeKem::kP384HkdfSha384, 97},
            {HpkeKem::kX25519HkdfSha256, 32},
            {HpkeKem::kXWing, 1120},
            {HpkeKem::kMlKem768, 1088},

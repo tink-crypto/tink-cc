@@ -30,6 +30,7 @@
 #include "tink/public_key_verify.h"
 #include "tink/signature/ecdsa_public_key.h"
 #include "tink/signature/internal/ecdsa_verify_boringssl.h"
+#include "tink/signature/subtle/create_ecdsa_verifier.h"
 #include "tink/subtle/common_enums.h"
 
 namespace crypto {
@@ -42,7 +43,7 @@ class EcdsaVerifyBoringSsl : public PublicKeyVerify {
   static absl::StatusOr<std::unique_ptr<EcdsaVerifyBoringSsl>> New(
       const EcdsaPublicKey& public_key) {
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<PublicKeyVerify> verify,
-                          internal::NewEcdsaVerifyBoringSsl(public_key));
+                          CreateEcdsaPublicKeyVerify(public_key));
     return absl::WrapUnique(new EcdsaVerifyBoringSsl(std::move(verify)));
   }
 

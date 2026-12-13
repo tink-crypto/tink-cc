@@ -20,7 +20,6 @@
 #include <string>
 #include <utility>
 
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -28,7 +27,6 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/jwt/internal/jwt_hmac_key_manager.h"
 #include "tink/jwt/internal/jwt_hmac_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_mac_impl.h"
 #include "tink/jwt/internal/jwt_mac_internal.h"
@@ -80,7 +78,6 @@ absl::StatusOr<std::string> AlgorithmName(
   }
 }
 
-// Only used by the KeysetDeriver primitive.
 absl::StatusOr<std::unique_ptr<JwtMacInternal>> NewJwtHmacInternal(
     const JwtHmacKey& key) {
   const JwtHmacParameters& jwt_hmac_params = key.GetParameters();
@@ -146,13 +143,8 @@ absl::Status AddJwtMac2026(Configuration& config) {
     return status;
   }
 
-  status = internal::ConfigurationImpl::AddPrimitiveWrapper(
+  return internal::ConfigurationImpl::AddPrimitiveWrapper(
       std::make_unique<JwtMacWrapper>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  return internal::ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<JwtHmacKeyManager>(), config);
 }
 
 }  // namespace jwt_internal

@@ -33,6 +33,7 @@
 #include "tink/aead/xchacha20_poly1305_key.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/config/tink_fips.h"
+#include "tink/rtti.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
@@ -59,6 +60,7 @@ using ::crypto::tink::internal::GetXChaCha20Poly1305TestVector;
 using ::testing::AnyOf;
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 using ::testing::StartsWith;
 using ::testing::TestWithParam;
@@ -168,11 +170,11 @@ TEST(XChacha20Poly1305BoringSslTest, FailisOnFipsOnlyMode) {
 
   const AeadTestVector& test_vector = GetXChaCha20Poly1305TestVector(
       XChaCha20Poly1305Parameters::Variant::kTink);
-  EXPECT_THAT(
-      XChacha20Poly1305BoringSsl::New(
-          dynamic_cast<const XChaCha20Poly1305Key&>(*test_vector.aead_key))
-          .status(),
-      StatusIs(absl::StatusCode::kInternal));
+  const XChaCha20Poly1305Key* xchacha_key =
+      DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_THAT(xchacha_key, NotNull());
+  EXPECT_THAT(XChacha20Poly1305BoringSsl::New(*xchacha_key).status(),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 class XChacha20Poly1305BoringSslTestVectorTest
@@ -187,10 +189,11 @@ class XChacha20Poly1305BoringSslTestVectorTest
 
 TEST_P(XChacha20Poly1305BoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const XChaCha20Poly1305Key& key =
-      dynamic_cast<const XChaCha20Poly1305Key&>(*test_vector.aead_key);
+  const XChaCha20Poly1305Key* key =
+      DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
   absl::StatusOr<std::unique_ptr<Aead>> aead =
-      XChacha20Poly1305BoringSsl::New(key);
+      XChacha20Poly1305BoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -200,16 +203,17 @@ TEST_P(XChacha20Poly1305BoringSslTestVectorTest, DecryptTestVectors) {
 
 TEST_P(XChacha20Poly1305BoringSslTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const XChaCha20Poly1305Key& key =
-      dynamic_cast<const XChaCha20Poly1305Key&>(*test_vector.aead_key);
+  const XChaCha20Poly1305Key* key =
+      DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
   absl::StatusOr<std::unique_ptr<Aead>> aead =
-      XChacha20Poly1305BoringSsl::New(key);
+      XChacha20Poly1305BoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -227,10 +231,11 @@ TEST(XChacha20Poly1305BoringSslTest,
 
   const AeadTestVector& test_vector = GetXChaCha20Poly1305TestVector(
       XChaCha20Poly1305Parameters::Variant::kTink);
-  const XChaCha20Poly1305Key& key =
-      dynamic_cast<const XChaCha20Poly1305Key&>(*test_vector.aead_key);
+  const XChaCha20Poly1305Key* key =
+      DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
+  ASSERT_THAT(key, NotNull());
   absl::StatusOr<std::unique_ptr<Aead>> aead =
-      XChacha20Poly1305BoringSsl::New(key);
+      XChacha20Poly1305BoringSsl::New(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

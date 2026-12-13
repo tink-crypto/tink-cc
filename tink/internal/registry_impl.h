@@ -55,10 +55,7 @@ namespace internal {
 
 class RegistryImpl {
  public:
-  static RegistryImpl& GlobalInstance() {
-    static RegistryImpl* instance = new RegistryImpl();
-    return *instance;
-  }
+  static RegistryImpl& GlobalInstance();
 
   RegistryImpl() = default;
   RegistryImpl(const RegistryImpl&) = delete;

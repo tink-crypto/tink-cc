@@ -111,13 +111,6 @@ static absl::Status Validate(const AesCtrHmacStreaming::Params& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "unsupported hkdf_algo");
   }
-  int header_size =
-      1 + params.key_size + AesCtrHmacStreaming::kNoncePrefixSizeInBytes;
-  if (params.ciphertext_segment_size <=
-      params.ciphertext_offset + header_size + params.tag_size) {
-    return absl::Status(absl::StatusCode::kInvalidArgument,
-                        "ciphertext_segment_size too small");
-  }
   if (params.ciphertext_offset < 0) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_offset must be non-negative");
@@ -135,6 +128,14 @@ static absl::Status Validate(const AesCtrHmacStreaming::Params& params) {
       (params.tag_algo == SHA256 && params.tag_size > 32) ||
       (params.tag_algo == SHA512 && params.tag_size > 64)) {
     return absl::Status(absl::StatusCode::kInvalidArgument, "tag_size too big");
+  }
+  int64_t header_size =
+      1 + params.key_size + AesCtrHmacStreaming::kNoncePrefixSizeInBytes;
+  if (params.ciphertext_segment_size <=
+      static_cast<int64_t>(params.ciphertext_offset) + header_size +
+          params.tag_size) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "ciphertext_segment_size too small");
   }
 
   return absl::OkStatus();

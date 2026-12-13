@@ -37,8 +37,8 @@
 #include "tink/internal/bn_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -54,6 +54,9 @@ using ::testing::Ge;
 using ::testing::IsEmpty;
 using ::testing::Ne;
 using ::testing::Not;
+using ::testing::TestParamInfo;
+using ::testing::TestWithParam;
+using ::testing::Values;
 
 constexpr int kSslSuccess = 1;
 
@@ -117,12 +120,12 @@ std::pair<RsaPublicKey, RsaPrivateKey> GetValidKeyPair() {
   RsaPrivateKey private_key;
   private_key.n = public_key.n;
   private_key.e = public_key.e;
-  private_key.d = util::SecretDataFromStringView(d);
-  private_key.p = util::SecretDataFromStringView(p);
-  private_key.q = util::SecretDataFromStringView(q);
-  private_key.dp = util::SecretDataFromStringView(dp);
-  private_key.dq = util::SecretDataFromStringView(dq);
-  private_key.crt = util::SecretDataFromStringView(crt);
+  private_key.d = SecretData(d);
+  private_key.p = SecretData(p);
+  private_key.q = SecretData(q);
+  private_key.dp = SecretData(dp);
+  private_key.dq = SecretData(dq);
+  private_key.crt = SecretData(crt);
   return {public_key, private_key};
 }
 
@@ -158,6 +161,46 @@ TEST(RsaUtilTest, FailsOnLargeE) {
   EXPECT_THAT(NewRsaKeyPair(/*modulus_size_in_bits=*/2048, e.get(),
                             &private_key, &public_key),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+struct InvalidModulusSizeTestCase {
+  std::string test_name;
+  int modulus_size_in_bits;
+};
+
+class NewRsaKeyPairInvalidModulusSizeTest
+    : public TestWithParam<InvalidModulusSizeTestCase> {};
+
+TEST_P(NewRsaKeyPairInvalidModulusSizeTest, RejectsInvalidModulusSize) {
+  RsaPublicKey public_key;
+  RsaPrivateKey private_key;
+  internal::SslUniquePtr<BIGNUM> e(BN_new());
+  ASSERT_EQ(BN_set_word(e.get(), RSA_F4), kSslSuccess);
+
+  EXPECT_THAT(NewRsaKeyPair(GetParam().modulus_size_in_bits, e.get(),
+                            &private_key, &public_key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    InvalidModulusSizes, NewRsaKeyPairInvalidModulusSizeTest,
+    Values(InvalidModulusSizeTestCase{"Negative", -1},
+           InvalidModulusSizeTestCase{"TooSmall1024", 1024},
+           InvalidModulusSizeTestCase{"TooSmall2047", 2047}),
+    [](const TestParamInfo<InvalidModulusSizeTestCase>& info) {
+      return info.param.test_name;
+    });
+
+TEST(RsaUtilTest, NewRsaKeyPairRejectsNonFipsModulusSizeInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  RsaPublicKey public_key;
+  RsaPrivateKey private_key;
+  internal::SslUniquePtr<BIGNUM> e(BN_new());
+  ASSERT_EQ(BN_set_word(e.get(), RSA_F4), kSslSuccess);
+
+  EXPECT_THAT(NewRsaKeyPair(/*modulus_size_in_bits=*/2560, e.get(),
+                            &private_key, &public_key),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 TEST(RsaUtilTest, KeyIsWellFormed) {
@@ -338,7 +381,7 @@ void ExpectBignumEquals(const BIGNUM* bn, const SecretData& data) {
   absl::StatusOr<SecretData> converted =
       internal::BignumToSecretData(bn, data.size());
   ASSERT_THAT(converted, IsOk());
-  EXPECT_TRUE(util::SecretDataEquals(*converted, data));
+  EXPECT_THAT(*converted, EqualsSecretData(data));
 }
 
 TEST(RsaUtilTest, GetRsaModAndExponents) {
@@ -444,9 +487,9 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedP) {
 
   std::string padded_p =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.p));
+                   valid_private_key.p.AsStringView());
 
-  valid_private_key.p = util::SecretDataFromStringView(padded_p);
+  valid_private_key.p = SecretData(padded_p);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);
@@ -460,8 +503,8 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedD) {
 
   std::string padded_d =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.d));
-  valid_private_key.d = util::SecretDataFromStringView(padded_d);
+                   valid_private_key.d.AsStringView());
+  valid_private_key.d = SecretData(padded_d);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);
@@ -475,8 +518,8 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedQ) {
 
   std::string padded_q =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.q));
-  valid_private_key.q = util::SecretDataFromStringView(padded_q);
+                   valid_private_key.q.AsStringView());
+  valid_private_key.q = SecretData(padded_q);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);
@@ -490,8 +533,8 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedDp) {
 
   std::string padded_dp =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.dp));
-  valid_private_key.dp = util::SecretDataFromStringView(padded_dp);
+                   valid_private_key.dp.AsStringView());
+  valid_private_key.dp = SecretData(padded_dp);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);
@@ -505,8 +548,8 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedDq) {
 
   std::string padded_dq =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.dq));
-  valid_private_key.dq = util::SecretDataFromStringView(padded_dq);
+                   valid_private_key.dq.AsStringView());
+  valid_private_key.dq = SecretData(padded_dq);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);
@@ -520,8 +563,8 @@ TEST(RsaUtilTest, SslRsaPrivateKeyCreationWithPaddedCrt) {
 
   std::string padded_crt =
       absl::StrCat(test::HexDecodeOrDie("00"),
-                   util::SecretDataAsStringView(valid_private_key.crt));
-  valid_private_key.crt = util::SecretDataFromStringView(padded_crt);
+                   valid_private_key.crt.AsStringView());
+  valid_private_key.crt = SecretData(padded_crt);
 
   absl::StatusOr<internal::SslUniquePtr<RSA>> rsa_result =
       RsaPrivateKeyToRsaFixedSizeInputs(valid_private_key);

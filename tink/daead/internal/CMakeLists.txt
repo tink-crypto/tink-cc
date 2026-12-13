@@ -52,6 +52,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::internal::mutable_serialization_registry
@@ -59,10 +60,10 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::aes_siv_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -93,12 +94,20 @@ tink_cc_library(
     config_2026.h
   DEPS
     tink::daead::internal::aes_siv_proto_serialization_impl
-    absl::memory
+    absl::status
     absl::status_macros
+    absl::statusor
+    absl::strings
     tink::core::configuration
+    tink::core::deterministic_aead
+    tink::daead::aes_siv_key
     tink::daead::aes_siv_key_manager
+    tink::daead::aes_siv_parameters
+    tink::daead::aes_siv_proto_serialization
     tink::daead::deterministic_aead_wrapper
+    tink::daead::subtle::create_aes_siv_deterministic_aead
     tink::internal::configuration_impl
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
     tink::util::status
 )
@@ -112,12 +121,15 @@ tink_cc_test(
     tink::daead::internal::config_2026
     tink::daead::internal::key_gen_config_2026
     GTest::gmock
+    absl::status
     absl::status_matchers
+    absl::statusor
     tink::core::configuration
     tink::core::deterministic_aead
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::key_status
     tink::core::keyset_handle
     tink::core::parameters
     tink::daead::aes_siv_key
@@ -128,6 +140,8 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
@@ -145,10 +159,8 @@ tink_cc_library(
   DEPS
     tink::daead::internal::aes_siv_key_creator
     tink::daead::internal::aes_siv_proto_serialization_impl
-    absl::memory
     absl::status_macros
     tink::core::key_gen_configuration
-    tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
@@ -251,6 +263,7 @@ tink_cc_library(
     tink::core::restricted_data
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
+    tink::internal::fips_utils
 )
 
 tink_cc_test(
@@ -266,9 +279,12 @@ tink_cc_test(
     absl::statusor
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::rtti
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(

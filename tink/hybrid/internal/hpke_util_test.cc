@@ -67,6 +67,30 @@ INSTANTIATE_TEST_SUITE_P(
             HpkeParams{HpkeKem::kP256HkdfSha256, HpkeKdf::kHkdfSha256,
                        HpkeAead::kChaCha20Poly1305}},
         HpkeParamsConversionTestCase{
+            CreateHpkeParams(google::crypto::tink::DHKEM_P384_HKDF_SHA384,
+                             google::crypto::tink::HKDF_SHA256,
+                             google::crypto::tink::AES_128_GCM),
+            HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha256,
+                       HpkeAead::kAes128Gcm}},
+        HpkeParamsConversionTestCase{
+            CreateHpkeParams(google::crypto::tink::DHKEM_P384_HKDF_SHA384,
+                             google::crypto::tink::HKDF_SHA384,
+                             google::crypto::tink::AES_128_GCM),
+            HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                       HpkeAead::kAes128Gcm}},
+        HpkeParamsConversionTestCase{
+            CreateHpkeParams(google::crypto::tink::DHKEM_P384_HKDF_SHA384,
+                             google::crypto::tink::HKDF_SHA384,
+                             google::crypto::tink::AES_256_GCM),
+            HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                       HpkeAead::kAes256Gcm}},
+        HpkeParamsConversionTestCase{
+            CreateHpkeParams(google::crypto::tink::DHKEM_P384_HKDF_SHA384,
+                             google::crypto::tink::HKDF_SHA384,
+                             google::crypto::tink::CHACHA20_POLY1305),
+            HpkeParams{HpkeKem::kP384HkdfSha384, HpkeKdf::kHkdfSha384,
+                       HpkeAead::kChaCha20Poly1305}},
+        HpkeParamsConversionTestCase{
             CreateHpkeParams(google::crypto::tink::DHKEM_X25519_HKDF_SHA256,
                              google::crypto::tink::HKDF_SHA256,
                              google::crypto::tink::AES_128_GCM),
@@ -179,6 +203,9 @@ TEST(HpkeKemEncodingSizeTest, HpkeEncapsulatedKeyLength) {
       HpkeEncapsulatedKeyLength(google::crypto::tink::DHKEM_P256_HKDF_SHA256),
       IsOkAndHolds(65));
   EXPECT_THAT(
+      HpkeEncapsulatedKeyLength(google::crypto::tink::DHKEM_P384_HKDF_SHA384),
+      IsOkAndHolds(97));
+  EXPECT_THAT(
       HpkeEncapsulatedKeyLength(google::crypto::tink::DHKEM_X25519_HKDF_SHA256),
       IsOkAndHolds(32));
   EXPECT_THAT(HpkeEncapsulatedKeyLength(google::crypto::tink::X_WING),
@@ -197,6 +224,9 @@ TEST(HpkeKemEncodingSizeTest, HpkeEncapsulatedKeyLengthWithKemId) {
   EXPECT_THAT(
       HpkeEncapsulatedKeyLength(HpkeParameters::KemId::kDhkemP256HkdfSha256),
       IsOkAndHolds(65));
+  EXPECT_THAT(
+      HpkeEncapsulatedKeyLength(HpkeParameters::KemId::kDhkemP384HkdfSha384),
+      IsOkAndHolds(97));
   EXPECT_THAT(
       HpkeEncapsulatedKeyLength(HpkeParameters::KemId::kDhkemX25519HkdfSha256),
       IsOkAndHolds(32));
@@ -253,6 +283,14 @@ INSTANTIATE_TEST_SUITE_P(
                                    HpkeParameters::AeadId::kAesGcm128,
                                    HpkeParameters::Variant::kNoPrefix,
                                    /*expected_overhead=*/65 + 16 + 0},
+        EncryptionOverheadTestCase{HpkeParameters::KemId::kDhkemP384HkdfSha384,
+                                   HpkeParameters::AeadId::kAesGcm256,
+                                   HpkeParameters::Variant::kTink,
+                                   /*expected_overhead=*/97 + 16 + 5},
+        EncryptionOverheadTestCase{HpkeParameters::KemId::kDhkemP384HkdfSha384,
+                                   HpkeParameters::AeadId::kAesGcm128,
+                                   HpkeParameters::Variant::kNoPrefix,
+                                   /*expected_overhead=*/97 + 16 + 0},
         EncryptionOverheadTestCase{HpkeParameters::KemId::kXWing,
                                    HpkeParameters::AeadId::kAesGcm128,
                                    HpkeParameters::Variant::kTink,

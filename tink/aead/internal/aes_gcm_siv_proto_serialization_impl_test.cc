@@ -35,11 +35,11 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "proto/aes_gcm_siv.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -51,15 +51,17 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::subtle::Random;
 using ::google::crypto::tink::AesGcmSivKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 struct TestCase {
   AesGcmSivParameters::Variant variant;
@@ -126,7 +128,7 @@ TEST_P(AesGcmSivProtoSerializationTest, ParseParametersWithMutableRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesGcmSivParameters* gcm_siv_params =
-      dynamic_cast<const AesGcmSivParameters*>(params->get());
+      DynamicCast<const AesGcmSivParameters*>(params->get());
   ASSERT_THAT(gcm_siv_params, NotNull());
   EXPECT_THAT(gcm_siv_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(gcm_siv_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -154,7 +156,7 @@ TEST_P(AesGcmSivProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const AesGcmSivParameters* gcm_siv_params =
-      dynamic_cast<const AesGcmSivParameters*>(params->get());
+      DynamicCast<const AesGcmSivParameters*>(params->get());
   ASSERT_THAT(gcm_siv_params, NotNull());
   EXPECT_THAT(gcm_siv_params->GetVariant(), Eq(test_case.variant));
   EXPECT_THAT(gcm_siv_params->KeySizeInBytes(), Eq(test_case.key_size));
@@ -236,7 +238,7 @@ TEST_P(AesGcmSivProtoSerializationTest,
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -268,7 +270,7 @@ TEST_P(AesGcmSivProtoSerializationTest, SerializeParametersWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -387,7 +389,7 @@ TEST_F(AesGcmSivProtoSerializationTest, ParseLegacyKeyAsCrunchy) {
   ASSERT_THAT(key, IsOk());
 
   const AesGcmSivKey* aes_gcm_siv_key =
-      dynamic_cast<const AesGcmSivKey*>(key->get());
+      DynamicCast<const AesGcmSivKey*>(key->get());
   ASSERT_THAT(aes_gcm_siv_key, NotNull());
   EXPECT_THAT(aes_gcm_siv_key->GetParameters().GetVariant(),
               Eq(AesGcmSivParameters::Variant::kCrunchy));
@@ -486,7 +488,7 @@ TEST_P(AesGcmSivProtoSerializationTest, SerializeKeyWithMutableRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));
@@ -529,7 +531,7 @@ TEST_P(AesGcmSivProtoSerializationTest, SerializeKeyWithRegistry) {
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(),
               Eq("type.googleapis.com/google.crypto.tink.AesGcmSivKey"));

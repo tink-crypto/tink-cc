@@ -29,6 +29,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -42,6 +43,7 @@ using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::CreateEcdsaTestVectors;
 using ::crypto::tink::internal::SignatureTestVector;
+using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
@@ -58,10 +60,11 @@ class CreateEcdsaPublicKeyVerifyTestVectorTest
 
 TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest, VerifyTestVectors) {
   const SignatureTestVector& test_vector = GetParam();
-  const EcdsaPrivateKey& private_key =
-      dynamic_cast<const EcdsaPrivateKey&>(*test_vector.signature_private_key);
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEcdsaPublicKeyVerify(private_key.GetPublicKey());
+      CreateEcdsaPublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
@@ -71,10 +74,11 @@ TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest, VerifyTestVectors) {
 TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
        VerifyFailsWithModifiedSignature) {
   const SignatureTestVector& test_vector = GetParam();
-  const EcdsaPrivateKey& private_key =
-      dynamic_cast<const EcdsaPrivateKey&>(*test_vector.signature_private_key);
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEcdsaPublicKeyVerify(private_key.GetPublicKey());
+      CreateEcdsaPublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   for (size_t i = 0; i < test_vector.signature.size(); ++i) {
@@ -83,10 +87,10 @@ TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
     EXPECT_THAT((*verifier)->Verify(modified_signature, test_vector.message),
                 StatusIs(absl::StatusCode::kInvalidArgument));
   }
-  if (!private_key.GetOutputPrefix().empty()) {
+  if (!private_key->GetOutputPrefix().empty()) {
     EXPECT_THAT((*verifier)->Verify(
                     absl::string_view(test_vector.signature)
-                        .substr(private_key.GetOutputPrefix().size()),
+                        .substr(private_key->GetOutputPrefix().size()),
                     test_vector.message),
                 StatusIs(absl::StatusCode::kInvalidArgument));
   }
@@ -95,10 +99,11 @@ TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
 TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
        VerifyFailsWithModifiedMessage) {
   const SignatureTestVector& test_vector = GetParam();
-  const EcdsaPrivateKey& private_key =
-      dynamic_cast<const EcdsaPrivateKey&>(*test_vector.signature_private_key);
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEcdsaPublicKeyVerify(private_key.GetPublicKey());
+      CreateEcdsaPublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   EXPECT_THAT((*verifier)->Verify(test_vector.signature,
@@ -109,10 +114,11 @@ TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
 TEST_P(CreateEcdsaPublicKeyVerifyTestVectorTest,
        VerifyFailsWithTruncatedSignature) {
   const SignatureTestVector& test_vector = GetParam();
-  const EcdsaPrivateKey& private_key =
-      dynamic_cast<const EcdsaPrivateKey&>(*test_vector.signature_private_key);
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
-      CreateEcdsaPublicKeyVerify(private_key.GetPublicKey());
+      CreateEcdsaPublicKeyVerify(private_key->GetPublicKey());
   ASSERT_THAT(verifier, IsOk());
 
   for (size_t len = 0; len < test_vector.signature.size(); ++len) {

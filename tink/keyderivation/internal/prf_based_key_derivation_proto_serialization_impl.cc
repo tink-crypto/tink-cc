@@ -35,6 +35,7 @@
 #include "tink/aead/internal/aes_gcm_siv_proto_serialization_impl.h"
 #include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
+#include "tink/hybrid/internal/hpke_proto_serialization_impl.h"
 #include "tink/internal/key_parser.h"
 #include "tink/internal/key_serializer.h"
 #include "tink/internal/mutable_serialization_registry.h"
@@ -47,7 +48,6 @@
 #include "tink/internal/proto_parser_options.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/keyderivation/prf_based_key_derivation_key.h"
 #include "tink/keyderivation/prf_based_key_derivation_parameters.h"
@@ -76,12 +76,12 @@ namespace tink {
 namespace internal {
 namespace {
 
-using ::crypto::tink::internal::KeyDataTP;
-using ::crypto::tink::internal::KeyTemplateTP;
 using ::crypto::tink::internal::proto_parsing::Field;
 using ::crypto::tink::internal::proto_parsing::Message;
 using ::crypto::tink::internal::proto_parsing::MessageField;
 using ::crypto::tink::internal::proto_parsing::Uint32Field;
+using ::google::crypto::tink::internal::KeyDataTP;
+using ::google::crypto::tink::internal::KeyTemplateTP;
 
 class PrfBasedDeriverParamsTP : public Message {
  public:
@@ -193,6 +193,9 @@ const SerializationRegistry& GetDerivedKeySerializationRegistry() {
 
     // Deterministic AEAD
     ABSL_CHECK_OK(RegisterAesSivProtoSerializationWithRegistry(registry));
+
+    // Hybrid
+    ABSL_CHECK_OK(RegisterHpkeProtoSerializationWithRegistry(registry));
 
     // MAC
     ABSL_CHECK_OK(RegisterHmacProtoSerializationWithRegistry(registry));

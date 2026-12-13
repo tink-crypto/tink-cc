@@ -30,6 +30,7 @@
 #include "tink/aead/aes_gcm_siv_parameters.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_gcm_siv_test_vectors.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -50,9 +51,10 @@ using CreateAesGcmSivAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateAesGcmSivAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -62,15 +64,16 @@ TEST_P(CreateAesGcmSivAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesGcmSivAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -84,9 +87,10 @@ TEST(CreateAesGcmSivAeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmSivAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {

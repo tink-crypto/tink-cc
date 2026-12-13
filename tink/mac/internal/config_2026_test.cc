@@ -77,16 +77,8 @@ TEST(Mac2026Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddMacKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(AesCmacKeyManager().get_key_type()), IsOk());
-    EXPECT_THAT(s->Get(HmacKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(AesCmacKeyManager().get_key_type()), IsOk());
+  EXPECT_THAT((*store)->Get(HmacKeyManager().get_key_type()), IsOk());
 }
 
 using Mac2026KeyTypesTest = TestWithParam<KeyTemplate>;

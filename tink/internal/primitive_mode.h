@@ -28,10 +28,12 @@ enum class PrimitiveMode {
   // `full_primitive` is always left unset.
   kLegacyOnly,
   // Always attempts to populate `full_primitive` first via key-based primitive
-  // creation (leaving `full_primitive` unset if that fails), and also populates
-  // the legacy primitive (using `KeyData` fallback if needed). This may
-  // require parsing and processing the key twice.
-  kOfferFull,
+  // creation (leaving `full_primitive` unset if that fails), and populates the
+  // legacy primitive only if `full_primitive` could not be populated.
+  //
+  // Note that in this mode, `get_primitive()` is not valid to call without
+  // first checking using `has_primitive()`.
+  kPreferFull,
 };
 
 }  // namespace internal

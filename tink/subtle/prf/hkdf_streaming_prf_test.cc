@@ -31,11 +31,11 @@
 #include "absl/strings/string_view.h"
 #include "tink/config/tink_fips.h"
 #include "tink/input_stream.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/hkdf.h"
 #include "tink/subtle/random.h"
 #include "tink/util/input_stream_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -64,7 +64,7 @@ TEST(HkdfStreamingPrf, Basic) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA512, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA512, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -82,7 +82,7 @@ TEST(HkdfStreamingPrf, EmptySalt) {
 
   crypto::tink::subtle::HashType hash_type = SHA512;
   const int hash_length = 64;
-  SecretData secret = util::SecretDataFromStringView("key0123456");
+  SecretData secret("key0123456");
   absl::string_view input = "input";
   int num_bytes = 10;
 
@@ -117,7 +117,7 @@ TEST(HkdfStreamingPrf, DifferentInputsGiveDifferentvalues) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA512, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA512, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -138,7 +138,7 @@ TEST(HkdfStreamingPrf, SameInputTwice) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA512, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA512, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -165,7 +165,7 @@ TEST(HkdfStreamingPrf, BackupFullStream) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -198,7 +198,7 @@ TEST(HkdfStreamingPrf, BackupHalf) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -233,7 +233,7 @@ TEST(HkdfStreamingPrf, PositionOneRead) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -248,7 +248,7 @@ TEST(HkdfStreamingPrf, PositionSingleRead) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -266,7 +266,7 @@ TEST(HkdfStreamingPrf, PositionTwoReads) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -277,7 +277,7 @@ TEST(HkdfStreamingPrf, PositionTwoReads) {
   ASSERT_THAT(result, IsOk());
 
   absl::StatusOr<int> result2 = stream->Next(&data);
-  ASSERT_THAT(result, IsOk());
+  ASSERT_THAT(result2, IsOk());
 
   EXPECT_THAT(stream->Position(), Eq(result.value() + result2.value()));
 }
@@ -288,7 +288,7 @@ TEST(HkdfStreamingPrf, BackupSingleRead) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -307,7 +307,7 @@ TEST(HkdfStreamingPrf, BackupSecondRead) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -318,7 +318,7 @@ TEST(HkdfStreamingPrf, BackupSecondRead) {
   ASSERT_THAT(result, IsOk());
 
   absl::StatusOr<int> result2 = stream->Next(&data);
-  ASSERT_THAT(result, IsOk());
+  ASSERT_THAT(result2, IsOk());
 
   stream->BackUp(result2.value());
 
@@ -331,7 +331,7 @@ TEST(HkdfStreamingPrf, PartialBackup) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA256, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA256, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   std::unique_ptr<InputStream> stream =
@@ -353,7 +353,7 @@ TEST(HkdfStreamingPrf, ExhaustInput) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   auto streaming_prf_or = HkdfStreamingPrf::New(
-      SHA512, util::SecretDataFromStringView("key0123456"), "salt");
+      SHA512, SecretData("key0123456"), "salt");
   ASSERT_THAT(streaming_prf_or, IsOk());
 
   const int max_output_length = 255 * (512 / 8);
@@ -375,7 +375,7 @@ TEST(HkdfStreamingPrf, TestVector1) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.1
   HashType hash = SHA256;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
   std::string salt = HexDecodeOrDie("000102030405060708090a0b0c");
   std::string info = HexDecodeOrDie("f0f1f2f3f4f5f6f7f8f9");
@@ -413,7 +413,7 @@ TEST(HkdfStreamingPrf, TestVector2) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.2
   HashType hash = SHA256;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"
                      "101112131415161718191a1b1c1d1e1f"
                      "202122232425262728292a2b2c2d2e2f"
@@ -451,7 +451,7 @@ TEST(HkdfStreamingPrf, TestVector3) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.3
   HashType hash = SHA256;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
   std::string salt = HexDecodeOrDie("");
   std::string info = HexDecodeOrDie("");
@@ -472,8 +472,7 @@ TEST(HkdfStreamingPrf, TestVector4) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.4
   HashType hash = SHA1;
-  SecretData ikm =
-      util::SecretDataFromStringView(HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b"));
+  SecretData ikm(HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b"));
   std::string salt = HexDecodeOrDie("000102030405060708090a0b0c");
   std::string info = HexDecodeOrDie("f0f1f2f3f4f5f6f7f8f9");
   std::string expected_result = HexDecodeOrDie(
@@ -493,7 +492,7 @@ TEST(HkdfStreamingPrf, TestVector5) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.5
   HashType hash = SHA1;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"
                      "101112131415161718191a1b1c1d1e1f"
                      "202122232425262728292a2b2c2d2e2f"
@@ -531,7 +530,7 @@ TEST(HkdfStreamingPrf, TestVector6) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.6
   HashType hash = SHA1;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
   std::string salt = HexDecodeOrDie("");
   std::string info = HexDecodeOrDie("");
@@ -552,7 +551,7 @@ TEST(HkdfStreamingPrf, TestVector7) {
   }
   // https://tools.ietf.org/html/rfc5869#appendix-A.7
   HashType hash = SHA1;
-  SecretData ikm = util::SecretDataFromStringView(
+  SecretData ikm(
       HexDecodeOrDie("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
   // Since HMAC anyhow pads, this is the same as an absent salt.
   std::string salt = HexDecodeOrDie("");
@@ -586,7 +585,7 @@ TEST(HkdfStreamingPrf, TestAgainstHkdfUtil) {
 
   SecretData compute_hkdf_result = std::move(compute_hkdf_result_or).value();
   EXPECT_THAT(streaming_result_or.value(),
-              Eq(util::SecretDataAsStringView(compute_hkdf_result)));
+              Eq(compute_hkdf_result.AsStringView()));
 }
 
 TEST(HkdfStreamingPrf, TestFipsOnly) {

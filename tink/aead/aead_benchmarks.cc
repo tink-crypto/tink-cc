@@ -22,10 +22,11 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
-#include "tink/aead/aead_config.h"
 #include "tink/aead/aead_key_templates.h"
-#include "tink/config/global_registry.h"
+#include "tink/aead/config_2026.h"
+#include "tink/aead/key_gen_config_2026.h"
 #include "tink/keyset_handle.h"
+#include "proto/tink.pb.h"
 
 namespace crypto {
 namespace tink {
@@ -40,16 +41,14 @@ constexpr int kMultipler = 16;
 
 absl::StatusOr<std::unique_ptr<Aead>> GetAead(const KeyTemplate& key_template) {
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      KeysetHandle::GenerateNew(key_template, KeyGenConfigGlobalRegistry());
+      KeysetHandle::GenerateNew(key_template, KeyGenConfigAead2026());
   if (!keyset_handle.ok()) {
     return keyset_handle.status();
   }
-  return (*keyset_handle)->GetPrimitive<Aead>(ConfigGlobalRegistry());
+  return (*keyset_handle)->GetPrimitive<Aead>(ConfigAead2026());
 }
 
-
 void Encrypt(benchmark::State& state, const KeyTemplate& key_template) {
-  ABSL_CHECK_OK(AeadConfig::Register());
   absl::StatusOr<std::unique_ptr<Aead>> aead = GetAead(key_template);
   ABSL_CHECK_OK(aead);
 
@@ -100,7 +99,6 @@ BENCHMARK(BM_XChaCha20Poly1305Encrypt)
     ->Range(kMinSize, kMaxSize);
 
 void Decrypt(benchmark::State& state, const KeyTemplate& key_template) {
-  ABSL_CHECK_OK(AeadConfig::Register());
   absl::StatusOr<std::unique_ptr<Aead>> aead = GetAead(key_template);
   ABSL_CHECK_OK(aead);
 

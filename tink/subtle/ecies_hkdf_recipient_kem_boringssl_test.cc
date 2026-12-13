@@ -29,7 +29,6 @@
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -92,7 +91,7 @@ TEST_F(EciesHkdfRecipientKemBoringSslTest, TestBasic) {
   for (const TestVector& test : GetTestVectors()) {
     auto ecies_kem_or = EciesHkdfRecipientKemBoringSsl::New(
         test.curve,
-        util::SecretDataFromStringView(test::HexDecodeOrDie(test.priv_hex)));
+        SecretData(test::HexDecodeOrDie(test.priv_hex)));
     ASSERT_THAT(ecies_kem_or, IsOk());
     auto ecies_kem = std::move(ecies_kem_or).value();
     auto kem_key_or = ecies_kem->GenerateKey(
@@ -101,8 +100,7 @@ TEST_F(EciesHkdfRecipientKemBoringSslTest, TestBasic) {
         test::HexDecodeOrDie(test.info_hex), test.out_len, test.point_format);
     ASSERT_THAT(kem_key_or, IsOk());
     EXPECT_EQ(test.out_key_hex,
-              test::HexEncode(
-                  util::SecretDataAsStringView(kem_key_or.value())));
+              test::HexEncode(kem_key_or.value().AsStringView()));
   }
 }
 
@@ -124,8 +122,7 @@ TEST_F(EciesHkdfNistPCurveRecipientKemBoringSslTest, TestNew) {
   }
   auto status_or_recipient_kem = EciesHkdfNistPCurveRecipientKemBoringSsl::New(
       EllipticCurveType::NIST_P256,
-      util::SecretDataFromStringView(
-          test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
+      SecretData(test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
   ASSERT_THAT(status_or_recipient_kem, IsOk());
 }
 
@@ -135,8 +132,7 @@ TEST_F(EciesHkdfNistPCurveRecipientKemBoringSslTest, TestNewInvalidCurve) {
   }
   auto status_or_recipient_kem = EciesHkdfNistPCurveRecipientKemBoringSsl::New(
       EllipticCurveType::CURVE25519,
-      util::SecretDataFromStringView(
-          test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
+      SecretData(test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
   EXPECT_EQ(status_or_recipient_kem.status().code(),
             absl::StatusCode::kUnimplemented);
 }
@@ -157,8 +153,7 @@ TEST_F(EciesHkdfNistPCurveRecipientKemBoringSslTest, TestGenerateKey) {
   }
   auto status_or_recipient_kem = EciesHkdfNistPCurveRecipientKemBoringSsl::New(
       EllipticCurveType::NIST_P256,
-      util::SecretDataFromStringView(
-          test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
+      SecretData(test::HexDecodeOrDie(kNistP256PrivateKeyHex)));
   ASSERT_THAT(status_or_recipient_kem, IsOk());
   auto recipient_kem = std::move(status_or_recipient_kem.value());
 
@@ -168,8 +163,7 @@ TEST_F(EciesHkdfNistPCurveRecipientKemBoringSslTest, TestGenerateKey) {
       EcPointFormat::UNCOMPRESSED);
   ASSERT_THAT(status_or_shared_key, IsOk());
 
-  EXPECT_EQ(test::HexEncode(
-                util::SecretDataAsStringView(status_or_shared_key.value())),
+  EXPECT_EQ(test::HexEncode(status_or_shared_key.value().AsStringView()),
             kNistP256SharedKeyHex);
 }
 
@@ -181,8 +175,7 @@ TEST_F(EciesHkdfX25519RecipientKemBoringSslTest, TestNew) {
   }
   auto status_or_recipient_kem = EciesHkdfX25519RecipientKemBoringSsl::New(
       EllipticCurveType::CURVE25519,
-      util::SecretDataFromStringView(
-          test::HexDecodeOrDie(kX25519PrivateKeyHex)));
+      SecretData(test::HexDecodeOrDie(kX25519PrivateKeyHex)));
   ASSERT_THAT(status_or_recipient_kem, IsOk());
 }
 
@@ -192,8 +185,7 @@ TEST_F(EciesHkdfX25519RecipientKemBoringSslTest, TestNewInvalidCurve) {
   }
   auto status_or_recipient_kem = EciesHkdfX25519RecipientKemBoringSsl::New(
       EllipticCurveType::NIST_P256,
-      util::SecretDataFromStringView(
-          test::HexDecodeOrDie(kX25519PrivateKeyHex)));
+      SecretData(test::HexDecodeOrDie(kX25519PrivateKeyHex)));
   EXPECT_EQ(status_or_recipient_kem.status().code(),
             absl::StatusCode::kInvalidArgument);
 }
@@ -207,7 +199,7 @@ TEST_F(EciesHkdfX25519RecipientKemBoringSslTest, TestNewShortKey) {
   private_key.resize(private_key.size() / 2);
   auto status_or_recipient_kem = EciesHkdfX25519RecipientKemBoringSsl::New(
       EllipticCurveType::CURVE25519,
-      util::internal::AsSecretData(std::move(private_key)));
+      SecretData(std::move(private_key)));
   EXPECT_EQ(status_or_recipient_kem.status().code(),
             absl::StatusCode::kInvalidArgument);
 }
@@ -217,8 +209,7 @@ TEST_F(EciesHkdfNistPCurveRecipientKemBoringSslTest, TestFipsOnly) {
   if (!IsFipsModeEnabled()) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
-  SecretData private_key = util::SecretDataFromStringView(
-      test::HexDecodeOrDie(kNistP256PrivateKeyHex));
+  SecretData private_key(test::HexDecodeOrDie(kNistP256PrivateKeyHex));
   EXPECT_THAT(EciesHkdfRecipientKemBoringSsl::New(EllipticCurveType::NIST_P256,
                                                   private_key)
                   .status(),
@@ -229,8 +220,7 @@ TEST_F(EciesHkdfX25519RecipientKemBoringSslTest, TestFipsOnly) {
   if (!IsFipsModeEnabled()) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
-  SecretData private_key = util::SecretDataFromStringView(
-      test::HexDecodeOrDie(kX25519PrivateKeyHex));
+  SecretData private_key(test::HexDecodeOrDie(kX25519PrivateKeyHex));
   EXPECT_THAT(EciesHkdfX25519RecipientKemBoringSsl::New(
                   EllipticCurveType::CURVE25519, private_key)
                   .status(),

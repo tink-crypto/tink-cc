@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "absl/base/attributes.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/aes_gcm_key.h"
@@ -36,10 +37,7 @@ class AesGcmBoringSsl {
   static absl::StatusOr<std::unique_ptr<Aead>> New(const AesGcmKey& key);
 
   ABSL_DEPRECATED("Use AesGcmBoringSsl::New(const AesGcmKey&) instead.")
-  static absl::StatusOr<std::unique_ptr<Aead>> New(
-      absl::string_view key_value) {
-    return AesGcmBoringSsl::New(util::SecretDataFromStringView(key_value));
-  }
+  static absl::StatusOr<std::unique_ptr<Aead>> New(absl::string_view key_value);
 
   [[deprecated("Use AesGcmBoringSsl::New(const AesGcmKey&) instead")]]
   static absl::StatusOr<std::unique_ptr<Aead>> New(const SecretData& key);

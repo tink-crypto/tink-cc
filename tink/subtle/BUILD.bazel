@@ -51,6 +51,7 @@ cc_library(
     hdrs = ["ind_cpa_cipher.h"],
     deps = [
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -99,19 +100,6 @@ cc_library(
 )
 
 cc_library(
-    name = "ec_util",
-    srcs = ["ec_util.cc"],
-    hdrs = ["ec_util.h"],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":common_enums",
-        "//tink/internal:ec_util",
-        "@abseil-cpp//absl/base:core_headers",
-        "@abseil-cpp//absl/status:statusor",
-    ],
-)
-
-cc_library(
     name = "ed25519_sign_boringssl",
     srcs = ["ed25519_sign_boringssl.cc"],
     hdrs = ["ed25519_sign_boringssl.h"],
@@ -121,7 +109,6 @@ cc_library(
         "//tink:public_key_sign",
         "//tink:restricted_data",
         "//tink/config:tink_fips",
-        "//tink/internal:ec_util",
         "//tink/internal:fips_utils",
         "//tink/signature:ed25519_parameters",
         "//tink/signature:ed25519_private_key",
@@ -133,6 +120,7 @@ cc_library(
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:str_format",
         "@abseil-cpp//absl/strings:string_view",
+        "@boringssl//:crypto",
     ],
 )
 
@@ -149,6 +137,7 @@ cc_library(
         "//tink/signature/subtle:create_ed25519_verifier",
         "//tink/util:status",
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:string_view",
@@ -175,27 +164,6 @@ cc_library(
         "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:span",
         "@boringssl//:crypto",
-    ],
-)
-
-cc_library(
-    name = "aes_cmac_boringssl",
-    srcs = ["aes_cmac_boringssl.cc"],
-    hdrs = ["aes_cmac_boringssl.h"],
-    deps = [
-        "//tink:insecure_secret_key_access",
-        "//tink:mac",
-        "//tink:partial_key_access",
-        "//tink:restricted_data",
-        "//tink:secret_data",
-        "//tink/internal:fips_utils",
-        "//tink/mac:aes_cmac_key",
-        "//tink/mac:aes_cmac_parameters",
-        "//tink/mac/subtle:create_aes_cmac_mac",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_macros",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings:string_view",
     ],
 )
 
@@ -233,6 +201,7 @@ cc_library(
         "//tink/internal:fips_utils",
         "//tink/signature:ecdsa_private_key",
         "//tink/signature/internal:ecdsa_sign_boringssl",
+        "//tink/signature/subtle:create_ecdsa_signer",
         "//tink/util:statusor",
         "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status:status_macros",
@@ -250,6 +219,7 @@ cc_library(
         "//tink/internal:fips_utils",
         "//tink/signature:ecdsa_public_key",
         "//tink/signature/internal:ecdsa_verify_boringssl",
+        "//tink/signature/subtle:create_ecdsa_verifier",
         "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
@@ -267,6 +237,7 @@ cc_library(
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pkcs1_private_key",
         "//tink/signature/internal:rsa_ssa_pkcs1_sign_boringssl",
+        "//tink/signature/subtle:create_rsa_ssa_pkcs1_signer",
         "//tink/util:statusor",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:string_view",
@@ -290,6 +261,7 @@ cc_library(
         "//tink/util:secret_data",
         "//tink/util:statusor",
         "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
@@ -380,6 +352,7 @@ cc_library(
         "//tink/util:status",
         "//tink/util:statusor",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -417,6 +390,7 @@ cc_library(
     deps = [
         ":subtle_util",
         "//tink:secret_data",
+        "//tink/internal:call_with_core_dump_protection",
         "//tink/internal:secret_buffer",
         "//tink/util:secret_data",
         "@abseil-cpp//absl/log:absl_check",
@@ -491,6 +465,7 @@ cc_library(
         "//tink/aead/subtle:create_aes_gcm_siv_aead",
         "//tink/internal:fips_utils",
         "//tink/util:secret_data",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -513,13 +488,19 @@ cc_library(
 cc_library(
     name = "stream_segment_decrypter",
     hdrs = ["stream_segment_decrypter.h"],
-    deps = ["//tink/util:status"],
+    deps = [
+        "//tink/util:status",
+        "@abseil-cpp//absl/status",
+    ],
 )
 
 cc_library(
     name = "stream_segment_encrypter",
     hdrs = ["stream_segment_encrypter.h"],
-    deps = ["//tink/util:status"],
+    deps = [
+        "//tink/util:status",
+        "@abseil-cpp//absl/status",
+    ],
 )
 
 cc_library(
@@ -567,6 +548,7 @@ cc_library(
         "//tink:random_access_stream",
         "//tink:streaming_aead",
         "//tink/util:statusor",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
     ],
 )
@@ -664,25 +646,6 @@ cc_library(
     ],
 )
 
-cc_library(
-    name = "streaming_mac_impl",
-    srcs = ["streaming_mac_impl.cc"],
-    hdrs = ["streaming_mac_impl.h"],
-    deps = [
-        "//tink:output_stream_with_result",
-        "//tink:streaming_mac",
-        "//tink/internal:safe_stringops",
-        "//tink/mac/internal:stateful_mac",
-        "//tink/util:secret_data",
-        "//tink/util:status",
-        "//tink/util:statusor",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_macros",
-        "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/strings:string_view",
-    ],
-)
-
 # tests
 
 cc_test(
@@ -696,7 +659,6 @@ cc_test(
         "//tink:secret_data",
         "//tink/config:tink_fips",
         "//tink/internal:secret_buffer",
-        "//tink/util:secret_data",
         "//tink/util:test_util",
         "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/status",
@@ -746,35 +708,6 @@ cc_test(
 )
 
 cc_test(
-    name = "aes_cmac_boringssl_test",
-    srcs = ["aes_cmac_boringssl_test.cc"],
-    tags = ["fips"],
-    deps = [
-        ":aes_cmac_boringssl",
-        "//tink:insecure_secret_key_access_testonly",
-        "//tink:mac",
-        "//tink:partial_key_access",
-        "//tink:partial_key_access_token",
-        "//tink:restricted_data",
-        "//tink:secret_data",
-        "//tink:secret_key_access_token",
-        "//tink/config:tink_fips",
-        "//tink/mac:aes_cmac_key",
-        "//tink/mac:aes_cmac_parameters",
-        "//tink/mac/internal:aes_cmac_test_vectors",
-        "//tink/util:secret_data",
-        "//tink/util:test_util",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_matchers",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings",
-        "@google_benchmark//:benchmark_main",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_test(
     name = "hmac_boringssl_test",
     size = "small",
     srcs = ["hmac_boringssl_test.cc"],
@@ -808,6 +741,7 @@ cc_test(
         "//tink:aead",
         "//tink:partial_key_access",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink/aead:aes_gcm_key",
         "//tink/aead:aes_gcm_parameters",
         "//tink/aead/internal:wycheproof_aead",
@@ -875,11 +809,10 @@ cc_test(
         "//tink:aead",
         "//tink:partial_key_access",
         "//tink:restricted_data",
+        "//tink:rtti",
         "//tink:secret_data",
         "//tink/aead:aes_eax_key",
         "//tink/aead:aes_eax_parameters",
-        "//tink/aead/internal:aead_from_zero_copy",
-        "//tink/aead/internal:zero_copy_aead",
         "//tink/aead/internal/testing:aead_test_vector",
         "//tink/aead/internal/testing:aes_eax_test_vectors",
         "//tink/config:tink_fips",
@@ -888,7 +821,6 @@ cc_test(
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/types:span",
         "@googletest//:gtest_main",
     ],
 )
@@ -908,6 +840,7 @@ cc_test(
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
         "@googletest//:gtest_main",
     ],
@@ -970,6 +903,7 @@ cc_test(
         ":ecdsa_verify_boringssl",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:ecdsa_parameters",
         "//tink/signature:ecdsa_private_key",
@@ -999,6 +933,7 @@ cc_test(
         "//tink:ec_point",
         "//tink:partial_key_access",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:ec_util",
         "//tink/internal:fips_utils",
         "//tink/internal/testing:wycheproof_util",
@@ -1030,6 +965,7 @@ cc_test(
         "//tink:partial_key_access",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink:secret_data",
         "//tink/config:tink_fips",
         "//tink/internal:ec_util",
@@ -1056,6 +992,7 @@ cc_test(
     deps = [
         ":ed25519_verify_boringssl",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/config:tink_fips",
         "//tink/internal:ec_util",
         "//tink/internal:fips_utils",
@@ -1080,6 +1017,7 @@ cc_test(
         ":rsa_ssa_pkcs1_sign_boringssl",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pkcs1_parameters",
         "//tink/signature:rsa_ssa_pkcs1_private_key",
@@ -1103,6 +1041,7 @@ cc_test(
         ":aes_gcm_siv_boringssl",
         ":subtle_util",
         "//tink:aead",
+        "//tink:rtti",
         "//tink/aead:aes_gcm_siv_key",
         "//tink/aead:aes_gcm_siv_parameters",
         "//tink/aead/internal:wycheproof_aead",
@@ -1163,6 +1102,7 @@ cc_test(
         ":subtle_util",
         ":xchacha20_poly1305_boringssl",
         "//tink:aead",
+        "//tink:rtti",
         "//tink/aead:xchacha20_poly1305_key",
         "//tink/aead:xchacha20_poly1305_parameters",
         "//tink/aead/internal:wycheproof_aead",
@@ -1281,27 +1221,6 @@ cc_test(
 )
 
 cc_test(
-    name = "streaming_mac_impl_test",
-    size = "small",
-    srcs = ["streaming_mac_impl_test.cc"],
-    deps = [
-        ":random",
-        ":streaming_mac_impl",
-        ":test_util",
-        "//tink:output_stream_with_result",
-        "//tink:secret_data",
-        "//tink/mac/internal:stateful_mac",
-        "//tink/util:secret_data",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:status_matchers",
-        "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/strings:string_view",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_test(
     name = "aes_siv_boringssl_benchmark",
     srcs = ["aes_siv_boringssl_benchmark.cc"],
     tags = ["fips"],
@@ -1325,6 +1244,7 @@ cc_test(
     deps = [
         ":ecdsa_sign_boringssl",
         "//tink:public_key_sign",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:ecdsa_parameters",
         "//tink/signature:ecdsa_private_key",
@@ -1348,6 +1268,7 @@ cc_test(
         "//tink:ec_point",
         "//tink:partial_key_access",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:ec_util",
         "//tink/internal:fips_utils",
         "//tink/signature:ecdsa_parameters",
@@ -1370,6 +1291,7 @@ cc_test(
     deps = [
         ":rsa_ssa_pkcs1_sign_boringssl",
         "//tink:public_key_sign",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pkcs1_parameters",
         "//tink/signature:rsa_ssa_pkcs1_private_key",
@@ -1389,6 +1311,7 @@ cc_test(
         ":rsa_ssa_pkcs1_sign_boringssl",
         "//tink:public_key_sign",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pkcs1_parameters",
         "//tink/signature:rsa_ssa_pkcs1_private_key",
@@ -1408,6 +1331,7 @@ cc_test(
     srcs = ["rsa_ssa_pss_sign_boringssl_benchmark.cc"],
     deps = [
         "//tink:public_key_sign",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pss_parameters",
         "//tink/signature:rsa_ssa_pss_private_key",
@@ -1427,6 +1351,7 @@ cc_test(
     deps = [
         "//tink:public_key_sign",
         "//tink:public_key_verify",
+        "//tink:rtti",
         "//tink/internal:fips_utils",
         "//tink/signature:rsa_ssa_pss_parameters",
         "//tink/signature:rsa_ssa_pss_private_key",

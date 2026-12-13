@@ -18,8 +18,8 @@
 # Should be kept as minimal as possible.
 
 # Discover Tink and Abseil flags via pkg-config.
-CXXFLAGS += -I.. `pkg-config --cflags tink-2 absl_absl_check absl_flags_parse` -std=c++17
-LDLIBS   += `pkg-config --libs tink-2 absl_absl_check absl_flags_parse`
+CXXFLAGS += -I.. `pkg-config --cflags tink-3 absl_absl_check absl_flags_parse` -std=c++17
+LDLIBS   += `pkg-config --libs tink-3 absl_absl_check absl_flags_parse`
 
 OBJECTS = mac_cli.o ../util/util.o
 BINARY  = mac_cli

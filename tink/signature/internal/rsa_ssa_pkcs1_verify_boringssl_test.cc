@@ -41,6 +41,7 @@
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
@@ -302,7 +303,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, TestAllowedFipsModuli) {
 
   const SignatureTestVector& test_vector = Create3072BitsTestVector();
   const RsaSsaPkcs1PrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey*>(
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
           test_vector.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   RsaPublicKey public_key = ToRsaPublicKey(typed_key->GetPublicKey());
@@ -319,7 +320,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, NewErrors) {
   const SignatureVerifyOnlyTestVector test_vector =
       CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
   const RsaSsaPkcs1PublicKey* public_key =
-      dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+      DynamicCast<const RsaSsaPkcs1PublicKey*>(
           test_vector.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   RsaPublicKey valid_pub_key{
@@ -379,7 +380,7 @@ using RsaSsaPkcs1VerifyBoringSslTestVectorTest =
 TEST_P(RsaSsaPkcs1VerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
   const SignatureVerifyOnlyTestVector& param = GetParam();
   const RsaSsaPkcs1PublicKey* public_key =
-      dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+      DynamicCast<const RsaSsaPkcs1PublicKey*>(
           param.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   if (IsFipsModeEnabled() &&
@@ -405,7 +406,7 @@ TEST_P(RsaSsaPkcs1VerifyBoringSslTestVectorTest,
        DifferentMessageDoesNotVerify) {
   const SignatureVerifyOnlyTestVector& param = GetParam();
   const RsaSsaPkcs1PublicKey* public_key =
-      dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+      DynamicCast<const RsaSsaPkcs1PublicKey*>(
           param.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   if (IsFipsModeEnabled() &&
@@ -436,7 +437,7 @@ TEST_P(RsaSsaPkcs1VerifyBoringSslTestVectorTest,
        ModifiedSignatureDoesNotVerify) {
   const SignatureVerifyOnlyTestVector& param = GetParam();
   const RsaSsaPkcs1PublicKey* public_key =
-      dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+      DynamicCast<const RsaSsaPkcs1PublicKey*>(
           param.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   if (IsFipsModeEnabled() &&
@@ -490,7 +491,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, DestroyWithoutVerify) {
   }
   const SignatureVerifyOnlyTestVector test_vector =
       CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
-  const auto* public_key = dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+  const auto* public_key = DynamicCast<const RsaSsaPkcs1PublicKey*>(
       test_vector.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
 
@@ -503,7 +504,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, RepeatedVerify) {
   }
   const SignatureVerifyOnlyTestVector test_vector =
       CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
-  const auto* public_key = dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+  const auto* public_key = DynamicCast<const RsaSsaPkcs1PublicKey*>(
       test_vector.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
@@ -524,7 +525,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, LeadingZeroModulusAndExponent) {
   }
   const SignatureVerifyOnlyTestVector test_vector =
       CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
-  const auto* public_key = dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+  const auto* public_key = DynamicCast<const RsaSsaPkcs1PublicKey*>(
       test_vector.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   RsaPublicKey padded_key{
@@ -552,7 +553,7 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, ConcurrentVerify) {
   }
   const SignatureVerifyOnlyTestVector test_vector =
       CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
-  const auto* public_key = dynamic_cast<const RsaSsaPkcs1PublicKey*>(
+  const auto* public_key = DynamicCast<const RsaSsaPkcs1PublicKey*>(
       test_vector.signature_public_key.get());
   ASSERT_THAT(public_key, NotNull());
   // Create fresh verifiers so each iteration races on first-time RSA setup.

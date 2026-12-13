@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <memory>
 #include <string>
-#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -33,6 +32,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/keyset_reader.h"
 #include "tink/keyset_writer.h"
+#include "tink/rtti.h"
 #include "tink/util/errors.h"
 #include "tink/util/secret_proto.h"
 #include "proto/tink.pb.h"
@@ -64,9 +64,8 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> CleartextKeysetHandle::Read(
     return absl::Status(absl::StatusCode::kInternal,
                         "Error converting keyset proto into key entries.");
   }
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations_map;
-  annotations_map[typeid(internal::LegacyAnnotations)] =
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations_map;
+  annotations_map[GetStaticTypeIndex<internal::LegacyAnnotations>()] =
       std::make_unique<internal::LegacyAnnotations>(
           std::move(monitoring_annotations));
 

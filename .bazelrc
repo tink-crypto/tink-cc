@@ -1,9 +1,9 @@
 # Enables automatic per-platform configs.
 common --enable_platform_specific_config
 
-# Minumum C++ version. Override it building this project with
-# `bazel build --cxxopt='-std=c++<XY>' --host_cxxopt='c++<XY>' ...`
-# (Both -std and --host_cxxopt must be set to force the desired version.)
+# Minimum C++ version. Override it when building this project with
+# `bazel build --cxxopt='-std=c++<XY>' --host_cxxopt='-std=c++<XY>' ...`
+# (Both --cxxopt and --host_cxxopt must be set to force the desired version.)
 build:linux --cxxopt='-std=c++17' --host_cxxopt='-std=c++17'
 build:macos --cxxopt='-std=c++17' --host_cxxopt='-std=c++17'
 

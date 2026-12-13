@@ -31,6 +31,8 @@
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
@@ -69,12 +71,27 @@ absl::StatusOr<XAesGcmKey> CreateKey(int salt_size) {
 }
 
 TEST(BaseXAesGcmTest, CreationSucceeds) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT(BaseXAesGcm::New(std::move(*key)), IsOk());
 }
 
+TEST(BaseXAesGcmTest, CreationFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
+  ASSERT_THAT(key, IsOk());
+
+  EXPECT_THAT(BaseXAesGcm::New(std::move(*key)).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
 TEST(BaseXAesGcmTest, MinCtSize) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<BaseXAesGcm> base_x_aes_gcm =
@@ -84,6 +101,9 @@ TEST(BaseXAesGcmTest, MinCtSize) {
 }
 
 TEST(BaseXAesGcmTest, DeriveWithInvalidSaltSizeFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<BaseXAesGcm> base_x_aes_gcm =
@@ -98,6 +118,9 @@ TEST(BaseXAesGcmTest, DeriveWithInvalidSaltSizeFails) {
 }
 
 TEST(BaseXAesGcmTest, DeriveWithValidSaltSize) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   absl::StatusOr<XAesGcmKey> key = CreateKey(kDefaultSaltSize);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<BaseXAesGcm> base_x_aes_gcm =
@@ -121,6 +144,9 @@ struct XAesGcmKeyDerivationTestVector {
 using BaseXAesGcmTest = TestWithParam<XAesGcmKeyDerivationTestVector>;
 
 TEST_P(BaseXAesGcmTest, DeriveWithKnownTestVectors) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const XAesGcmKeyDerivationTestVector& test_case = GetParam();
   absl::StatusOr<XAesGcmKey> key =
       CreateKey(test::HexDecodeOrDie(test_case.base_hex_key), kDefaultSaltSize);

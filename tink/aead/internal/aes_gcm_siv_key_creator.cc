@@ -18,10 +18,12 @@
 #include <optional>
 #include <utility>
 
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/aead/aes_gcm_siv_key.h"
 #include "tink/aead/aes_gcm_siv_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -34,6 +36,7 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Key>> CreateAesGcmSivKey(
     const AesGcmSivParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   absl::StatusOr<SecretData> key_bytes =
       subtle::Random::GetRandomKeyBytes(parameters.KeySizeInBytes());
   if (!key_bytes.ok()) {

@@ -21,7 +21,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -67,6 +66,7 @@
 #include "tink/private_key.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/errors.h"
 #include "tink/util/keyset_util.h"
 #include "tink/util/secret_data.h"
@@ -176,7 +176,7 @@ absl::StatusOr<std::unique_ptr<Key>> ParseKey(
 absl::StatusOr<internal::ProtoKeySerialization> SerializeLegacyKey(
     const Key& key) {
   const internal::LegacyProtoKey* proto_key =
-      dynamic_cast<const internal::LegacyProtoKey*>(&key);
+      DynamicCast<const internal::LegacyProtoKey*>(&key);
   if (proto_key == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Failed to serialize legacy proto key.");
@@ -492,10 +492,9 @@ KeysetHandle::ReadWithAssociatedData(
     return absl::Status(absl::StatusCode::kInternal,
                         "Error converting keyset proto into key entries.");
   }
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations_map;
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations_map;
   if (!monitoring_annotations.empty()) {
-    annotations_map[typeid(internal::LegacyAnnotations)] =
+    annotations_map[GetStaticTypeIndex<internal::LegacyAnnotations>()] =
         std::make_unique<internal::LegacyAnnotations>(
             std::move(monitoring_annotations));
   }
@@ -527,10 +526,9 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> KeysetHandle::ReadNoSecret(
     return absl::Status(absl::StatusCode::kInternal,
                         "Error converting keyset proto into key entries.");
   }
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations_map;
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations_map;
   if (!monitoring_annotations.empty()) {
-    annotations_map[typeid(internal::LegacyAnnotations)] =
+    annotations_map[GetStaticTypeIndex<internal::LegacyAnnotations>()] =
         std::make_unique<internal::LegacyAnnotations>(
             std::move(monitoring_annotations));
   }
@@ -575,10 +573,9 @@ absl::Status KeysetHandle::WriteNoSecret(KeysetWriter* writer) const {
 absl::StatusOr<std::unique_ptr<KeysetHandle>> KeysetHandle::GenerateNew(
     const KeyTemplate& key_template, const KeyGenConfiguration& config,
     absl::flat_hash_map<std::string, std::string> monitoring_annotations) {
-  absl::flat_hash_map<std::type_index, std::unique_ptr<Annotations>>
-      annotations_map;
+  absl::flat_hash_map<TypeIndex, std::unique_ptr<Annotations>> annotations_map;
   if (!monitoring_annotations.empty()) {
-    annotations_map[typeid(internal::LegacyAnnotations)] =
+    annotations_map[GetStaticTypeIndex<internal::LegacyAnnotations>()] =
         std::make_unique<internal::LegacyAnnotations>(
             std::move(monitoring_annotations));
   }
@@ -651,7 +648,35 @@ KeysetHandle::GetPublicKeysetHandle(const KeyGenConfiguration& config) const {
     const Keyset::Key& key = keyset_->key(i);
     const Entry& entry = (*this)[i];
     const PrivateKey* private_key =
-        dynamic_cast<const PrivateKey*>(entry.GetKey().get());
+        DynamicCast<const PrivateKey*>(entry.GetKey().get());
+    // Keysets loaded without a config only consult the global serialization
+    // registry and may hold `LegacyProtoKey` entries. Reparse them with
+    // `config`'s `SerializationRegistry` so `PrivateKey::GetPublicKey()` works
+    // without legacy `KeyTypeManager`s in `config`.
+    std::unique_ptr<Key> parsed_key;
+    if (private_key == nullptr &&
+        !internal::KeyGenConfigurationImpl::IsInGlobalRegistryMode(config)) {
+      if (const internal::LegacyProtoKey* legacy_key =
+              DynamicCast<const internal::LegacyProtoKey*>(
+                  entry.GetKey().get());
+          legacy_key != nullptr) {
+        ABSL_ASSIGN_OR_RETURN(
+            const internal::SerializationRegistry* registry,
+            internal::KeyGenConfigurationImpl::GetSerializationRegistry(
+                config));
+        ABSL_ASSIGN_OR_RETURN(
+            const internal::ProtoKeySerialization& serialization,
+            legacy_key->Serialization(InsecureSecretKeyAccess::Get()));
+        absl::StatusOr<std::unique_ptr<Key>> reparsed =
+            registry->ParseKey(serialization, InsecureSecretKeyAccess::Get());
+        if (reparsed.ok()) {
+          parsed_key = *std::move(reparsed);
+          private_key = DynamicCast<const PrivateKey*>(parsed_key.get());
+        } else if (reparsed.status().code() != absl::StatusCode::kNotFound) {
+          return reparsed.status();
+        }
+      }
+    }
     if (private_key != nullptr) {
       ABSL_ASSIGN_OR_RETURN(KeyStatusType key_status,
                             internal::ToKeyStatusType(entry.GetStatus()));
@@ -808,7 +833,7 @@ KeysetHandle::GetLegacyAnnotations() const {
 }
 
 absl::StatusOr<void*> KeysetHandle::GetPrimitiveVoid(
-    const Configuration& config, std::type_index type_index) const {
+    const Configuration& config, TypeIndex type_index) const {
   if (internal::ConfigurationImpl::IsInGlobalRegistryMode(config)) {
     return internal::RegistryImpl::GlobalInstance().WrapKeyset(
         *keyset_, GetLegacyAnnotations(), type_index);
@@ -824,7 +849,14 @@ absl::StatusOr<void*> KeysetHandle::GetPrimitiveVoid(
   if (!wrapper.ok()) {
     return wrapper.status();
   }
-  return (*wrapper)->WrapVoid(*keyset_, GetLegacyAnnotations());
+  std::vector<const Key*> keys;
+  if (entries_.size() == static_cast<size_t>(keyset_->key_size())) {
+    keys.reserve(entries_.size());
+    for (const std::shared_ptr<const Entry>& entry : entries_) {
+      keys.push_back(entry->GetKey().get());
+    }
+  }
+  return (*wrapper)->WrapVoid(*keyset_, keys, GetLegacyAnnotations());
 }
 
 }  // namespace tink

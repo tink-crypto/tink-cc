@@ -29,9 +29,12 @@
 #include "tink/aead/chacha20_poly1305_parameters.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/chacha20_poly1305_test_vectors.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -53,7 +56,10 @@ struct TestCase {
 using ChaCha20Poly1305KeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest, CreateKeyWorks) {
-  const auto* expected_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetParam().test_vector.aead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -62,7 +68,7 @@ TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* chacha20_poly1305_key =
-      dynamic_cast<const ChaCha20Poly1305Key*>(key->get());
+      DynamicCast<const ChaCha20Poly1305Key*>(key->get());
   ASSERT_NE(chacha20_poly1305_key, nullptr);
   EXPECT_THAT(chacha20_poly1305_key->GetIdRequirement(),
               Eq(expected_key->GetIdRequirement()));
@@ -74,7 +80,10 @@ TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest,
        CreateKeyTwiceYieldsDifferentKeys) {
-  const auto* expected_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetParam().test_vector.aead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -90,7 +99,10 @@ TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest,
 
 TEST_P(ChaCha20Poly1305KeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
-  const auto* expected_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetParam().test_vector.aead_key.get());
   ASSERT_NE(expected_key, nullptr);
   KeyGenConfiguration key_creator_config;
@@ -124,7 +136,10 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<TestCase>& info) { return info.param.name; });
 
 TEST(ChaCha20Poly1305KeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
-  const auto* tink_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* tink_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetChaCha20Poly1305TestVector(ChaCha20Poly1305Parameters::Variant::kTink)
           .aead_key.get());
   ASSERT_NE(tink_key, nullptr);
@@ -135,7 +150,10 @@ TEST(ChaCha20Poly1305KeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
 
 TEST(ChaCha20Poly1305KeyCreatorTest,
      CreateKeyCrunchyWithoutIdRequirementFails) {
-  const auto* crunchy_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* crunchy_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetChaCha20Poly1305TestVector(
           ChaCha20Poly1305Parameters::Variant::kCrunchy)
           .aead_key.get());
@@ -146,13 +164,27 @@ TEST(ChaCha20Poly1305KeyCreatorTest,
 }
 
 TEST(ChaCha20Poly1305KeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
-  const auto* no_prefix_key = dynamic_cast<const ChaCha20Poly1305Key*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* no_prefix_key = DynamicCast<const ChaCha20Poly1305Key*>(
       GetChaCha20Poly1305TestVector(
           ChaCha20Poly1305Parameters::Variant::kNoPrefix)
           .aead_key.get());
   ASSERT_NE(no_prefix_key, nullptr);
   EXPECT_THAT(CreateChaCha20Poly1305Key(no_prefix_key->GetParameters(), 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(ChaCha20Poly1305KeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  const auto* tink_key = DynamicCast<const ChaCha20Poly1305Key*>(
+      GetChaCha20Poly1305TestVector(ChaCha20Poly1305Parameters::Variant::kTink)
+          .aead_key.get());
+  ASSERT_NE(tink_key, nullptr);
+  EXPECT_THAT(CreateChaCha20Poly1305Key(tink_key->GetParameters(),
+                                        tink_key->GetIdRequirement()),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

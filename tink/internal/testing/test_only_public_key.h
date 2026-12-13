@@ -30,6 +30,7 @@
 #include "tink/key.h"
 #include "tink/partial_key_access_token.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -76,6 +77,9 @@ class TestOnlyPublicKey final : public Key {
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Key);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30023);
+
   TestOnlyPublicKey(const TestOnlyAsymmetricParameters& parameters,
                     absl::string_view public_key_bytes,
                     absl::optional<int> id_requirement,

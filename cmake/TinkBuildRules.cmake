@@ -26,7 +26,8 @@
 #   TINK_MODULE name used to build more descriptive names and for namespaces.
 #   TINK_GENFILE_DIR generated content root, such pb.{cc,h} files.
 #   TINK_INCLUDE_DIRS list of global include paths.
-#   TINK_CXX_STANDARD C++ standard to enforce, 11 for now.
+#   TINK_CXX_STANDARD C++ standard to enforce; defaults to 17 (or
+#     CMAKE_CXX_STANDARD when CMAKE_CXX_STANDARD_REQUIRED is ON).
 #   TINK_BUILD_TESTS enables building tests (requires TINK_BUILD_TESTONLY).
 #   TINK_BUILD_TESTONLY enables building test-only helper libraries.
 #   TINK_ENABLE_INSTALL enables installation and package export.
@@ -196,7 +197,14 @@ function(_tink_target_link_merged_library)
                        ))
   else()
     # Other systems either have GNU ar or LLVM ar, both of which support
-    # `-M` MRI scripts.
+    # `-M` MRI scripts. Prefer the compiler's LTO-aware archiver (`gcc-ar` /
+    # `llvm-ar`) when available so static archives built with
+    # CMAKE_INTERPROCEDURAL_OPTIMIZATION preserve their LTO symbol index.
+    set(merge_ar "${CMAKE_AR}")
+    if(NOT ANDROID AND CMAKE_CXX_COMPILER_AR
+       AND NOT CMAKE_CXX_COMPILER_AR MATCHES "-NOTFOUND$")
+      set(merge_ar "${CMAKE_CXX_COMPILER_AR}")
+    endif()
     set(mri "${PROJECT_BINARY_DIR}/merge_${arg_TARGET}_$<CONFIG>.mri")
     string(CONCAT mri_content
            "CREATE $<TARGET_FILE:${arg_TARGET}>.merged\n"
@@ -207,7 +215,7 @@ function(_tink_target_link_merged_library)
     file(GENERATE OUTPUT "${mri}" CONTENT "${mri_content}")
     add_custom_command(TARGET ${arg_TARGET}
                        POST_BUILD COMMAND
-                       "${CMAKE_AR}"
+                       "${merge_ar}"
                          -M < "\"${mri}\"" &&
                        "\"${CMAKE_COMMAND}\"" -E rename
                          "\"$<TARGET_FILE:${arg_TARGET}>.merged\""
@@ -696,7 +704,7 @@ function(tink_cc_test)
   set(test_args "")
   # Make benchmarks run faster by default. Can always override via e.g.
   # `ctest -V -R 'benchmark'-- --benchmark_min_time=1s`.
-  if("benchmark::benchmark" IN_LIST arg_DEPS)
+  if("benchmark::benchmark_main" IN_LIST arg_DEPS)
     list(APPEND test_args "--benchmark_min_time=0.01s")
   endif()
 

@@ -23,6 +23,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
 #include "tink/prf/hkdf_prf_key.h"
@@ -35,6 +36,7 @@ namespace internal {
 
 absl::StatusOr<std::unique_ptr<Key>> CreateHkdfPrfKey(
     const HkdfPrfParameters& parameters, std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   if (id_requirement.has_value()) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Cannot create key with ID requirement for parameters "

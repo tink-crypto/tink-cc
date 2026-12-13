@@ -16,7 +16,7 @@
 
 module(
     name = "tink_cc",
-    version = "2.9.2",
+    version = "3.0.0",
 )
 
 bazel_dep(name = "rules_shell", version = "0.8.0")
@@ -50,7 +50,7 @@ bazel_dep(
 )
 bazel_dep(
     name = "boringssl",
-    version = "0.20261105.0",
+    version = "0.20261208.0",
 )
 bazel_dep(
     name = "abseil-cpp",

@@ -29,6 +29,7 @@
 #include "tink/hybrid/internal/testing/ecies_aead_hkdf_test_vectors.h"
 #include "tink/hybrid/internal/testing/hybrid_test_vectors.h"
 #include "tink/hybrid_decrypt.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -53,7 +54,7 @@ INSTANTIATE_TEST_SUITE_P(CreateEciesHybridDecryptTests,
 
 TEST_P(CreateEciesHybridDecryptTestWithVectors, DecryptTestVectors) {
   const HybridTestVector& test_vector = GetParam();
-  const auto* ecies_private_key = dynamic_cast<const EciesPrivateKey*>(
+  const auto* ecies_private_key = DynamicCast<const EciesPrivateKey*>(
       test_vector.hybrid_private_key.get());
   ASSERT_THAT(ecies_private_key, NotNull());
 
@@ -69,7 +70,7 @@ TEST_P(CreateEciesHybridDecryptTestWithVectors, DecryptTestVectors) {
 TEST_P(CreateEciesHybridDecryptTestWithVectors,
        DecryptModifiedCiphertextFails) {
   const HybridTestVector& test_vector = GetParam();
-  const auto* ecies_private_key = dynamic_cast<const EciesPrivateKey*>(
+  const auto* ecies_private_key = DynamicCast<const EciesPrivateKey*>(
       test_vector.hybrid_private_key.get());
   ASSERT_THAT(ecies_private_key, NotNull());
 

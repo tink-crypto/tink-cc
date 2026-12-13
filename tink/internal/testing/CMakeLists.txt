@@ -28,8 +28,8 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::restricted_data
     tink::internal::proto_key_serialization
-    tink::internal::tink_proto_structs
     tink::util::test_matchers
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(
@@ -108,10 +108,10 @@ tink_cc_library(
     tink::core::ec_point
     tink::core::insecure_secret_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::internal::ec_util
     tink::internal::util
     tink::subtle::common_enums
-    tink::util::secret_data
     tink::util::test_util
   TESTONLY
 )
@@ -169,6 +169,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::internal::internal_insecure_secret_key_access
     tink::internal::key_parser
@@ -207,6 +208,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_wrapper
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
@@ -237,6 +239,7 @@ tink_cc_library(
     tink::core::template_util
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::subtle::random
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
@@ -258,13 +261,15 @@ tink_cc_test(
     absl::string_view
     tink::core::aead
     tink::core::configuration
-    tink::core::key_gen_configuration
+    tink::core::key_type_manager
     tink::core::keyset_handle
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::registry
+    tink::core::rtti
     tink::aead::aead_wrapper
+    tink::config::global_registry
     tink::internal::configuration_impl
-    tink::internal::key_gen_configuration_impl
     tink::signature::public_key_sign_wrapper
     tink::signature::public_key_verify_wrapper
     tink::proto::test_only_key_cc_proto
@@ -293,6 +298,7 @@ tink_cc_test(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
     tink::internal::mutable_serialization_registry
@@ -322,6 +328,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::restricted_data
+    tink::core::rtti
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::serialization
@@ -346,4 +353,23 @@ tink_cc_test(
     tink::internal::serialization
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto
+)
+
+tink_cc_library(
+  NAME scoped_fips_restriction
+  SRCS
+    scoped_fips_restriction.h
+  DEPS
+    tink::internal::fips_utils
+  TESTONLY
+)
+
+tink_cc_test(
+  NAME scoped_fips_restriction_test
+  SRCS
+    scoped_fips_restriction_test.cc
+  DEPS
+    tink::internal::testing::scoped_fips_restriction
+    GTest::gmock
+    tink::internal::fips_utils
 )

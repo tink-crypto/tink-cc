@@ -24,9 +24,12 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_key.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_parameters.h"
 #include "tink/streamingaead/internal/testing/aes_gcm_hkdf_streaming_test_vectors.h"
@@ -47,7 +50,10 @@ using AesGcmHkdfStreamingKeyCreatorParameterizedTest =
     TestWithParam<StreamingAeadTestVector>;
 
 TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -56,7 +62,7 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
   ASSERT_THAT(key, IsOk());
 
   const auto* streaming_key =
-      dynamic_cast<const AesGcmHkdfStreamingKey*>(key->get());
+      DynamicCast<const AesGcmHkdfStreamingKey*>(key->get());
   ASSERT_NE(streaming_key, nullptr);
   EXPECT_THAT(streaming_key->GetIdRequirement(), Eq(std::nullopt));
   EXPECT_THAT(streaming_key->GetParameters(),
@@ -65,7 +71,10 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest,
        CreateKeyTwiceYieldsDifferentKeys) {
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
 
@@ -81,7 +90,10 @@ TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest,
 
 TEST_P(AesGcmHkdfStreamingKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetParam().streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
   KeyGenConfiguration key_creator_config;
@@ -102,11 +114,24 @@ INSTANTIATE_TEST_SUITE_P(AesGcmHkdfStreamingKeyCreatorParameterizedTests,
                          ValuesIn(CreateAesGcmHkdfStreamingTestVectors()));
 
 TEST(AesGcmHkdfStreamingKeyCreatorTest, CreateKeyWithIdRequirementFails) {
-  const auto* expected_key = dynamic_cast<const AesGcmHkdfStreamingKey*>(
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
       GetAesGcmHkdfStreamingTestVector(32).streamingaead_key.get());
   ASSERT_NE(expected_key, nullptr);
   EXPECT_THAT(CreateAesGcmHkdfStreamingKey(expected_key->GetParameters(), 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesGcmHkdfStreamingKeyCreatorTest, CreateKeyFailsInFipsOnlyMode) {
+  ScopedFipsRestriction fips_restriction;
+  const auto* expected_key = DynamicCast<const AesGcmHkdfStreamingKey*>(
+      GetAesGcmHkdfStreamingTestVector(32).streamingaead_key.get());
+  ASSERT_NE(expected_key, nullptr);
+  EXPECT_THAT(
+      CreateAesGcmHkdfStreamingKey(expected_key->GetParameters(), std::nullopt),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

@@ -22,6 +22,7 @@
 #include "absl/status/statusor.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/parameters.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -58,6 +59,9 @@ class TestOnlyAsymmetricParameters final : public Parameters {
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(Parameters);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30022);
+
   explicit TestOnlyAsymmetricParameters(Variant variant) : variant_(variant) {}
 
   Variant variant_;

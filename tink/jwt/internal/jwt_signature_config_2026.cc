@@ -31,8 +31,6 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/jwt/internal/jwt_ecdsa_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_ecdsa_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_ecdsa_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_ml_dsa_proto_serialization_impl.h"
 #include "tink/jwt/internal/jwt_ml_dsa_signer.h"
 #include "tink/jwt/internal/jwt_ml_dsa_verifier.h"
@@ -43,11 +41,7 @@
 #include "tink/jwt/internal/jwt_public_key_verify_internal.h"
 #include "tink/jwt/internal/jwt_public_key_verify_wrapper.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/jwt/internal/jwt_rsa_ssa_pss_proto_serialization_impl.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_sign_key_manager.h"
-#include "tink/jwt/internal/jwt_rsa_ssa_pss_verify_key_manager.h"
 #include "tink/jwt/jwt_ecdsa_parameters.h"
 #include "tink/jwt/jwt_ecdsa_private_key.h"
 #include "tink/jwt/jwt_ecdsa_proto_serialization.h"
@@ -699,12 +693,6 @@ absl::Status AddJwtSignature2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  status = internal::ConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<JwtEcdsaSignKeyManager>(),
-      std::make_unique<JwtEcdsaVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
 
   // JWT RSA SSA PKCS1.
   status = RegisterJwtRsaSsaPkcs1ProtoSerialization();
@@ -725,13 +713,6 @@ absl::Status AddJwtSignature2026(Configuration& config) {
     return status;
   }
 
-  status = internal::ConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<JwtRsaSsaPkcs1SignKeyManager>(),
-      std::make_unique<JwtRsaSsaPkcs1VerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-
   // JWT RSA SSA PSS.
   status = RegisterJwtRsaSsaPssProtoSerialization();
   if (!status.ok()) {
@@ -747,13 +728,6 @@ absl::Status AddJwtSignature2026(Configuration& config) {
   status = internal::ConfigurationImpl::AddPrimitiveGetter<
       JwtPublicKeyVerifyInternal, JwtRsaSsaPssPublicKey>(
       NewJwtRsaSsaPssVerifyInternal, config);
-  if (!status.ok()) {
-    return status;
-  }
-
-  status = internal::ConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<JwtRsaSsaPssSignKeyManager>(),
-      std::make_unique<JwtRsaSsaPssVerifyKeyManager>(), config);
   if (!status.ok()) {
     return status;
   }

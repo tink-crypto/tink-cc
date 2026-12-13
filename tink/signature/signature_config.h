@@ -18,6 +18,7 @@
 #define TINK_SIGNATURE_SIGNATURE_CONFIG_H_
 
 #include "absl/base/macros.h"
+#include "absl/status/status.h"
 #include "tink/util/status.h"
 #include "proto/config.pb.h"
 

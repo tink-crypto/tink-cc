@@ -27,14 +27,11 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead/aes_gcm_parameters.h"
-#include "tink/aead/kms_aead_key_manager.h"
-#include "tink/aead/kms_envelope_aead_key_manager.h"
 #include "tink/aead/legacy_kms_aead_key.h"
 #include "tink/aead/legacy_kms_aead_parameters.h"
 #include "tink/aead/legacy_kms_envelope_aead_key.h"
 #include "tink/aead/legacy_kms_envelope_aead_parameters.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 
@@ -84,19 +81,6 @@ std::shared_ptr<const Key> CreateLegacyKmsEnvelopeAeadTestKey(
       LegacyKmsEnvelopeAeadKey::Create(*params, id_requirement);
   ABSL_CHECK_OK(key);
   return std::make_shared<LegacyKmsEnvelopeAeadKey>(*key);
-}
-
-TEST(KmsAeadKeyGenV0Test, KeyManagers) {
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddKmsAeadKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  EXPECT_THAT((*key_gen_store)->Get(KmsAeadKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*key_gen_store)->Get(KmsEnvelopeAeadKeyManager().get_key_type()),
-              IsOk());
 }
 
 struct NamedKmsAeadKey {

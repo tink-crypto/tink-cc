@@ -16,34 +16,67 @@
 
 #include "tink/daead/internal/config_2026.h"
 
-#include "absl/memory/memory.h"
+#include <memory>
+
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
+#include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "tink/configuration.h"
+#include "tink/daead/aes_siv_key.h"
 #include "tink/daead/aes_siv_key_manager.h"
+#include "tink/daead/aes_siv_parameters.h"
+#include "tink/daead/aes_siv_proto_serialization.h"
 #include "tink/daead/deterministic_aead_wrapper.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
+#include "tink/daead/subtle/create_aes_siv_deterministic_aead.h"
+#include "tink/deterministic_aead.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/util/status.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
+namespace {
+
+// We only allow 64-byte keys for AES-SIV (see
+// https://developers.google.com/tink/deterministic-aead).
+constexpr int kAesSivKeySizeInBytes = 64;
+
+absl::StatusOr<std::unique_ptr<DeterministicAead>> CreateAesSivPrimitive(
+    const AesSivKey& key) {
+  if (key.GetParameters().KeySizeInBytes() != kAesSivKeySizeInBytes) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Invalid key size: ", key.GetParameters().KeySizeInBytes(),
+        " bytes; valid keys must have ", kAesSivKeySizeInBytes, " bytes."));
+  }
+  return subtle::CreateAesSivDeterministicAead(key);
+}
+
+}  // namespace
 
 absl::Status AddDeterministicAead2026(Configuration& config) {
   ABSL_ASSIGN_OR_RETURN(SerializationRegistry * serialization_registry,
                         ConfigurationImpl::GetSerializationRegistry(config));
   ABSL_RETURN_IF_ERROR(
       RegisterAesSivProtoSerializationWithRegistry(*serialization_registry));
+  ABSL_RETURN_IF_ERROR(RegisterAesSivProtoSerialization());
 
   absl::Status status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<DeterministicAeadWrapper>(), config);
+      std::make_unique<DeterministicAeadWrapper>(), config,
+      PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
 
-  return ConfigurationImpl::AddKeyTypeManager(
+  status = ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesSivKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
+  return ConfigurationImpl::AddPrimitiveGetter<DeterministicAead, AesSivKey>(
+      CreateAesSivPrimitive, config);
 }
 
 }  // namespace internal

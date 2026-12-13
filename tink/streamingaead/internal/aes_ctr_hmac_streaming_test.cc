@@ -28,6 +28,7 @@
 #include "absl/status/statusor.h"
 #include "tink/input_stream.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/rtti.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/internal/testing/aes_ctr_hmac_streaming_test_vectors.h"
@@ -58,7 +59,7 @@ TEST_P(AesCtrHmacStreamingTest, DecryptTestVectors) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesCtrHmacStreamingKey*>(
+  const auto* key = DynamicCast<const AesCtrHmacStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -85,7 +86,7 @@ TEST_P(AesCtrHmacStreamingTest, EncryptThenDecrypt) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
   const StreamingAeadTestVector& param = GetParam();
-  const auto* key = dynamic_cast<const AesCtrHmacStreamingKey*>(
+  const auto* key = DynamicCast<const AesCtrHmacStreamingKey*>(
       param.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 
@@ -105,7 +106,7 @@ TEST(AesCtrHmacStreamingTest, FipsOnly) {
   }
   const StreamingAeadTestVector& test_vector =
       GetAesCtrHmacStreamingTestVector(16);
-  const auto* key = dynamic_cast<const AesCtrHmacStreamingKey*>(
+  const auto* key = DynamicCast<const AesCtrHmacStreamingKey*>(
       test_vector.streamingaead_key.get());
   ASSERT_THAT(key, NotNull());
 

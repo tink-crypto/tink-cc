@@ -47,6 +47,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -306,6 +307,27 @@ TEST(TestOnlySymmetricKeyTest, KeysWithDifferentIdRequirementsAreNotEqual) {
   EXPECT_THAT(*key1 != *key2, IsTrue());
 }
 
+TEST(TestOnlySymmetricKeyTest, KeyIsNotEqualToPublicKey) {
+  absl::StatusOr<TestOnlyParameters> symmetric_parameters =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(symmetric_parameters, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> symmetric_key =
+      TestOnlySymmetricKey::Create(
+          *symmetric_parameters,
+          RestrictedData("key", InsecureSecretKeyAccess::Get()), kKeyId,
+          GetPartialKeyAccess());
+  ASSERT_THAT(symmetric_key, IsOk());
+  absl::StatusOr<TestOnlyAsymmetricParameters> asymmetric_parameters =
+      TestOnlyAsymmetricParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(asymmetric_parameters, IsOk());
+  absl::StatusOr<TestOnlyPublicKey> public_key = TestOnlyPublicKey::Create(
+      *asymmetric_parameters, "key", kKeyId, GetPartialKeyAccess());
+  ASSERT_THAT(public_key, IsOk());
+
+  EXPECT_THAT(*symmetric_key == *public_key, Eq(false));
+  EXPECT_THAT(*symmetric_key != *public_key, IsTrue());
+}
+
 TEST(TestOnlySymmetricKeyTest, GenerateFromParametersAndGetPrimitive) {
   ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
   KeyGenConfiguration key_gen_config;
@@ -332,7 +354,7 @@ TEST(TestOnlySymmetricKeyTest, GenerateFromParametersAndGetPrimitive) {
   ASSERT_THAT(handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(1));
   const TestOnlySymmetricKey* key =
-      dynamic_cast<const TestOnlySymmetricKey*>((*handle)[0].GetKey().get());
+      DynamicCast<const TestOnlySymmetricKey*>((*handle)[0].GetKey().get());
   ASSERT_THAT(key, NotNull());
   EXPECT_THAT(key->GetKeyBytes(GetPartialKeyAccess()).size(),
               Eq(kTestOnlyKeySizeInBytes));

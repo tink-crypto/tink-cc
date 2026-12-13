@@ -28,6 +28,7 @@
 #include "absl/base/nullability.h"
 #include "absl/base/thread_annotations.h"
 #include "absl/container/flat_hash_map.h"
+#include "absl/log/absl_check.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -67,13 +68,13 @@ class PrimitiveSet {
   class Entry {
    public:
     static absl::StatusOr<std::unique_ptr<Entry<P>>> New(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) {
       return New(std::move(primitive), /*full_primitive=*/nullptr, key_info);
     }
 
     static absl::StatusOr<std::unique_ptr<Entry<P>>> New(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) {
       if (key_info.status() != google::crypto::tink::KeyStatusType::ENABLED) {
@@ -88,9 +89,10 @@ class PrimitiveSet {
       if (!identifier.ok()) {
         return identifier.status();
       }
-      if (primitive == nullptr) {
-        return absl::Status(absl::StatusCode::kInvalidArgument,
-                            "The primitive must be non-null.");
+      if (primitive == nullptr && full_primitive == nullptr) {
+        return absl::Status(
+            absl::StatusCode::kInvalidArgument,
+            "At least one of primitive or full_primitive must be non-null.");
       }
       return absl::WrapUnique(
           new Entry(std::move(primitive), std::move(full_primitive),
@@ -100,7 +102,14 @@ class PrimitiveSet {
 
     bool has_primitive() const { return primitive_ != nullptr; }
 
-    P2& get_primitive() const { return *primitive_; }
+    // Returns the primitive.
+    //
+    // Precondition: `has_primitive()` is true.
+    P2& get_primitive() const {
+      ABSL_CHECK(has_primitive());
+      // NOLINTNEXTLINE(google3-runtime-pointer-nullability*)
+      return *primitive_;
+    }
 
     bool has_full_primitive() const { return full_primitive_ != nullptr; }
 
@@ -108,11 +117,14 @@ class PrimitiveSet {
     //
     // Precondition: `has_full_primitive()` is true.
     P2& get_full_primitive() const {
+      ABSL_CHECK(has_full_primitive());
       // NOLINTNEXTLINE(google3-runtime-pointer-nullability*)
       return *full_primitive_;
     }
 
-    std::unique_ptr<P> ReleasePrimitive() { return std::move(primitive_); }
+    /*absl_nullable - not yet supported*/ std::unique_ptr<P> ReleasePrimitive() {
+      return std::move(primitive_);
+    }
 
     /*absl_nullable - not yet supported*/ std::unique_ptr<P> ReleaseFullPrimitive() {
       return std::move(full_primitive_);
@@ -137,7 +149,7 @@ class PrimitiveSet {
     absl::string_view get_key_type_url() const { return key_type_url_; }
 
    private:
-    Entry(std::unique_ptr<P2> primitive,
+    Entry(/*absl_nullable - not yet supported*/ std::unique_ptr<P2> primitive,
           /*absl_nullable - not yet supported*/ std::unique_ptr<P2> full_primitive,
           const std::string& identifier,
           google::crypto::tink::KeyStatusType status, uint32_t key_id,
@@ -151,7 +163,7 @@ class PrimitiveSet {
           output_prefix_type_(static_cast<uint8_t>(output_prefix_type)),
           key_type_url_(key_type_url) {}
 
-    std::unique_ptr<P> primitive_;
+    /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive_;
     /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive_;
     std::string identifier_;
     uint32_t key_id_;
@@ -191,7 +203,7 @@ class PrimitiveSet {
   }
 
   static absl::StatusOr<Entry<P>*> AddPrimitiveImpl(
-      std::unique_ptr<P> primitive,
+      /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
       /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
       const google::crypto::tink::KeysetInfo::KeyInfo& key_info,
       CiphertextPrefixToPrimitivesMap& primitives,
@@ -217,14 +229,14 @@ class PrimitiveSet {
    public:
     // Adds 'primitive' to this set for the specified 'key'.
     Builder& AddPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) & {
       return AddPrimitive(std::move(primitive), /*full_primitive=*/nullptr,
                           key_info);
     }
 
     Builder&& AddPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) && {
       return std::move(AddPrimitive(std::move(primitive), key_info));
     }
@@ -232,7 +244,7 @@ class PrimitiveSet {
     // Adds 'primitive' and optional 'full_primitive' to this set for the
     // specified 'key'.
     Builder& AddPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) & {
       absl::MutexLock lock(mutex_);
@@ -245,7 +257,7 @@ class PrimitiveSet {
     }
 
     Builder&& AddPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) && {
       return std::move(AddPrimitive(std::move(primitive),
@@ -255,14 +267,14 @@ class PrimitiveSet {
     // Adds 'primitive' to this set for the specified 'key' and marks it
     // primary.
     Builder& AddPrimaryPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) & {
       return AddPrimaryPrimitive(std::move(primitive),
                                  /*full_primitive=*/nullptr, key_info);
     }
 
     Builder&& AddPrimaryPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) && {
       return std::move(AddPrimaryPrimitive(std::move(primitive), key_info));
     }
@@ -270,7 +282,7 @@ class PrimitiveSet {
     // Adds 'primitive' and optional 'full_primitive' to this set for the
     // specified 'key' and marks it primary.
     Builder& AddPrimaryPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) & {
       absl::MutexLock lock(mutex_);
@@ -287,7 +299,7 @@ class PrimitiveSet {
     }
 
     Builder&& AddPrimaryPrimitive(
-        std::unique_ptr<P> primitive,
+        /*absl_nullable - not yet supported*/ std::unique_ptr<P> primitive,
         /*absl_nullable - not yet supported*/ std::unique_ptr<P> full_primitive,
         const google::crypto::tink::KeysetInfo::KeyInfo& key_info) && {
       return std::move(AddPrimaryPrimitive(

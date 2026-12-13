@@ -30,6 +30,7 @@
 #include "tink/core/template_util.h"
 #include "tink/key_manager.h"
 #include "tink/registry.h"
+#include "tink/rtti.h"
 #include "tink/subtle/random.h"
 #include "tink/util/protobuf_helper.h"
 #include "tink/util/status.h"
@@ -61,8 +62,14 @@ using ::testing::Return;
 // with List<PublicPrimitive> in private_key_manager_impl.
 // NOTE: These are outside of the anonymous namespace to allow compiling with
 // MSVC.
-class PrivatePrimitive {};
-class PublicPrimitive {};
+class PrivatePrimitive {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30069);
+};
+class PublicPrimitive {
+ private:
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30070);
+};
 
 namespace {
 
@@ -183,7 +190,7 @@ TEST(PrivateKeyManagerImplTest, GetPublicKeyData) {
           .value();
   ASSERT_THAT(key_data->type_url(), Eq(public_km.get_key_type()));
   EcdsaPublicKey public_key;
-  public_key.ParseFromString(key_data->value());
+  ASSERT_TRUE(public_key.ParseFromString(key_data->value()));
   EXPECT_THAT(public_key.params().encoding(), Eq(EcdsaSignatureEncoding::DER));
 }
 

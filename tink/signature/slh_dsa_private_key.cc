@@ -176,7 +176,7 @@ absl::StatusOr<SlhDsaPrivateKey> SlhDsaPrivateKey::Create(
         internal::ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes[0],
                                                        public_key_size);
 
-        absl::Status status = GetPublicFromPrivate(
+        status = GetPublicFromPrivate(
             parameter_set, public_key_bytes,
             private_key_bytes.Get(InsecureSecretKeyAccess::Get()));
         internal::DfsanClearLabel(&public_key_bytes[0], public_key_size);

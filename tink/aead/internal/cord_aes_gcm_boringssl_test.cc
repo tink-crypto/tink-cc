@@ -42,6 +42,7 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/aes_gcm_boringssl.h"
 #include "tink/util/secret_data.h"
@@ -231,9 +232,11 @@ using CordAesGcmBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CordAesGcmBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(key);
+      CordAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_THAT((*cipher)->Decrypt(absl::Cord(test_vector.ciphertext),
                                  absl::Cord(test_vector.associated_data)),
@@ -242,15 +245,17 @@ TEST_P(CordAesGcmBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(CordAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(key);
+      CordAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   absl::StatusOr<absl::Cord> ciphertext =
       (*cipher)->Encrypt(absl::Cord(test_vector.plaintext),
                          absl::Cord(test_vector.associated_data));
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_TRUE(ciphertext->StartsWith(key.GetOutputPrefix()));
+  EXPECT_TRUE(ciphertext->StartsWith(key->GetOutputPrefix()));
   EXPECT_THAT(
       (*cipher)->Decrypt(*ciphertext, absl::Cord(test_vector.associated_data)),
       IsOkAndHolds(test_vector.plaintext));
@@ -319,9 +324,11 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidKeySizeFails) {
 TEST(CordAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(key);
+      CordAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -337,14 +344,16 @@ TEST(CordAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
 TEST(CordAesGcmBoringSslKeyTest, DecryptWithShortPrefixedCiphertextFails) {
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(key);
+      CordAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
 
-  const size_t min_size = key.GetOutputPrefix().size() +
-                          key.GetParameters().IvSizeInBytes() +
-                          key.GetParameters().TagSizeInBytes();
+  const size_t min_size = key->GetOutputPrefix().size() +
+                          key->GetParameters().IvSizeInBytes() +
+                          key->GetParameters().TagSizeInBytes();
   std::string short_ciphertext(min_size - 1, 'a');
   EXPECT_THAT((*cipher)
                   ->Decrypt(absl::Cord(short_ciphertext),

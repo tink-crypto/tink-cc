@@ -34,6 +34,7 @@ namespace internal {
 // The following key types are supported:
 // - AEAD: AES-CTR-HMAC, AES-GCM, XChaCha20-Poly1305
 // - Deterministic AEAD: AES-SIV
+// - Hybrid: HPKE (X-Wing)
 // - MAC: HMAC
 // - PRF: AES-CMAC-PRF, HKDF-PRF, HMAC-PRF
 // - Signature: ECDSA, Ed25519

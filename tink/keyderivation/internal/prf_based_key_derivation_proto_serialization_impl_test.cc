@@ -52,6 +52,8 @@
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_test_vectors.h"
+#include "tink/hybrid/hpke_parameters.h"
+#include "tink/hybrid/internal/testing/hpke_test_vectors.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
@@ -59,7 +61,6 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/tink_proto_struct_conversions.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/keyderivation/prf_based_key_derivation_key.h"
 #include "tink/keyderivation/prf_based_key_derivation_parameters.h"
@@ -79,6 +80,7 @@
 #include "tink/prf/internal/hmac_prf_test_vectors.h"
 #include "tink/prf/prf_key.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -103,8 +105,6 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::HashType;
 using ::google::crypto::tink::HkdfPrfKeyFormat;
 using ::google::crypto::tink::KeyData;
@@ -112,6 +112,7 @@ using ::google::crypto::tink::KeyTemplate;
 using ::google::crypto::tink::OutputPrefixType;
 using ::google::crypto::tink::PrfBasedDeriverKeyFormat;
 using ::google::crypto::tink::XChaCha20Poly1305KeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsTrue;
@@ -119,6 +120,9 @@ using ::testing::NotNull;
 using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 constexpr absl::string_view kTypeUrl =
     "type.googleapis.com/google.crypto.tink.PrfBasedDeriverKey";
@@ -165,7 +169,7 @@ KeyTemplate ToKeyTemplate(const Parameters& parameters) {
           parameters);
   ABSL_CHECK_OK(serialization);
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ABSL_CHECK_NE(proto_serialization, nullptr);
   return ToProtoKeyTemplate(proto_serialization->GetKeyTemplate());
 }
@@ -176,7 +180,7 @@ KeyData ToKeyData(const Key& key) {
           key, GetInsecureSecretKeyAccessInternal());
   ABSL_CHECK_OK(serialization);
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ABSL_CHECK_NE(proto_serialization, nullptr);
   KeyData key_data;
   key_data.set_type_url(proto_serialization->TypeUrl());
@@ -454,7 +458,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -476,7 +480,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
       proto_serialization->GetKeyTemplate();
@@ -618,7 +622,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -653,7 +657,7 @@ TEST(PrfBasedKeyDerivationProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const auto* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -720,6 +724,12 @@ std::vector<RoundTripTestCase> GetRoundTripTestCases() {
       {"DerivedAesSiv", hkdf_sha256_salt,
        &GetAesSivTestVector(32, AesSivParameters::Variant::kTink)
             .key.GetParameters()},
+      {"DerivedHpkeXWing", hkdf_sha256_salt,
+       &GetHpkeTestVector(HpkeParameters::KemId::kXWing,
+                          HpkeParameters::KdfId::kHkdfSha256,
+                          HpkeParameters::AeadId::kAesGcm128,
+                          HpkeParameters::Variant::kNoPrefix)
+            .hybrid_private_key->GetParameters()},
       {"DerivedHmac", hkdf_sha256_salt,
        &GetHmacTestVector(16, HmacParameters::HashType::kSha256,
                           HmacParameters::Variant::kNoPrefix)

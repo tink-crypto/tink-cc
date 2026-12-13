@@ -17,6 +17,7 @@
 #ifndef TINK_SIGNATURE_ECDSA_PROTO_SERIALIZATION_H_
 #define TINK_SIGNATURE_ECDSA_PROTO_SERIALIZATION_H_
 
+#include "absl/status/status.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/signature/internal/ecdsa_proto_serialization_impl.h"
 #include "tink/util/status.h"

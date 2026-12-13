@@ -29,6 +29,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
@@ -91,7 +92,7 @@ using CreateRsaSsaPssPublicKeySignTestVectorTest =
 TEST_P(CreateRsaSsaPssPublicKeySignTestVectorTest, FreshSignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&
@@ -126,7 +127,7 @@ TEST_P(CreateRsaSsaPssPublicKeySignTestVectorTest,
        FreshSignatureDoesNotVerifyWithDifferentMessage) {
   const internal::SignatureTestVector& param = GetParam();
   const RsaSsaPssPrivateKey* typed_key =
-      dynamic_cast<const RsaSsaPssPrivateKey*>(
+      DynamicCast<const RsaSsaPssPrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() &&

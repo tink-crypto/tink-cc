@@ -35,6 +35,7 @@
 #include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
+#include "tink/rtti.h"
 #include "tink/subtle/aead_test_util.h"
 #include "tink/subtle/aes_ctr_boringssl.h"
 #include "tink/subtle/encrypt_then_authenticate.h"
@@ -336,9 +337,10 @@ TEST(AesCtrHmacAeadKeyManagerTest, DeriveKeyNotEnoughRandomnessForHmacKey) {
 
 TEST_P(AesCtrHmacAeadKeyManagerTestVectorTest, DecryptAead) {
   const internal::AeadTestVector& test_vector = GetParam();
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
-  if (key.GetParameters().GetAesKeySizeInBytes() == 24) {
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     GTEST_SKIP() << "24-byte AES keys are not supported by KeyManager";
   }
   ASSERT_THAT(RegisterAesCtrHmacAeadProtoSerialization(), IsOk());

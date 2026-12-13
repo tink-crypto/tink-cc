@@ -250,6 +250,7 @@ tink_cc_library(
     absl::strings
     absl::span
     tink::core::input_stream
+    tink::internal::safe_stringops
     tink::internal::secret_buffer
 )
 
@@ -430,13 +431,13 @@ tink_cc_test(
   DEPS
     tink::util::input_stream_util
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::util::status
     tink::util::test_matchers
     GTest::gmock
     absl::memory
     absl::status
     absl::status_matchers
+    tink::core::secret_data
 )
 
 tink_cc_library(
@@ -539,6 +540,7 @@ tink_cc_test(
     tink::util::test_matchers
     tink::util::test_util
     GTest::gmock
+    absl::absl_check
     absl::status_matchers
     tink::core::aead
     tink::core::keyset_handle

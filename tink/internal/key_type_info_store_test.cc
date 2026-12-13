@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <typeindex>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -38,6 +37,7 @@
 #include "tink/key_manager.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
@@ -128,6 +128,9 @@ class FakeAeadKeyTypeManager
   }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30028);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.AesGcmKey";
 };
@@ -284,6 +287,9 @@ class OtherTestOnlyPublicKeyTypeManager : public TestOnlyPublicKeyTypeManager {
   const std::string& get_key_type() const override { return key_type_; }
 
  private:
+  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(TestOnlyPublicKeyTypeManager);
+  TINK_INTERNAL_RTTI_SET_TYPE_ID(30078);
+
   const std::string key_type_ =
       "type.googleapis.com/google.crypto.tink.OtherTestOnlyPublicKey";
 };
@@ -474,7 +480,7 @@ TEST(KeyTypeInfoStoreInfoTest, KeyTypeManager) {
       /*new_key_allowed=*/false);
 
   EXPECT_EQ(info.key_manager_type_index(),
-            std::type_index(typeid(FakeAeadKeyTypeManager)));
+            GetStaticTypeIndex<FakeAeadKeyTypeManager>());
   EXPECT_EQ(info.public_key_type_manager_type_index(), std::nullopt);
 
   EXPECT_EQ(info.new_key_allowed(), false);
@@ -506,9 +512,9 @@ TEST(KeyTypeInfoStoreInfoTest, AsymmetricKeyTypeManagers) {
       /*new_key_allowed=*/false);
 
   EXPECT_EQ(info.key_manager_type_index(),
-            std::type_index(typeid(TestOnlyPrivateKeyTypeManager)));
+            GetStaticTypeIndex<TestOnlyPrivateKeyTypeManager>());
   EXPECT_EQ(info.public_key_type_manager_type_index(),
-            std::type_index(typeid(TestOnlyPublicKeyTypeManager)));
+            GetStaticTypeIndex<TestOnlyPublicKeyTypeManager>());
 
   EXPECT_EQ(info.new_key_allowed(), false);
   info.set_new_key_allowed(true);
@@ -531,7 +537,7 @@ TEST(KeyTypeInfoStoreInfoTest, KeyManager) {
   FakeAeadKeyTypeManager key_type_manager;
   std::unique_ptr<KeyManager<Aead>> manager =
       MakeKeyManager<Aead>(&key_type_manager);
-  std::type_index type_index = std::type_index(typeid(*manager));
+  TypeIndex type_index = GetTypeIndex(*manager);
   KeyTypeInfoStore::Info info(manager.release(),
                               /*new_key_allowed=*/false);
 

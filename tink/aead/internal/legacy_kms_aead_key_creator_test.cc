@@ -30,9 +30,12 @@
 #include "absl/strings/string_view.h"
 #include "tink/aead/legacy_kms_aead_key.h"
 #include "tink/aead/legacy_kms_aead_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -80,13 +83,16 @@ struct TestCase {
 using LegacyKmsAeadKeyCreatorParameterizedTest = TestWithParam<TestCase>;
 
 TEST_P(LegacyKmsAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
 
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateLegacyKmsAeadKey(test_case.parameters, test_case.id_requirement);
   ASSERT_THAT(key, IsOk());
 
-  const auto* kms_key = dynamic_cast<const LegacyKmsAeadKey*>(key->get());
+  const auto* kms_key = DynamicCast<const LegacyKmsAeadKey*>(key->get());
   ASSERT_NE(kms_key, nullptr);
   EXPECT_THAT(kms_key->GetIdRequirement(), Eq(test_case.id_requirement));
   EXPECT_THAT(kms_key->GetParameters(), Eq(test_case.parameters));
@@ -95,6 +101,9 @@ TEST_P(LegacyKmsAeadKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(LegacyKmsAeadKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<LegacyKmsAeadParameters>(
@@ -124,14 +133,27 @@ INSTANTIATE_TEST_SUITE_P(
     [](const TestParamInfo<TestCase>& info) { return info.param.name; });
 
 TEST(LegacyKmsAeadKeyCreatorTest, CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(
       CreateLegacyKmsAeadKey(LegacyKmsAeadTinkParameters(), std::nullopt),
       StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(LegacyKmsAeadKeyCreatorTest, CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreateLegacyKmsAeadKey(LegacyKmsAeadNoPrefixParameters(), 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(LegacyKmsAeadKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateLegacyKmsAeadKey(LegacyKmsAeadTinkParameters(),
+                                     /*id_requirement=*/0x02030400),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

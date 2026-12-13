@@ -30,6 +30,7 @@
 #include "tink/hybrid/ecies_public_key.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/subtle/common_enums.h"
@@ -61,6 +62,7 @@ absl::StatusOr<subtle::EllipticCurveType> EnumsToSubtle(
 absl::StatusOr<std::unique_ptr<crypto::tink::EciesPrivateKey>> CreateEciesKey(
     const crypto::tink::EciesParameters& parameters,
     std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   ABSL_ASSIGN_OR_RETURN(subtle::EllipticCurveType curve_type,
                         EnumsToSubtle(parameters.GetCurveType()));
   ABSL_ASSIGN_OR_RETURN(internal::EcKey ec_key, internal::NewEcKey(curve_type));

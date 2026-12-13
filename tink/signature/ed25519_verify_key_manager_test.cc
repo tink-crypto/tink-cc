@@ -21,18 +21,10 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
-#include "absl/strings/str_cat.h"
+#include "absl/status/statusor.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
-#include "tink/registry.h"
 #include "tink/signature/ed25519_sign_key_manager.h"
-#include "tink/subtle/ed25519_sign_boringssl.h"
-#include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
-#include "tink/util/test_matchers.h"
-#include "tink/util/test_util.h"
 #include "proto/ed25519.pb.h"
 #include "proto/tink.pb.h"
 
@@ -99,18 +91,18 @@ TEST(Ed25519SignKeyManagerTest, Create) {
   Ed25519PublicKeyProto public_key =
       Ed25519SignKeyManager().GetPublicKey(private_key).value();
 
-  auto direct_signer_or = subtle::Ed25519SignBoringSsl::New(SecretData(
-      absl::StrCat(private_key.key_value(), public_key.key_value())));
-  ASSERT_THAT(direct_signer_or, IsOk());
+  auto signer_or =
+      Ed25519SignKeyManager().GetPrimitive<PublicKeySign>(private_key);
+  ASSERT_THAT(signer_or, IsOk());
 
   auto verifier_or =
       Ed25519VerifyKeyManager().GetPrimitive<PublicKeyVerify>(public_key);
   ASSERT_THAT(verifier_or, IsOk());
 
   std::string message = "Some message";
-  EXPECT_THAT(verifier_or.value()->Verify(
-                  direct_signer_or.value()->Sign(message).value(), message),
-              IsOk());
+  absl::StatusOr<std::string> signature = (*signer_or)->Sign(message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT((*verifier_or)->Verify(*signature, message), IsOk());
 }
 
 TEST(Ed25519SignKeyManagerTest, CreateDifferentPrivateKey) {
@@ -119,19 +111,18 @@ TEST(Ed25519SignKeyManagerTest, CreateDifferentPrivateKey) {
   Ed25519PublicKeyProto public_key =
       Ed25519SignKeyManager().GetPublicKey(CreateValidPrivateKey()).value();
 
-  auto direct_signer_or = subtle::Ed25519SignBoringSsl::New(
-      SecretData(absl::StrCat(
-          private_key.key_value(), private_key.public_key().key_value())));
-  ASSERT_THAT(direct_signer_or, IsOk());
+  auto signer_or =
+      Ed25519SignKeyManager().GetPrimitive<PublicKeySign>(private_key);
+  ASSERT_THAT(signer_or, IsOk());
 
   auto verifier_or =
       Ed25519VerifyKeyManager().GetPrimitive<PublicKeyVerify>(public_key);
   ASSERT_THAT(verifier_or, IsOk());
 
   std::string message = "Some message";
-  EXPECT_THAT(verifier_or.value()->Verify(
-                  direct_signer_or.value()->Sign(message).value(), message),
-              Not(IsOk()));
+  absl::StatusOr<std::string> signature = (*signer_or)->Sign(message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT((*verifier_or)->Verify(*signature, message), Not(IsOk()));
 }
 
 }  // namespace

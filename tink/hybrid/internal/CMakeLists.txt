@@ -234,7 +234,6 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::secret_data
-    tink::util::secret_data
     tink::util::test_matchers
 )
 
@@ -272,6 +271,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
@@ -300,6 +300,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
@@ -517,7 +518,7 @@ tink_cc_test(
   DEPS
     tink::hybrid::internal::ecies_proto_serialization_impl
     GTest::gmock
-    absl::check
+    absl::absl_check
     absl::status
     absl::status_macros
     absl::status_matchers
@@ -532,6 +533,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::internal::aes_ctr_hmac_proto_structs
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
@@ -544,7 +546,6 @@ tink_cc_test(
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::subtle::common_enums
     tink::util::enums
     tink::util::test_util
@@ -556,6 +557,7 @@ tink_cc_test(
     tink::proto::ecies_aead_hkdf_cc_proto
     tink::proto::hmac_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
     tink::proto::xchacha20_poly1305_cc_proto
 )
 
@@ -609,6 +611,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
@@ -708,14 +711,10 @@ tink_cc_library(
     tink::hybrid::internal::ecies_key_creator
     tink::hybrid::internal::ecies_proto_serialization_impl
     tink::hybrid::internal::hpke_key_creator
-    tink::hybrid::internal::hpke_private_key_manager
     tink::hybrid::internal::hpke_proto_serialization_impl
-    tink::hybrid::internal::hpke_public_key_manager
     absl::status
     absl::status_macros
     tink::core::key_gen_configuration
-    tink::hybrid::ecies_aead_hkdf_private_key_manager
-    tink::hybrid::ecies_aead_hkdf_public_key_manager
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_proto_serialization
     tink::hybrid::hpke_parameters
@@ -742,6 +741,7 @@ tink_cc_library(
     tink::hybrid::ecies_private_key
     tink::hybrid::ecies_public_key
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::subtle::common_enums
 )
 
@@ -761,7 +761,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -781,6 +783,7 @@ tink_cc_library(
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
     tink::internal::ec_util
+    tink::internal::fips_utils
     tink::internal::mlkem_util
     tink::internal::ssl_unique_ptr
     tink::internal::xwing_util
@@ -802,7 +805,9 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(
@@ -875,6 +880,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::hybrid_decrypt
+    tink::core::rtti
     tink::hybrid::ecies_private_key
     tink::hybrid::internal::testing::ecies_aead_hkdf_test_vectors
     tink::hybrid::internal::testing::hybrid_test_vectors
@@ -919,6 +925,7 @@ tink_cc_test(
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
     tink::core::partial_key_access
+    tink::core::rtti
     tink::hybrid::ecies_parameters
     tink::hybrid::ecies_private_key
     tink::hybrid::ecies_public_key

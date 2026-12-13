@@ -26,6 +26,7 @@
 #include "absl/status/statusor.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/ml_dsa_verify_boringssl.h"
 #include "tink/signature/internal/testing/ml_dsa_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -70,7 +71,7 @@ INSTANTIATE_TEST_SUITE_P(CreateMlDsaSignPrehashTestVectorTests,
 TEST_P(CreateMlDsaSignPrehashTestVectorTest, SignPrehashAndVerifyTestVectors) {
   const SignatureTestVector& test_vector = GetParam();
   ASSERT_TRUE(test_vector.prehash.has_value());
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -94,7 +95,7 @@ TEST_P(CreateMlDsaSignPrehashTestVectorTest, SignPrehashAndVerifyTestVectors) {
 TEST_P(CreateMlDsaSignPrehashTestVectorTest, SignPrehashIsNonDeterministic) {
   const SignatureTestVector& test_vector = GetParam();
   ASSERT_TRUE(test_vector.prehash.has_value());
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -117,7 +118,7 @@ TEST_P(CreateMlDsaSignPrehashTestVectorTest,
        SignPrehashWithInvalidPrefixFails) {
   const SignatureTestVector& test_vector = GetParam();
   ASSERT_TRUE(test_vector.prehash.has_value());
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
   if (!private_key->GetIdRequirement().has_value()) {
@@ -138,7 +139,7 @@ TEST_P(CreateMlDsaSignPrehashTestVectorTest,
 TEST_P(CreateMlDsaSignPrehashTestVectorTest,
        SignPrehashWithInvalidLengthFails) {
   const SignatureTestVector& test_vector = GetParam();
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -158,7 +159,7 @@ TEST(CreateMlDsaSignPrehashSingleTest, FipsModeWithoutBoringCryptoFails) {
 
   const SignatureTestVector& test_vector = GetMlDsaTestVector(
       MlDsaParameters::Instance::kMlDsa65, MlDsaParameters::Variant::kTink);
-  const auto* private_key = dynamic_cast<const MlDsaPrivateKey*>(
+  const auto* private_key = DynamicCast<const MlDsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 

@@ -22,6 +22,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/container/flat_hash_set.h"
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -37,6 +38,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
@@ -267,9 +269,11 @@ subtle::HashType ToSubtleHashType(HashType hash_type) {
 
 RsaSsaPkcs1PrivateKeyProto ToRsaSsaPkcs1PrivateKeyProto(
     const internal::SignatureTestVector& test_vector) {
-  const RsaSsaPkcs1PrivateKey& private_key =
-      dynamic_cast<const RsaSsaPkcs1PrivateKey&>(
-          *test_vector.signature_private_key);
+  const RsaSsaPkcs1PrivateKey* private_key_ptr =
+      DynamicCast<const RsaSsaPkcs1PrivateKey*>(
+          test_vector.signature_private_key.get());
+  ABSL_CHECK(private_key_ptr != nullptr);
+  const RsaSsaPkcs1PrivateKey& private_key = *private_key_ptr;
   const RsaSsaPkcs1PublicKey& public_key = private_key.GetPublicKey();
   RsaSsaPkcs1PrivateKeyProto proto;
   proto.set_version(0);

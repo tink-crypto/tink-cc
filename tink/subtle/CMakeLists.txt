@@ -44,6 +44,7 @@ tink_cc_library(
   SRCS
     ind_cpa_cipher.h
   DEPS
+    absl::statusor
     absl::strings
     tink::util::statusor
 )
@@ -92,18 +93,6 @@ tink_cc_library(
 )
 
 tink_cc_library(
-  NAME ec_util
-  SRCS
-    ec_util.cc
-    ec_util.h
-  DEPS
-    tink::subtle::common_enums
-    absl::core_headers
-    absl::statusor
-    tink::internal::ec_util
-)
-
-tink_cc_library(
   NAME ed25519_sign_boringssl
   SRCS
     ed25519_sign_boringssl.cc
@@ -114,12 +103,12 @@ tink_cc_library(
     absl::statusor
     absl::str_format
     absl::string_view
+    tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::restricted_data
     tink::config::tink_fips
-    tink::internal::ec_util
     tink::internal::fips_utils
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
@@ -134,6 +123,7 @@ tink_cc_library(
     ed25519_verify_boringssl.cc
     ed25519_verify_boringssl.h
   DEPS
+    absl::status
     absl::status_macros
     absl::statusor
     absl::string_view
@@ -168,27 +158,6 @@ tink_cc_library(
     tink::util::secret_data
     tink::util::status
     tink::util::statusor
-)
-
-tink_cc_library(
-  NAME aes_cmac_boringssl
-  SRCS
-    aes_cmac_boringssl.cc
-    aes_cmac_boringssl.h
-  DEPS
-    absl::status
-    absl::status_macros
-    absl::statusor
-    absl::string_view
-    tink::core::insecure_secret_key_access
-    tink::core::mac
-    tink::core::partial_key_access
-    tink::core::restricted_data
-    tink::core::secret_data
-    tink::internal::fips_utils
-    tink::mac::aes_cmac_key
-    tink::mac::aes_cmac_parameters
-    tink::mac::subtle::create_aes_cmac_mac
 )
 
 tink_cc_library(
@@ -230,6 +199,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ecdsa_private_key
     tink::signature::internal::ecdsa_sign_boringssl
+    tink::signature::subtle::create_ecdsa_signer
     tink::util::statusor
 )
 
@@ -248,6 +218,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::ecdsa_public_key
     tink::signature::internal::ecdsa_verify_boringssl
+    tink::signature::subtle::create_ecdsa_verifier
 )
 
 tink_cc_library(
@@ -262,6 +233,7 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::signature::internal::rsa_ssa_pkcs1_sign_boringssl
+    tink::signature::subtle::create_rsa_ssa_pkcs1_signer
     tink::util::statusor
 )
 
@@ -272,6 +244,7 @@ tink_cc_library(
     aes_gcm_boringssl.h
   DEPS
     absl::core_headers
+    absl::status
     absl::status_macros
     absl::statusor
     absl::strings
@@ -367,6 +340,7 @@ tink_cc_library(
   DEPS
     tink::subtle::ind_cpa_cipher
     absl::status
+    absl::statusor
     absl::strings
     tink::core::aead
     tink::core::mac
@@ -414,6 +388,7 @@ tink_cc_library(
     absl::span
     tink::internal::boringssl
     tink::core::secret_data
+    tink::internal::call_with_core_dump_protection
     tink::internal::secret_buffer
     tink::util::secret_data
 )
@@ -469,6 +444,7 @@ tink_cc_library(
     aes_gcm_siv_boringssl.cc
     aes_gcm_siv_boringssl.h
   DEPS
+    absl::status
     absl::status_macros
     absl::statusor
     tink::core::aead
@@ -506,6 +482,7 @@ tink_cc_library(
   SRCS
     stream_segment_decrypter.h
   DEPS
+    absl::status
     tink::util::status
 )
 
@@ -514,6 +491,7 @@ tink_cc_library(
   SRCS
     stream_segment_encrypter.h
   DEPS
+    absl::status
     tink::util::status
 )
 
@@ -558,6 +536,7 @@ tink_cc_library(
     tink::subtle::stream_segment_encrypter
     tink::subtle::streaming_aead_decrypting_stream
     tink::subtle::streaming_aead_encrypting_stream
+    absl::statusor
     absl::strings
     tink::core::input_stream
     tink::core::output_stream
@@ -659,25 +638,6 @@ tink_cc_library(
     tink::util::statusor
 )
 
-tink_cc_library(
-  NAME streaming_mac_impl
-  SRCS
-    streaming_mac_impl.cc
-    streaming_mac_impl.h
-  DEPS
-    absl::status
-    absl::status_macros
-    absl::strings
-    absl::string_view
-    tink::core::output_stream_with_result
-    tink::core::streaming_mac
-    tink::internal::safe_stringops
-    tink::mac::internal::stateful_mac
-    tink::util::secret_data
-    tink::util::status
-    tink::util::statusor
-)
-
 # tests
 
 tink_cc_test(
@@ -694,7 +654,6 @@ tink_cc_test(
     tink::core::secret_data
     tink::config::tink_fips
     tink::internal::secret_buffer
-    tink::util::secret_data
     tink::util::test_util
 )
 
@@ -736,34 +695,6 @@ tink_cc_test(
 )
 
 tink_cc_test(
-  NAME aes_cmac_boringssl_test
-  SRCS
-    aes_cmac_boringssl_test.cc
-  DEPS
-    tink::subtle::aes_cmac_boringssl
-    GTest::gmock
-    absl::absl_check
-    absl::status
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    benchmark::benchmark_main
-    tink::core::insecure_secret_key_access_testonly
-    tink::core::mac
-    tink::core::partial_key_access
-    tink::core::partial_key_access_token
-    tink::core::restricted_data
-    tink::core::secret_data
-    tink::core::secret_key_access_token
-    tink::config::tink_fips
-    tink::mac::aes_cmac_key
-    tink::mac::aes_cmac_parameters
-    tink::mac::internal::aes_cmac_test_vectors
-    tink::util::secret_data
-    tink::util::test_util
-)
-
-tink_cc_test(
   NAME hmac_boringssl_test
   SRCS
     hmac_boringssl_test.cc
@@ -799,6 +730,7 @@ tink_cc_test(
     tink::core::aead
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::aead::internal::wycheproof_aead
@@ -860,15 +792,13 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::strings
-    absl::span
     tink::core::aead
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_data
     tink::aead::aes_eax_key
     tink::aead::aes_eax_parameters
-    tink::aead::internal::aead_from_zero_copy
-    tink::aead::internal::zero_copy_aead
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_eax_test_vectors
     tink::config::tink_fips
@@ -888,6 +818,7 @@ tink_cc_test(
     tink::subtle::random
     GTest::gmock
     absl::status_matchers
+    absl::statusor
     absl::strings
     tink::core::aead
     tink::util::secret_data
@@ -956,6 +887,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -984,6 +916,7 @@ tink_cc_test(
     tink::core::ec_point
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::testing::wycheproof_util
@@ -1011,6 +944,7 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::core::secret_data
     tink::config::tink_fips
     tink::internal::ec_util
@@ -1036,6 +970,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::public_key_verify
+    tink::core::rtti
     tink::config::tink_fips
     tink::internal::ec_util
     tink::internal::fips_utils
@@ -1058,6 +993,7 @@ tink_cc_test(
     absl::statusor
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1080,6 +1016,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::aead
+    tink::core::rtti
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::internal::wycheproof_aead
@@ -1136,6 +1073,7 @@ tink_cc_test(
     absl::status_matchers
     absl::strings
     tink::core::aead
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_key
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::internal::wycheproof_aead
@@ -1248,26 +1186,6 @@ tink_cc_test(
 )
 
 tink_cc_test(
-  NAME streaming_mac_impl_test
-  SRCS
-    streaming_mac_impl_test.cc
-  DEPS
-    tink::subtle::random
-    tink::subtle::streaming_mac_impl
-    tink::subtle::test_util
-    GTest::gmock
-    absl::status
-    absl::status_matchers
-    absl::statusor
-    absl::strings
-    absl::string_view
-    tink::core::output_stream_with_result
-    tink::core::secret_data
-    tink::mac::internal::stateful_mac
-    tink::util::secret_data
-)
-
-tink_cc_test(
   NAME aes_siv_boringssl_benchmark
   SRCS
     aes_siv_boringssl_benchmark.cc
@@ -1296,6 +1214,7 @@ tink_cc_test(
     absl::string_view
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -1320,6 +1239,7 @@ tink_cc_test(
     tink::core::ec_point
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::signature::ecdsa_parameters
@@ -1340,6 +1260,7 @@ tink_cc_test(
     absl::statusor
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1360,6 +1281,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
@@ -1378,6 +1300,7 @@ tink_cc_test(
     absl::statusor
     benchmark::benchmark_main
     tink::core::public_key_sign
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
@@ -1398,6 +1321,7 @@ tink_cc_test(
     benchmark::benchmark_main
     tink::core::public_key_sign
     tink::core::public_key_verify
+    tink::core::rtti
     tink::internal::fips_utils
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key

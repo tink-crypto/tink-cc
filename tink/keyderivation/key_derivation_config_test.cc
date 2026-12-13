@@ -54,6 +54,7 @@
 #include "tink/proto_parameters_format.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/common.pb.h"
 #include "proto/hkdf_prf.pb.h"
 #include "proto/prf_based_deriver.pb.h"
@@ -201,13 +202,13 @@ TEST_F(KeyDerivationConfigTest,
   key_template.set_type_url(kTypeUrl);
   key_template.set_output_prefix_type(
       derived_key_template.output_prefix_type());
-  key_format_proto.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format_proto.SerializeToString(key_template.mutable_value()));
 
   absl::StatusOr<std::unique_ptr<Parameters>> proto_parameters =
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(proto_parameters, IsOk());
   EXPECT_THAT(
-      dynamic_cast<internal::LegacyProtoParameters*>(proto_parameters->get()),
+      DynamicCast<internal::LegacyProtoParameters*>(proto_parameters->get()),
       NotNull());
 
   absl::StatusOr<PrfBasedKeyDerivationParameters> parameters =
@@ -225,7 +226,7 @@ TEST_F(KeyDerivationConfigTest,
       ParseParametersFromProtoFormat(key_template.SerializeAsString());
   ASSERT_THAT(parsed_parameters, IsOk());
   EXPECT_THAT(
-      dynamic_cast<PrfBasedKeyDerivationParameters*>(parsed_parameters->get()),
+      DynamicCast<PrfBasedKeyDerivationParameters*>(parsed_parameters->get()),
       NotNull());
 
   EXPECT_THAT(SerializeParametersToProtoFormat(*parameters), IsOk());
@@ -253,7 +254,7 @@ TEST_F(KeyDerivationConfigTest,
   key_template.set_type_url(kTypeUrl);
   key_template.set_output_prefix_type(
       derived_key_template.output_prefix_type());
-  key_format_proto.SerializeToString(key_template.mutable_value());
+  ASSERT_TRUE(key_format_proto.SerializeToString(key_template.mutable_value()));
 
   // NOTE: No key generation config available yet for PrfBasedDeriver keys.
   ASSERT_THAT(
@@ -265,7 +266,7 @@ TEST_F(KeyDerivationConfigTest,
   ASSERT_THAT(handle, IsOk());
 
   // Fails to parse this key type, so falls back to legacy proto key.
-  EXPECT_THAT(dynamic_cast<const internal::LegacyProtoKey*>(
+  EXPECT_THAT(DynamicCast<const internal::LegacyProtoKey*>(
                   (*handle)->GetPrimary().GetKey().get()),
               NotNull());
 
@@ -296,7 +297,7 @@ TEST_F(KeyDerivationConfigTest,
       KeysetHandle::GenerateNew(key_template, KeyGenConfigGlobalRegistry());
   ASSERT_THAT(handle2, IsOk());
 
-  EXPECT_THAT(dynamic_cast<const PrfBasedKeyDerivationKey*>(
+  EXPECT_THAT(DynamicCast<const PrfBasedKeyDerivationKey*>(
                   (*handle2)->GetPrimary().GetKey().get()),
               NotNull());
 

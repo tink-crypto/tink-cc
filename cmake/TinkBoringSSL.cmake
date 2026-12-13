@@ -33,10 +33,10 @@ include(ExternalProject)
 include(HttpArchive)
 
 set(BORINGSSL_PREFIX "bssl_tink")
-# Release from 2026-11-05.
-set(_tink_boringssl_version "0.20261105.0")
+# Release from 2026-12-08.
+set(_tink_boringssl_version "0.20261208.0")
 set(_tink_boringssl_sha256
-    "2df2b287f3406a3d2f7f51dccb82cffbddf6cf981811e8edcfffe8fbf02c3ac4")
+    "422f8e945310dfb2100521335623739108501440eb2ebdefc0bb68f060a695f6")
 
 # Download and unpack the sources at configure time so the headers and source
 # tree exist before the build starts. The name is Tink-specific because
@@ -114,6 +114,10 @@ set(_tink_boringssl_copied_settings
   CMAKE_C_COMPILER
   CMAKE_CXX_COMPILER
   CMAKE_ASM_COMPILER
+  CMAKE_C_COMPILER_AR
+  CMAKE_CXX_COMPILER_AR
+  CMAKE_C_COMPILER_RANLIB
+  CMAKE_CXX_COMPILER_RANLIB
   CMAKE_C_COMPILER_LAUNCHER
   CMAKE_CXX_COMPILER_LAUNCHER
   CMAKE_ASM_COMPILER_LAUNCHER
@@ -134,6 +138,7 @@ set(_tink_boringssl_copied_settings
   CMAKE_MODULE_LINKER_FLAGS
   CMAKE_SHARED_LINKER_FLAGS
   CMAKE_STATIC_LINKER_FLAGS
+  CMAKE_INTERPROCEDURAL_OPTIMIZATION
   CMAKE_MSVC_RUNTIME_LIBRARY
   # Target platform.
   CMAKE_OSX_SYSROOT

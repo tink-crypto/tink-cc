@@ -29,8 +29,8 @@
 #include "tink/internal/ec_util.h"
 #include "tink/internal/util.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto::tink::internal {
@@ -145,30 +145,36 @@ const EcKeyMap& CreateEcKeyMap() {
       {subtle::EllipticCurveType::NIST_P256,
        internal::EcKey{
            subtle::EllipticCurveType::NIST_P256,
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P256Point().GetX().GetValue(), 32))),
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P256Point().GetY().GetValue(), 32))),
+           std::string(
+               ParseBigIntOrDie(P256Point().GetX().GetValue(), 32)
+                   .AsStringView()),
+           std::string(
+               ParseBigIntOrDie(P256Point().GetY().GetValue(), 32)
+                   .AsStringView()),
            ParseBigIntOrDie(
                P256SecretValue().GetSecret(InsecureSecretKeyAccess::Get()), 32),
        }},
       {subtle::EllipticCurveType::NIST_P384,
        internal::EcKey{
            subtle::EllipticCurveType::NIST_P384,
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P384Point().GetX().GetValue(), 48))),
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P384Point().GetY().GetValue(), 48))),
+           std::string(
+               ParseBigIntOrDie(P384Point().GetX().GetValue(), 48)
+                   .AsStringView()),
+           std::string(
+               ParseBigIntOrDie(P384Point().GetY().GetValue(), 48)
+                   .AsStringView()),
            ParseBigIntOrDie(
                P384SecretValue().GetSecret(InsecureSecretKeyAccess::Get()), 48),
        }},
       {subtle::EllipticCurveType::NIST_P521,
        internal::EcKey{
            subtle::EllipticCurveType::NIST_P521,
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P521Point().GetX().GetValue(), 66))),
-           std::string(util::SecretDataAsStringView(
-               ParseBigIntOrDie(P521Point().GetY().GetValue(), 66))),
+           std::string(
+               ParseBigIntOrDie(P521Point().GetX().GetValue(), 66)
+                   .AsStringView()),
+           std::string(
+               ParseBigIntOrDie(P521Point().GetY().GetValue(), 66)
+                   .AsStringView()),
            ParseBigIntOrDie(
                P521SecretValue().GetSecret(InsecureSecretKeyAccess::Get()), 66),
        }},
@@ -177,7 +183,7 @@ const EcKeyMap& CreateEcKeyMap() {
            subtle::EllipticCurveType::CURVE25519,
            X25519PublicValue(),
            "",
-           util::SecretDataFromStringView(
+           SecretData(
                X25519SecretValue().GetSecret(InsecureSecretKeyAccess::Get())),
        }},
   });

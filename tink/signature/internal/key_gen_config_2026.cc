@@ -16,8 +16,6 @@
 
 #include "tink/signature/internal/key_gen_config_2026.h"
 
-#include <memory>
-
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "tink/internal/key_gen_configuration_impl.h"
@@ -27,12 +25,8 @@
 #include "tink/signature/composite_ml_dsa_proto_serialization.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_proto_serialization.h"
-#include "tink/signature/ecdsa_sign_key_manager.h"
-#include "tink/signature/ecdsa_verify_key_manager.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_proto_serialization.h"
-#include "tink/signature/ed25519_sign_key_manager.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/signature/internal/composite_ml_dsa_key_creator.h"
 #include "tink/signature/internal/composite_ml_dsa_proto_serialization_impl.h"
 #include "tink/signature/internal/ecdsa_key_creator.h"
@@ -52,12 +46,8 @@
 #include "tink/signature/ml_dsa_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pkcs1_proto_serialization.h"
-#include "tink/signature/rsa_ssa_pkcs1_sign_key_manager.h"
-#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/signature/rsa_ssa_pss_proto_serialization.h"
-#include "tink/signature/rsa_ssa_pss_sign_key_manager.h"
-#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 #include "tink/signature/slh_dsa_parameters.h"
 
 namespace crypto {
@@ -96,80 +86,25 @@ absl::Status AddSignatureKeyGen2026(KeyGenConfiguration& config) {
       KeyGenConfigurationImpl::AddKeyCreator<Ed25519Parameters>(
           CreateEd25519Key, config));
 
-  absl::Status status = RegisterEcdsaProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<EcdsaSignKeyManager>(),
-      std::make_unique<EcdsaVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = RegisterRsaSsaPssProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<RsaSsaPssSignKeyManager>(),
-      std::make_unique<RsaSsaPssVerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = RegisterRsaSsaPkcs1ProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<RsaSsaPkcs1SignKeyManager>(),
-      std::make_unique<RsaSsaPkcs1VerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = RegisterEd25519ProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<Ed25519SignKeyManager>(),
-      std::make_unique<Ed25519VerifyKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(RegisterEcdsaProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterRsaSsaPssProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterRsaSsaPkcs1ProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterEd25519ProtoSerialization());
 
   // ML-DSA
-  status = RegisterMlDsaProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddKeyCreator<MlDsaParameters>(
-      CreateMlDsaKey, config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(RegisterMlDsaProtoSerialization());
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyCreator<MlDsaParameters>(
+      CreateMlDsaKey, config));
 
   // SLH-DSA
-  status = RegisterSlhDsaProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddKeyCreator<SlhDsaParameters>(
-      CreateSlhDsaKey, config);
-  if (!status.ok()) {
-    return status;
-  }
+  ABSL_RETURN_IF_ERROR(RegisterSlhDsaProtoSerialization());
+  ABSL_RETURN_IF_ERROR(KeyGenConfigurationImpl::AddKeyCreator<SlhDsaParameters>(
+      CreateSlhDsaKey, config));
 
   // Composite ML-DSA
-  status = RegisterCompositeMlDsaProtoSerialization();
-  if (!status.ok()) {
-    return status;
-  }
-  status = KeyGenConfigurationImpl::AddKeyCreator<CompositeMlDsaParameters>(
+  ABSL_RETURN_IF_ERROR(RegisterCompositeMlDsaProtoSerialization());
+  return KeyGenConfigurationImpl::AddKeyCreator<CompositeMlDsaParameters>(
       CreateCompositeMlDsaKey, config);
-  if (!status.ok()) {
-    return status;
-  }
-  return absl::OkStatus();
 }
 
 }  // namespace internal

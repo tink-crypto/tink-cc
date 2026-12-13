@@ -26,23 +26,14 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_test_util.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
 #include "tink/util/test_matchers.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
-
-using ::absl_testing::IsOk;
-using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
-using ::testing::Eq;
-using ::testing::IsFalse;
-using ::testing::IsNull;
-using ::testing::IsTrue;
 
 class ProtoKeySerializationTest : public ::testing::Test {
  protected:
@@ -51,6 +42,19 @@ class ProtoKeySerializationTest : public ::testing::Test {
     return serialization.EqualsWithPotentialFalseNegatives(other);
   }
 };
+
+namespace {
+
+using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
+using ::testing::Eq;
+using ::testing::IsFalse;
+using ::testing::IsNull;
+using ::testing::IsTrue;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 TEST_F(ProtoKeySerializationTest, CreateWithIdRequirement) {
   RestrictedData serialized_key =
@@ -207,6 +211,7 @@ TEST_F(ProtoKeySerializationTest, OutputPrefixTypeNotEqual) {
                                     KeyMaterialTypeTP::kSymmetric,
                                     OutputPrefixTypeTP::kCrunchy,
                                     /*id_requirement=*/12345);
+  ASSERT_THAT(other_serialization.status(), IsOk());
 
   EXPECT_THAT(Equals(*serialization, *other_serialization), IsFalse());
 }
@@ -269,6 +274,7 @@ TEST_F(ProtoKeySerializationTest, DynamicCastAndTypeIndex) {
   EXPECT_THAT(DynamicCast<const NoIdSerialization*>(base), IsNull());
 }
 
+}  // namespace
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

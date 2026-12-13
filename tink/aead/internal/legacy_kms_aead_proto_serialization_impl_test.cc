@@ -36,10 +36,10 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "proto/kms_aead.pb.h"
 #include "proto/tink.tinkpb.h"
 
@@ -50,16 +50,18 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::KmsAeadKey;
 using ::google::crypto::tink::KmsAeadKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 constexpr absl::string_view kTypeUrl =
     "type.googleapis.com/google.crypto.tink.KmsAeadKey";
@@ -129,7 +131,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest,
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const LegacyKmsAeadParameters* kms_aead_params =
-      dynamic_cast<const LegacyKmsAeadParameters*>(params->get());
+      DynamicCast<const LegacyKmsAeadParameters*>(params->get());
   ASSERT_THAT(kms_aead_params, NotNull());
   EXPECT_THAT(kms_aead_params->GetKeyUri(), Eq(kKeyUri));
   EXPECT_THAT(kms_aead_params->GetVariant(), Eq(test_case.variant));
@@ -156,7 +158,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, ParseParametersWithRegistry) {
   EXPECT_THAT((*params)->HasIdRequirement(), test_case.id.has_value());
 
   const LegacyKmsAeadParameters* kms_aead_params =
-      dynamic_cast<const LegacyKmsAeadParameters*>(params->get());
+      DynamicCast<const LegacyKmsAeadParameters*>(params->get());
   ASSERT_THAT(kms_aead_params, NotNull());
   EXPECT_THAT(kms_aead_params->GetKeyUri(), Eq(kKeyUri));
   EXPECT_THAT(kms_aead_params->GetVariant(), Eq(test_case.variant));
@@ -223,7 +225,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -255,7 +257,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, SerializeParametersWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoParametersSerialization*>(
+      DynamicCast<const internal::ProtoParametersSerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -418,7 +420,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, SerializeKeyWithMutableRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));
@@ -458,7 +460,7 @@ TEST_P(LegacyKmsAeadProtoSerializationTest, SerializeKeyWithRegistry) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kTypeUrl));
 
   const internal::ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const internal::ProtoKeySerialization*>(
+      DynamicCast<const internal::ProtoKeySerialization*>(
           serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kTypeUrl));

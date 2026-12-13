@@ -1,4 +1,4 @@
-VERS_2.9.2 {
+VERS_3.0.0 {
   global:
     *tink*;
     *absl*;

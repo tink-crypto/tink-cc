@@ -16,9 +16,12 @@
 
 #include "tink/subtle/aes_siv_boringssl.h"
 
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/daead/aes_siv_key.h"
@@ -43,10 +46,14 @@ absl::StatusOr<std::unique_ptr<DeterministicAead>> AesSivBoringSsl::New(
 // static
 absl::StatusOr<std::unique_ptr<DeterministicAead>> AesSivBoringSsl::New(
     const SecretData& key) {
+  if (key.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::InvalidArgumentError("Key size too large");
+  }
   // CreateAesSivDeterministicAead already checks FIPS compatibility.
-  ABSL_ASSIGN_OR_RETURN(AesSivParameters parameters,
-                        AesSivParameters::Create(
-                            key.size(), AesSivParameters::Variant::kNoPrefix));
+  ABSL_ASSIGN_OR_RETURN(
+      AesSivParameters parameters,
+      AesSivParameters::Create(static_cast<int>(key.size()),
+                               AesSivParameters::Variant::kNoPrefix));
   ABSL_ASSIGN_OR_RETURN(
       AesSivKey aes_siv_key,
       AesSivKey::Create(

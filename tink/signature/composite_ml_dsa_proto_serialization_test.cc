@@ -17,6 +17,7 @@
 #include "tink/signature/composite_ml_dsa_proto_serialization.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -39,6 +40,7 @@
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/composite_ml_dsa_parameters.h"
 #include "tink/signature/composite_ml_dsa_private_key.h"
 #include "tink/signature/composite_ml_dsa_public_key.h"
@@ -54,6 +56,7 @@
 #include "proto/composite_ml_dsa.pb.h"
 #include "proto/ml_dsa.pb.h"
 #include "proto/tink.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -352,7 +355,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest, ParseParametersWorks) {
             test_case.id_requirement.has_value());
 
   const CompositeMlDsaParameters* composite_parameters =
-      dynamic_cast<const CompositeMlDsaParameters*>(parameters->get());
+      DynamicCast<const CompositeMlDsaParameters*>(parameters->get());
   ASSERT_THAT(composite_parameters, NotNull());
   EXPECT_EQ(composite_parameters->GetMlDsaInstance(),
             test_case.ml_dsa_instance);
@@ -634,7 +637,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest, SerializeParametersWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   const google::crypto::tink::internal::KeyTemplateTP& key_template =
@@ -671,7 +674,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const ProtoParametersSerialization* proto_serialization =
-      dynamic_cast<const ProtoParametersSerialization*>(serialization->get());
+      DynamicCast<const ProtoParametersSerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   absl::StatusOr<std::unique_ptr<Parameters>> parsed_parameters =
@@ -767,7 +770,7 @@ TEST_F(CompositeMlDsaProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const ProtoKeySerialization* public_key_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(public_key_serialization, NotNull());
 
   absl::StatusOr<ProtoKeySerialization> proto_serialization =
@@ -904,7 +907,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest, SerializePublicKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPublicTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
               Eq(google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
@@ -965,7 +968,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =
@@ -1061,7 +1064,7 @@ TEST_F(CompositeMlDsaProtoSerializationTest,
   ASSERT_THAT(serialization, IsOk());
 
   const ProtoKeySerialization* private_key_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(private_key_serialization, NotNull());
 
   absl::StatusOr<ProtoKeySerialization> proto_serialization =
@@ -1446,7 +1449,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest, SerializePrivateKeyWorks) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->TypeUrl(), Eq(kPrivateTypeUrl));
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
@@ -1519,7 +1522,7 @@ TEST_P(CompositeMlDsaProtoSerializationTest,
   EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kPrivateTypeUrl));
 
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
 
   absl::StatusOr<std::unique_ptr<Key>> parsed_key =

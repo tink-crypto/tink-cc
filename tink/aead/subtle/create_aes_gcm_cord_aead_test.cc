@@ -36,6 +36,7 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -56,8 +57,10 @@ using CreateAesGcmCordAeadTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(CreateAesGcmCordAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT((*aead)->Decrypt(absl::Cord(test_vector.ciphertext),
@@ -67,8 +70,10 @@ TEST_P(CreateAesGcmCordAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesGcmCordAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::Cord plaintext(test_vector.plaintext);
@@ -76,7 +81,7 @@ TEST_P(CreateAesGcmCordAeadTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<absl::Cord> ciphertext =
       (*aead)->Encrypt(plaintext, associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_TRUE(ciphertext->StartsWith(key.GetOutputPrefix()));
+  EXPECT_TRUE(ciphertext->StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, associated_data),
               IsOkAndHolds(plaintext));
@@ -147,8 +152,10 @@ TEST(CreateAesGcmCordAeadTest,
      DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmCordAead(*key);
   ASSERT_THAT(aead, IsOk());
   absl::Cord associated_data(test_vector.associated_data);
 

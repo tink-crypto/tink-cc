@@ -43,6 +43,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
 #include "tink/util/secret_data.h"
@@ -257,9 +258,11 @@ class ZeroCopyAesGcmBoringSslTestVectorTest
 
 TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      ZeroCopyAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -274,9 +277,11 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, Decrypt) {
 
 TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      ZeroCopyAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -286,8 +291,8 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
                          absl::MakeSpan(ciphertext));
   ASSERT_THAT(ciphertext_size, IsOk());
   ciphertext.resize(*ciphertext_size);
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_THAT(ciphertext, StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_THAT(ciphertext, StartsWith(key->GetOutputPrefix()));
   }
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -302,9 +307,11 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
 TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest,
        MaxEncryptionSizeEqualsCiphertextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      ZeroCopyAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -313,9 +320,11 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest,
 TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest,
        MaxDecryptionSizeEqualsPlaintextSize) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      ZeroCopyAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -400,9 +409,11 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
   }
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      ZeroCopyAesGcmBoringSsl::New(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -433,12 +444,14 @@ TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsOnly) {
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AeadTestVector& test_vector_256 =
       GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink);
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(
-                  dynamic_cast<const AesGcmKey&>(*test_vector_128.aead_key)),
-              IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(
-                  dynamic_cast<const AesGcmKey&>(*test_vector_256.aead_key)),
-              IsOk());
+  const AesGcmKey* aead_key_128 =
+      DynamicCast<const AesGcmKey*>(test_vector_128.aead_key.get());
+  ASSERT_NE(aead_key_128, nullptr);
+  const AesGcmKey* aead_key_256 =
+      DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
+  ASSERT_NE(aead_key_256, nullptr);
+  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_128), IsOk());
+  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_256), IsOk());
 }
 
 TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsFailWithoutBoringCrypto) {
@@ -457,13 +470,15 @@ TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsFailWithoutBoringCrypto) {
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AeadTestVector& test_vector_256 =
       GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink);
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(
-                  dynamic_cast<const AesGcmKey&>(*test_vector_128.aead_key))
-                  .status(),
+  const AesGcmKey* aead_key_128 =
+      DynamicCast<const AesGcmKey*>(test_vector_128.aead_key.get());
+  ASSERT_NE(aead_key_128, nullptr);
+  const AesGcmKey* aead_key_256 =
+      DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
+  ASSERT_NE(aead_key_256, nullptr);
+  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(
-                  dynamic_cast<const AesGcmKey&>(*test_vector_256.aead_key))
-                  .status(),
+  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 

@@ -25,6 +25,7 @@
 #include "openssl/cmac.h"
 #include "openssl/evp.h"
 #include "tink/aead/x_aes_gcm_key.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/util/secret_data.h"
 
@@ -37,6 +38,8 @@ namespace internal {
 // the underlying PRF.
 class BaseXAesGcm {
  public:
+  static constexpr FipsCompatibility kFipsStatus = FipsCompatibility::kNotFips;
+
   static absl::StatusOr<BaseXAesGcm> New(crypto::tink::XAesGcmKey key);
 
   // move-only

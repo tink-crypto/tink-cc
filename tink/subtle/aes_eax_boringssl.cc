@@ -28,7 +28,6 @@
 #include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/subtle/create_aes_eax_aead.h"
 #include "tink/insecure_secret_key_access.h"
-#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
@@ -44,7 +43,7 @@ absl::StatusOr<std::unique_ptr<Aead>> AesEaxBoringSsl::New(
 
 absl::StatusOr<std::unique_ptr<Aead>> AesEaxBoringSsl::New(
     const SecretData& key, size_t nonce_size_in_bytes) {
-  ABSL_RETURN_IF_ERROR(internal::CheckFipsCompatibility<AesEaxBoringSsl>());
+  // CreateAesEaxAead already checks FIPS compatibility.
   if (key.size() > 32) {
     return absl::InvalidArgumentError("Invalid key size");
   }

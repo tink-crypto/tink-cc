@@ -53,6 +53,8 @@ tink_cc_library(
     tink::core::restricted_data
     tink::core::rtti
     tink::experimental::kem::kem_private_key
+    tink::internal::call_with_core_dump_protection
+    tink::internal::dfsan_forwarders
     tink::util::secret_data
     tink::util::status
     tink::util::statusor
@@ -190,15 +192,16 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::core::secret_key_access_token
     tink::experimental::pqcrypto::kem::internal::ml_kem_test_util
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::util::test_matchers
     tink::util::test_util
+    tink::proto::tink_cc_tinkpb
     tink::proto::ml_kem_cc_proto
 )
 

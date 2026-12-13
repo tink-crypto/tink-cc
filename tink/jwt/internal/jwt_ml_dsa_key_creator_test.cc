@@ -27,7 +27,9 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/jwt/jwt_ml_dsa_parameters.h"
 #include "tink/jwt/jwt_ml_dsa_private_key.h"
 #include "tink/jwt/jwt_ml_dsa_proto_serialization.h"
@@ -41,9 +43,11 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsTrue;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 using ::testing::TestWithParam;
 using ::testing::Values;
@@ -71,6 +75,9 @@ INSTANTIATE_TEST_SUITE_P(
                     /*expected_kid=*/std::nullopt}));
 
 TEST_P(KeyCreatorsTest, CreateJwtMlDsaPrivateKey) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   TestCase test_case = GetParam();
 
   absl::StatusOr<JwtMlDsaParameters> parameters =
@@ -87,6 +94,9 @@ TEST_P(KeyCreatorsTest, CreateJwtMlDsaPrivateKey) {
 }
 
 TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithJwtMlDsaKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   ASSERT_THAT(RegisterJwtMlDsaProtoSerialization(), IsOk());
   TestCase test_case = GetParam();
 
@@ -127,6 +137,9 @@ INSTANTIATE_TEST_SUITE_P(CustomKidTestSuite, CustomKidTest,
                                 JwtMlDsaParameters::Algorithm::kMlDsa87));
 
 TEST_P(CustomKidTest, CreateJwtMlDsaKeyWithCustomKidWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtMlDsaParameters> parameters = JwtMlDsaParameters::Create(
       JwtMlDsaParameters::KidStrategy::kCustom, GetParam());
   ASSERT_THAT(parameters, IsOk());
@@ -141,6 +154,9 @@ TEST_P(CustomKidTest, CreateJwtMlDsaKeyWithCustomKidWorks) {
 }
 
 TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyMissingCustomKidForCustomFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtMlDsaParameters> parameters =
       JwtMlDsaParameters::Create(JwtMlDsaParameters::KidStrategy::kCustom,
                                  JwtMlDsaParameters::Algorithm::kMlDsa65);
@@ -153,6 +169,9 @@ TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyMissingCustomKidForCustomFails) {
 
 TEST(JwtMlDsaKeyCreatorTest,
      CreateJwtMlDsaKeyIdRequirementGivenForCustomFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtMlDsaParameters> parameters =
       JwtMlDsaParameters::Create(JwtMlDsaParameters::KidStrategy::kCustom,
                                  JwtMlDsaParameters::Algorithm::kMlDsa65);
@@ -164,6 +183,9 @@ TEST(JwtMlDsaKeyCreatorTest,
 }
 
 TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyCustomKidGivenForBase64Fails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtMlDsaParameters> parameters = JwtMlDsaParameters::Create(
       JwtMlDsaParameters::KidStrategy::kBase64EncodedKeyId,
       JwtMlDsaParameters::Algorithm::kMlDsa65);
@@ -175,6 +197,9 @@ TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyCustomKidGivenForBase64Fails) {
 }
 
 TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyCustomKidGivenForIgnoredFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<JwtMlDsaParameters> parameters =
       JwtMlDsaParameters::Create(JwtMlDsaParameters::KidStrategy::kIgnored,
                                  JwtMlDsaParameters::Algorithm::kMlDsa65);
@@ -183,6 +208,37 @@ TEST(JwtMlDsaKeyCreatorTest, CreateJwtMlDsaKeyCustomKidGivenForIgnoredFails) {
   EXPECT_THAT(CreateJwtMlDsaKey(*parameters, /*id_requirement=*/std::nullopt,
                                 /*custom_kid=*/"my_custom_kid"),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(JwtMlDsaKeyCreatorTest,
+     CreateJwtMlDsaKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtMlDsaParameters> parameters =
+      JwtMlDsaParameters::Create(JwtMlDsaParameters::KidStrategy::kIgnored,
+                                 JwtMlDsaParameters::Algorithm::kMlDsa65);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateJwtMlDsaKey(*parameters, /*id_requirement=*/std::nullopt),
+              IsOkAndHolds(NotNull()));
+}
+
+TEST(JwtMlDsaKeyCreatorTest,
+     CreateJwtMlDsaKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<JwtMlDsaParameters> parameters =
+      JwtMlDsaParameters::Create(JwtMlDsaParameters::KidStrategy::kIgnored,
+                                 JwtMlDsaParameters::Algorithm::kMlDsa65);
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(
+      CreateJwtMlDsaKey(*parameters, /*id_requirement=*/std::nullopt).status(),
+      StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

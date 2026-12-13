@@ -36,6 +36,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/ed25519_private_key.h"
@@ -69,7 +70,7 @@ class Ed25519SignBoringSslTest : public ::testing::Test {
   Ed25519SignBoringSslTest() {
     const internal::SignatureTestVector& test_vector =
         internal::GetEd25519TestVector(Ed25519Parameters::Variant::kNoPrefix);
-    const Ed25519PrivateKey* typed_key = dynamic_cast<const Ed25519PrivateKey*>(
+    const Ed25519PrivateKey* typed_key = DynamicCast<const Ed25519PrivateKey*>(
         test_vector.signature_private_key.get());
     ABSL_CHECK(typed_key != nullptr);
     public_key_ = std::string(
@@ -190,7 +191,7 @@ using Ed25519SignBoringSSLTestVectorTest =
 TEST_P(Ed25519SignBoringSSLTestVectorTest, ComputeSignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const Ed25519PrivateKey* typed_key =
-      dynamic_cast<const Ed25519PrivateKey*>(
+      DynamicCast<const Ed25519PrivateKey*>(
           param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled()) {

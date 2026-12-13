@@ -34,14 +34,6 @@ namespace crypto {
 namespace tink {
 namespace internal {
 
-using ::absl_testing::IsOk;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
-using ::google::crypto::tink::TestProto;
-using ::testing::Eq;
-using ::testing::IsFalse;
-using ::testing::IsNull;
-using ::testing::IsTrue;
-
 class LegacyProtoParametersTest : public ::testing::Test {
  protected:
   // Although this is a friend class, this utility function is necessary to
@@ -52,6 +44,16 @@ class LegacyProtoParametersTest : public ::testing::Test {
     return serialization.EqualsWithPotentialFalseNegatives(other);
   }
 };
+
+namespace {
+
+using ::absl_testing::IsOk;
+using ::google::crypto::tink::TestProto;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
+using ::testing::Eq;
+using ::testing::IsFalse;
+using ::testing::IsNull;
+using ::testing::IsTrue;
 
 TEST_F(LegacyProtoParametersTest, CreateWithIdRequirement) {
   TestProto test_proto;
@@ -212,6 +214,7 @@ TEST_F(LegacyProtoParametersTest, DynamicCastAndTypeIndex) {
   EXPECT_FALSE(parameters == NoIdParams());
 }
 
+}  // namespace
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

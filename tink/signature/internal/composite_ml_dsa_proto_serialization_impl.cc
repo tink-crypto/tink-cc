@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -60,6 +61,7 @@
 #include "tink/signature/ml_dsa_public_key.h"
 #include "tink/signature/signature_private_key.h"
 #include "tink/signature/signature_public_key.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {

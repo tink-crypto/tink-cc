@@ -43,6 +43,7 @@
 #include "tink/mac.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/aes_ctr_boringssl.h"
 #include "tink/subtle/common_enums.h"
@@ -514,11 +515,12 @@ using ZeroCopyAesCtrHmacBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
 
 TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(key);
-  if (key.GetParameters().GetAesKeySizeInBytes() == 24) {
+      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+  if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(cipher.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
   }
@@ -536,11 +538,12 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, DecryptTestVectors) {
 
 TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesCtrHmacAeadKey& key =
-      dynamic_cast<const AesCtrHmacAeadKey&>(*test_vector.aead_key);
+  const AesCtrHmacAeadKey* key =
+      DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(key);
-  if (key.GetParameters().GetAesKeySizeInBytes() == 24) {
+      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+  if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(cipher.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
   }
@@ -553,8 +556,8 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, EncryptDecryptTestVectors) {
       (*cipher)->Encrypt(test_vector.plaintext, test_vector.associated_data,
                          absl::MakeSpan(ciphertext));
   ASSERT_THAT(ciphertext_size, IsOkAndHolds(test_vector.ciphertext.size()));
-  if (!key.GetOutputPrefix().empty()) {
-    EXPECT_THAT(ciphertext, StartsWith(key.GetOutputPrefix()));
+  if (!key->GetOutputPrefix().empty()) {
+    EXPECT_THAT(ciphertext, StartsWith(key->GetOutputPrefix()));
   }
 
   std::string plaintext;

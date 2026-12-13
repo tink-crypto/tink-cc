@@ -36,6 +36,7 @@
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
 #include "tink/signature/ecdsa_public_key.h"
@@ -75,7 +76,7 @@ TEST_P(EcdsaVerifyBoringSslBasicSigningTest, BasicSigning) {
           EcdsaParameters::CurveType::kNistP256,
           EcdsaParameters::HashType::kSha256, GetParam(),
           EcdsaParameters::Variant::kNoPrefix);
-  const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+  const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
       test_vector.signature_private_key.get());
   ASSERT_THAT(private_key, NotNull());
 
@@ -134,7 +135,7 @@ TEST_P(EcdsaVerifyBoringSslEncodingsMismatchTest, EncodingsMismatch) {
           EcdsaParameters::HashType::kSha256, param.signer_sig_encoding,
           EcdsaParameters::Variant::kNoPrefix);
   const EcdsaPrivateKey* signer_private_key =
-      dynamic_cast<const EcdsaPrivateKey*>(
+      DynamicCast<const EcdsaPrivateKey*>(
           signer_test_vector.signature_private_key.get());
   ASSERT_THAT(signer_private_key, NotNull());
 
@@ -144,7 +145,7 @@ TEST_P(EcdsaVerifyBoringSslEncodingsMismatchTest, EncodingsMismatch) {
           EcdsaParameters::HashType::kSha256, param.verifier_sig_encoding,
           EcdsaParameters::Variant::kNoPrefix);
   const EcdsaPrivateKey* verifier_private_key =
-      dynamic_cast<const EcdsaPrivateKey*>(
+      DynamicCast<const EcdsaPrivateKey*>(
           verifier_test_vector.signature_private_key.get());
   ASSERT_THAT(verifier_private_key, NotNull());
 
@@ -358,7 +359,7 @@ TEST_F(EcdsaVerifyBoringSslTest, TestFipsFailWithoutBoringCrypto) {
 
   for (const internal::SignatureTestVector& test_vector :
        internal::CreateEcdsaTestVectors()) {
-    const EcdsaPrivateKey* private_key = dynamic_cast<const EcdsaPrivateKey*>(
+    const EcdsaPrivateKey* private_key = DynamicCast<const EcdsaPrivateKey*>(
         test_vector.signature_private_key.get());
     ASSERT_THAT(private_key, NotNull());
     EXPECT_THAT(EcdsaVerifyBoringSsl::New(private_key->GetPublicKey()).status(),
@@ -372,7 +373,7 @@ using EcdsaVerifyBoringSslTestVectorTest =
 TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
   const internal::SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
     // Users wants FIPS, but we don't have FIPS.
@@ -389,7 +390,7 @@ TEST_P(EcdsaVerifyBoringSslTestVectorTest, VerifySignatureInTestVector) {
 TEST_P(EcdsaVerifyBoringSslTestVectorTest, DifferentMessageDoesNotVerify) {
   const internal::SignatureTestVector& param = GetParam();
   const EcdsaPrivateKey* typed_key =
-      dynamic_cast<const EcdsaPrivateKey*>(param.signature_private_key.get());
+      DynamicCast<const EcdsaPrivateKey*>(param.signature_private_key.get());
   ASSERT_THAT(typed_key, NotNull());
   if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
     // Users wants FIPS, but we don't have FIPS.

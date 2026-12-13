@@ -412,7 +412,7 @@ TEST(MessageTest, SerializeAsSecretDataFails) {
   s.set_uint32_member(0x7a);
   SecretData buffer = s.SerializeAsSecretData();
   EXPECT_THAT(
-      util::SecretDataAsStringView(buffer),
+      buffer.AsStringView(),
       Eq(absl::StrJoin(
           {FieldWithNumber(1).IsSubMessage({FieldWithNumber(1).IsVarint(0x23),
                                             FieldWithNumber(2).IsVarint(0x7a)}),
@@ -427,7 +427,7 @@ TEST(MessageTest, SerializeAsSecretDataSuccess) {
   s.mutable_inner_member()->set_uint32_member_2(0x7a);
   SecretData buffer = s.SerializeAsSecretData();
   EXPECT_THAT(
-      util::SecretDataAsStringView(buffer),
+      buffer.AsStringView(),
       Eq(FieldWithNumber(1).IsSubMessage({FieldWithNumber(1).IsVarint(0x23),
                                           FieldWithNumber(2).IsVarint(0x7a)})));
   EXPECT_THAT(buffer.ValidateCrc32c(), IsOk());
@@ -483,7 +483,7 @@ TEST(MessageTest, ParseFromStringWithCrcSuccess) {
   EXPECT_THAT(result_crc->value(), Eq(absl::ComputeCrc32c(bytes)));
   EXPECT_THAT(s.inner_member_field.value().uint32_member_1(), Eq(0x23));
   EXPECT_THAT(s.inner_member_field.value().uint32_member_2(), Eq(0x7a));
-  EXPECT_THAT(util::SecretDataAsStringView(s.secret_data_field.value()),
+  EXPECT_THAT(s.secret_data_field.value().AsStringView(),
               Eq("secret_data"));
   EXPECT_THAT(s.secret_data_field.value().ValidateCrc32c(), IsOk());
   EXPECT_THAT(s.secret_data_field.value().GetCrc32c(),
@@ -501,7 +501,7 @@ TEST(MessageTest, SerializeAndParse) {
   s.Clear();
   EXPECT_THAT(s.inner_member().uint32_member_1(), Eq(0));
   EXPECT_THAT(s.inner_member().uint32_member_2(), Eq(0));
-  EXPECT_TRUE(s.ParseFromString(util::SecretDataAsStringView(bytes)));
+  EXPECT_TRUE(s.ParseFromString(bytes.AsStringView()));
   EXPECT_THAT(s.inner_member().uint32_member_1(), Eq(0x23));
   EXPECT_THAT(s.inner_member().uint32_member_2(), Eq(0x7a));
 }
@@ -825,7 +825,7 @@ TEST(RepeatedMessageField, Accessors) {
 
 class Submessage : public Message {
  public:
-  Submessage() = default;
+  Submessage() { static_cast<void>(padding_); }
 
   uint32_t uint32_field() const { return uint32_field_.value(); }
   void set_uint32_field(uint32_t value) { uint32_field_.set_value(value); }
@@ -848,7 +848,7 @@ class Submessage : public Message {
   Uint32Field uint32_field_{1};
   // Arbitrary padding to make sure pasing/serializing doesn't rely on
   // fields being contiguous in memory.
-  [[maybe_unused]] uint8_t padding_[20] = {};
+  uint8_t padding_[20] = {};
   BytesField bytes_field_{2};
 };
 

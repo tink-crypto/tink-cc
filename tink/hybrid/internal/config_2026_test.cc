@@ -159,17 +159,9 @@ TEST(Hybrid2026Test, KeyManagers) {
       ConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
 
-  KeyGenConfiguration key_gen_config;
-  ASSERT_THAT(AddHybridKeyGen2026(key_gen_config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> key_gen_store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(key_gen_config);
-  ASSERT_THAT(key_gen_store, IsOk());
-
-  for (const KeyTypeInfoStore* s : {*store, *key_gen_store}) {
-    EXPECT_THAT(s->Get(EciesAeadHkdfPrivateKeyManager().get_key_type()),
-                IsOk());
-    EXPECT_THAT(s->Get(HpkePrivateKeyManager().get_key_type()), IsOk());
-  }
+  EXPECT_THAT((*store)->Get(EciesAeadHkdfPrivateKeyManager().get_key_type()),
+              IsOk());
+  EXPECT_THAT((*store)->Get(HpkePrivateKeyManager().get_key_type()), IsOk());
 }
 
 using Hybrid2026KeyTypesTest = TestWithParam<KeyTemplate>;
@@ -178,6 +170,7 @@ INSTANTIATE_TEST_SUITE_P(
     Hybrid2026KeyTypesTestSuite, Hybrid2026KeyTypesTest,
     Values(HybridKeyTemplates::EciesP256HkdfHmacSha256Aes128Gcm(),
            HybridKeyTemplates::HpkeP256HkdfSha256Aes128Gcm(),
+           HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm(),
            HybridKeyTemplates::HpkeX25519HkdfSha256Aes128Gcm()));
 
 TEST_P(Hybrid2026KeyTypesTest, GetPrimitive) {

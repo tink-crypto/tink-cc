@@ -24,6 +24,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::input_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::internal::testing::aes_ctr_hmac_streaming_test_vectors
@@ -57,6 +58,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::input_stream
+    tink::core::rtti
     tink::core::streaming_aead
     tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::internal::testing::aes_gcm_hkdf_streaming_test_vectors

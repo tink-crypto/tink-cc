@@ -188,6 +188,7 @@ tink_cc_test(
     tink::core::proto_parameters_format
     tink::core::registry
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::aead_config
     tink::aead::aead_key_templates
     tink::aead::aes_gcm_key_manager
@@ -251,6 +252,8 @@ tink_cc_test(
     absl::optional
     tink::core::big_integer
     tink::core::ec_point
+    tink::core::hybrid_decrypt
+    tink::core::hybrid_encrypt
     tink::core::insecure_secret_key_access
     tink::core::key
     tink::core::key_status
@@ -274,10 +277,16 @@ tink_cc_test(
     tink::daead::aes_siv_key
     tink::daead::aes_siv_parameters
     tink::daead::aes_siv_proto_serialization
+    tink::hybrid::hpke_config
+    tink::hybrid::hpke_parameters
+    tink::hybrid::hpke_private_key
+    tink::hybrid::hpke_proto_serialization
+    tink::hybrid::hpke_public_key
     tink::internal::ec_key_from_seed
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::mutable_serialization_registry
+    tink::internal::xwing_util
     tink::keyderivation::internal::prf_based_deriver_key_manager
     tink::mac::hmac_key
     tink::mac::hmac_parameters
@@ -375,6 +384,7 @@ tink_cc_test(
     tink::core::parameters
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::rtti
     tink::aead::xchacha20_poly1305_parameters
     tink::internal::internal_insecure_secret_key_access
     tink::internal::mutable_serialization_registry
@@ -412,4 +422,33 @@ tink_cc_library(
     absl::absl_check
     tink::core::key_gen_configuration
     tink::keyderivation::internal::key_gen_config_2026
+)
+
+tink_cc_test(
+  NAME config_2026_test
+  SRCS
+    config_2026_test.cc
+  DEPS
+    tink::keyderivation::config_2026
+    tink::keyderivation::key_gen_config_2026
+    tink::keyderivation::keyset_deriver
+    tink::keyderivation::prf_based_key_derivation_key
+    tink::keyderivation::prf_based_key_derivation_parameters
+    GTest::gmock
+    absl::status_matchers
+    absl::statusor
+    tink::core::aead
+    tink::core::key_status
+    tink::core::keyset_handle
+    tink::core::partial_key_access
+    tink::core::registry
+    tink::core::restricted_data
+    tink::aead::aead_key_templates
+    tink::aead::aes_gcm_parameters
+    tink::aead::config_2026
+    tink::prf::hkdf_prf_key
+    tink::prf::hkdf_prf_parameters
+    tink::prf::prf_key_templates
+    tink::proto::prf_based_deriver_cc_proto
+    tink::proto::tink_cc_proto
 )

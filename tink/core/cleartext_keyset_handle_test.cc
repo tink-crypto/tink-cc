@@ -17,6 +17,7 @@
 #include "tink/cleartext_keyset_handle.h"
 
 #include <istream>
+#include <memory>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -24,12 +25,16 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "google/protobuf/util/message_differencer.h"
 #include "tink/binary_keyset_reader.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/legacy_annotations.h"
 #include "tink/keyset_handle.h"
+#include "tink/keyset_reader.h"
 #include "tink/util/status.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_matchers.h"
@@ -48,6 +53,8 @@ using ::google::crypto::tink::KeyData;
 using ::google::crypto::tink::Keyset;
 using ::google::crypto::tink::KeyStatusType;
 using ::google::protobuf::util::MessageDifferencer;
+using ::testing::Pair;
+using ::testing::UnorderedElementsAre;
 
 class CleartextKeysetHandleTest : public ::testing::Test {
  protected:
@@ -77,6 +84,31 @@ TEST_F(CleartextKeysetHandleTest, testRead) {
     auto result = CleartextKeysetHandle::Read(std::move(reader));
     EXPECT_THAT(result, StatusIs(absl::StatusCode::kInvalidArgument));
   }
+}
+
+TEST_F(CleartextKeysetHandleTest, ReadWithAnnotations) {
+  Keyset keyset;
+  Keyset::Key key;
+  AddTinkKey("some_key_type", 42, key, KeyStatusType::ENABLED,
+             KeyData::SYMMETRIC, &keyset);
+  keyset.set_primary_key_id(42);
+
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      BinaryKeysetReader::New(keyset.SerializeAsString());
+  ASSERT_THAT(reader, IsOk());
+
+  const absl::flat_hash_map<std::string, std::string> annotations = {
+      {"key1", "value1"}, {"key2", "value2"}};
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
+      CleartextKeysetHandle::Read(*std::move(reader), annotations);
+  ASSERT_THAT(handle, IsOk());
+
+  absl::StatusOr<const internal::LegacyAnnotations&> handle_annotations =
+      (*handle)->GetAnnotations<internal::LegacyAnnotations>();
+  ASSERT_THAT(handle_annotations, IsOk());
+  EXPECT_THAT(
+      handle_annotations->GetMap(),
+      UnorderedElementsAre(Pair("key1", "value1"), Pair("key2", "value2")));
 }
 
 TEST_F(CleartextKeysetHandleTest, testWrite) {

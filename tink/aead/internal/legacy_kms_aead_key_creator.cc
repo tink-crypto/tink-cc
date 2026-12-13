@@ -24,6 +24,7 @@
 #include "absl/status/statusor.h"
 #include "tink/aead/legacy_kms_aead_key.h"
 #include "tink/aead/legacy_kms_aead_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/key.h"
 
 namespace crypto {
@@ -33,6 +34,7 @@ namespace internal {
 absl::StatusOr<std::unique_ptr<Key>> CreateLegacyKmsAeadKey(
     const LegacyKmsAeadParameters& parameters,
     std::optional<int> id_requirement) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   ABSL_ASSIGN_OR_RETURN(LegacyKmsAeadKey key,
                         LegacyKmsAeadKey::Create(parameters, id_requirement));
   return std::make_unique<LegacyKmsAeadKey>(std::move(key));

@@ -665,6 +665,52 @@ TEST_F(HybridKeyTemplatesTest, HpkeP256HkdfSha256Aes128GcmRaw) {
   EXPECT_THAT(key_manager.ValidateKeyFormat(key_format), IsOk());
 }
 
+TEST_F(HybridKeyTemplatesTest, HpkeP384HkdfSha384Aes256Gcm) {
+  std::string type_url =
+      "type.googleapis.com/google.crypto.tink.HpkePrivateKey";
+  const KeyTemplate& key_template =
+      HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm();
+  EXPECT_EQ(type_url, key_template.type_url());
+  EXPECT_EQ(OutputPrefixType::TINK, key_template.output_prefix_type());
+  HpkeKeyFormat key_format;
+  ASSERT_TRUE(key_format.ParseFromString(key_template.value()));
+  ASSERT_TRUE(key_format.has_params());
+  EXPECT_THAT(key_format.params().kem(), Eq(HpkeKem::DHKEM_P384_HKDF_SHA384));
+  EXPECT_THAT(key_format.params().kdf(), Eq(HpkeKdf::HKDF_SHA384));
+  EXPECT_THAT(key_format.params().aead(), Eq(HpkeAead::AES_256_GCM));
+
+  const KeyTemplate& key_template_2 =
+      HybridKeyTemplates::HpkeP384HkdfSha384Aes256Gcm();
+  EXPECT_EQ(&key_template, &key_template_2);
+
+  HpkePrivateKeyManager key_manager;
+  EXPECT_EQ(key_manager.get_key_type(), key_template.type_url());
+  EXPECT_THAT(key_manager.ValidateKeyFormat(key_format), IsOk());
+}
+
+TEST_F(HybridKeyTemplatesTest, HpkeP384HkdfSha384Aes256GcmRaw) {
+  std::string type_url =
+      "type.googleapis.com/google.crypto.tink.HpkePrivateKey";
+  const KeyTemplate& key_template =
+      HybridKeyTemplates::HpkeP384HkdfSha384Aes256GcmRaw();
+  EXPECT_EQ(type_url, key_template.type_url());
+  EXPECT_EQ(OutputPrefixType::RAW, key_template.output_prefix_type());
+  HpkeKeyFormat key_format;
+  ASSERT_TRUE(key_format.ParseFromString(key_template.value()));
+  ASSERT_TRUE(key_format.has_params());
+  EXPECT_THAT(key_format.params().kem(), Eq(HpkeKem::DHKEM_P384_HKDF_SHA384));
+  EXPECT_THAT(key_format.params().kdf(), Eq(HpkeKdf::HKDF_SHA384));
+  EXPECT_THAT(key_format.params().aead(), Eq(HpkeAead::AES_256_GCM));
+
+  const KeyTemplate& key_template_2 =
+      HybridKeyTemplates::HpkeP384HkdfSha384Aes256GcmRaw();
+  EXPECT_EQ(&key_template, &key_template_2);
+
+  HpkePrivateKeyManager key_manager;
+  EXPECT_EQ(key_manager.get_key_type(), key_template.type_url());
+  EXPECT_THAT(key_manager.ValidateKeyFormat(key_format), IsOk());
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

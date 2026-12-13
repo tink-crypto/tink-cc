@@ -35,6 +35,7 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -64,8 +65,10 @@ class CreateAesGcmAeadTestVectorTest : public TestWithParam<AeadTestVector> {
 
 TEST_P(CreateAesGcmAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT(
@@ -75,14 +78,16 @@ TEST_P(CreateAesGcmAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesGcmAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::StatusOr<std::string> ciphertext =
       (*aead)->Encrypt(test_vector.plaintext, test_vector.associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_THAT(*ciphertext, StartsWith(key.GetOutputPrefix()));
+  EXPECT_THAT(*ciphertext, StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, test_vector.associated_data),
               IsOkAndHolds(test_vector.plaintext));
@@ -165,8 +170,10 @@ TEST(CreateAesGcmAeadTest, DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   }
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key = dynamic_cast<const AesGcmKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(key);
+  const AesGcmKey* key =
+      DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<Aead>> aead = CreateAesGcmAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   for (size_t i = 0; i < test_vector.ciphertext.size(); ++i) {
@@ -201,12 +208,14 @@ TEST(CreateAesGcmAeadTest, FipsModeSucceedsWithBoringCrypto) {
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AeadTestVector& test_vector_256 =
       GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key_128 =
-      dynamic_cast<const AesGcmKey&>(*test_vector_128.aead_key);
-  const AesGcmKey& key_256 =
-      dynamic_cast<const AesGcmKey&>(*test_vector_256.aead_key);
-  EXPECT_THAT(CreateAesGcmAead(key_128), IsOk());
-  EXPECT_THAT(CreateAesGcmAead(key_256), IsOk());
+  const AesGcmKey* key_128 =
+      DynamicCast<const AesGcmKey*>(test_vector_128.aead_key.get());
+  ASSERT_NE(key_128, nullptr);
+  const AesGcmKey* key_256 =
+      DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
+  ASSERT_NE(key_256, nullptr);
+  EXPECT_THAT(CreateAesGcmAead(*key_128), IsOk());
+  EXPECT_THAT(CreateAesGcmAead(*key_256), IsOk());
 }
 
 TEST(CreateAesGcmAeadTest, FipsModeFailsWithoutBoringCrypto) {
@@ -217,13 +226,15 @@ TEST(CreateAesGcmAeadTest, FipsModeFailsWithoutBoringCrypto) {
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AeadTestVector& test_vector_256 =
       GetAesGcmTestVector(32, AesGcmParameters::Variant::kTink);
-  const AesGcmKey& key_128 =
-      dynamic_cast<const AesGcmKey&>(*test_vector_128.aead_key);
-  const AesGcmKey& key_256 =
-      dynamic_cast<const AesGcmKey&>(*test_vector_256.aead_key);
-  EXPECT_THAT(CreateAesGcmAead(key_128).status(),
+  const AesGcmKey* key_128 =
+      DynamicCast<const AesGcmKey*>(test_vector_128.aead_key.get());
+  ASSERT_NE(key_128, nullptr);
+  const AesGcmKey* key_256 =
+      DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
+  ASSERT_NE(key_256, nullptr);
+  EXPECT_THAT(CreateAesGcmAead(*key_128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(CreateAesGcmAead(key_256).status(),
+  EXPECT_THAT(CreateAesGcmAead(*key_256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 

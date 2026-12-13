@@ -16,6 +16,7 @@
 
 #include "tink/signature/ed25519_public_key.h"
 
+#include <optional>
 #include <string>
 
 #include "absl/base/attributes.h"

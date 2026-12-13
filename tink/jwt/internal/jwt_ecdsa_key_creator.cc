@@ -27,6 +27,7 @@
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/jwt/jwt_ecdsa_parameters.h"
 #include "tink/jwt/jwt_ecdsa_private_key.h"
@@ -61,6 +62,9 @@ absl::StatusOr<subtle::EllipticCurveType> ToSubtleEllipticCurve(
 absl::StatusOr<std::unique_ptr<JwtEcdsaPrivateKey>> CreateJwtEcdsaPrivateKey(
     const JwtEcdsaParameters& parameters, std::optional<int> id_requirement,
     std::optional<std::string_view> custom_kid) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+
   ABSL_ASSIGN_OR_RETURN(subtle::EllipticCurveType curve_type,
                         ToSubtleEllipticCurve(parameters.GetAlgorithm()));
 

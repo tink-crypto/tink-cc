@@ -33,18 +33,6 @@ namespace crypto {
 namespace tink {
 namespace internal {
 
-using ::absl_testing::IsOk;
-using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
-using ::google::crypto::tink::KeyTemplate;
-using ::google::crypto::tink::OutputPrefixType;
-using ::google::crypto::tink::TestProto;
-using ::testing::Eq;
-using ::testing::HasSubstr;
-using ::testing::IsFalse;
-using ::testing::IsNull;
-using ::testing::IsTrue;
-
 class ProtoParametersSerializationTest : public ::testing::Test {
  protected:
   bool Equals(ProtoParametersSerialization serialization,
@@ -52,6 +40,20 @@ class ProtoParametersSerializationTest : public ::testing::Test {
     return serialization.EqualsWithPotentialFalseNegatives(other);
   }
 };
+
+namespace {
+
+using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
+using ::google::crypto::tink::KeyTemplate;
+using ::google::crypto::tink::OutputPrefixType;
+using ::google::crypto::tink::TestProto;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
+using ::testing::Eq;
+using ::testing::HasSubstr;
+using ::testing::IsFalse;
+using ::testing::IsNull;
+using ::testing::IsTrue;
 
 TEST_F(ProtoParametersSerializationTest, CreateFromIndividualComponents) {
   TestProto test_proto;
@@ -68,7 +70,7 @@ TEST_F(ProtoParametersSerializationTest, CreateFromIndividualComponents) {
   EXPECT_THAT(key_template.output_prefix_type(), OutputPrefixTypeTP::kRaw);
   EXPECT_THAT(key_template.value(), test_proto.SerializeAsString());
   TestProto parsed_proto;
-  parsed_proto.ParseFromString(key_template.value());
+  ASSERT_TRUE(parsed_proto.ParseFromString(key_template.value()));
   EXPECT_THAT(parsed_proto.num(), Eq(12345));
 
   const google::crypto::tink::internal::KeyTemplateTP& proto_key_template =
@@ -113,7 +115,7 @@ TEST_F(ProtoParametersSerializationTest, CreateFromKeyTemplate) {
               OutputPrefixTypeTP::kTink);
   EXPECT_THAT(key_template_struct.value(), test_proto.SerializeAsString());
   TestProto parsed_proto;
-  parsed_proto.ParseFromString(key_template_struct.value());
+  ASSERT_TRUE(parsed_proto.ParseFromString(key_template_struct.value()));
   EXPECT_THAT(parsed_proto.num(), Eq(12345));
 }
 
@@ -151,7 +153,7 @@ TEST_F(ProtoParametersSerializationTest, CreateFromKeyTemplateTP) {
   EXPECT_THAT(key_template.output_prefix_type(), OutputPrefixTypeTP::kTink);
   EXPECT_THAT(key_template.value(), test_proto.SerializeAsString());
   TestProto parsed_proto;
-  parsed_proto.ParseFromString(key_template.value());
+  ASSERT_TRUE(parsed_proto.ParseFromString(key_template.value()));
   EXPECT_THAT(parsed_proto.num(), Eq(12345));
 }
 
@@ -190,7 +192,7 @@ TEST_F(ProtoParametersSerializationTest, GetKeyTemplate) {
               OutputPrefixTypeTP::kTink);
   EXPECT_THAT(key_template_struct.value(), test_proto.SerializeAsString());
   TestProto parsed_proto;
-  parsed_proto.ParseFromString(key_template_struct.value());
+  ASSERT_TRUE(parsed_proto.ParseFromString(key_template_struct.value()));
   EXPECT_THAT(parsed_proto.num(), Eq(12345));
 }
 
@@ -283,6 +285,7 @@ TEST_F(ProtoParametersSerializationTest, DynamicCastAndTypeIndex) {
   EXPECT_THAT(DynamicCast<const NoIdSerialization*>(base), IsNull());
 }
 
+}  // namespace
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

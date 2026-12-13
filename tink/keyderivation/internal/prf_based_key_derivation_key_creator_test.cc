@@ -28,7 +28,9 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyderivation/internal/prf_based_key_derivation_test_vectors.h"
@@ -108,6 +110,9 @@ using PrfBasedKeyDerivationKeyCreatorParameterizedTest =
     TestWithParam<TestCase>;
 
 TEST_P(PrfBasedKeyDerivationKeyCreatorParameterizedTest, CreateKeyWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
 
   absl::StatusOr<std::unique_ptr<Key>> key = CreatePrfBasedKeyDerivationKey(
@@ -129,6 +134,9 @@ TEST_P(PrfBasedKeyDerivationKeyCreatorParameterizedTest, CreateKeyWorks) {
 
 TEST_P(PrfBasedKeyDerivationKeyCreatorParameterizedTest,
        CreateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
 
   absl::StatusOr<std::unique_ptr<Key>> key1 = CreatePrfBasedKeyDerivationKey(
@@ -143,6 +151,9 @@ TEST_P(PrfBasedKeyDerivationKeyCreatorParameterizedTest,
 
 TEST_P(PrfBasedKeyDerivationKeyCreatorParameterizedTest,
        CreateKeyWithKeyGenConfigurationWorks) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestCase& test_case = GetParam();
   KeyGenConfiguration key_creator_config;
   ASSERT_THAT(
@@ -172,6 +183,9 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST(PrfBasedKeyDerivationKeyCreatorTest,
      CreateKeyTinkWithoutIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreatePrfBasedKeyDerivationKey(
                   HkdfSha256XChaCha20Poly1305TinkParameters(), std::nullopt),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -179,6 +193,9 @@ TEST(PrfBasedKeyDerivationKeyCreatorTest,
 
 TEST(PrfBasedKeyDerivationKeyCreatorTest,
      CreateKeyNoPrefixWithIdRequirementFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreatePrfBasedKeyDerivationKey(
                   HkdfSha256SaltXChaCha20Poly1305NoPrefixParameters(), 123),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -186,12 +203,23 @@ TEST(PrfBasedKeyDerivationKeyCreatorTest,
 
 TEST(PrfBasedKeyDerivationKeyCreatorTest,
      CreateKeyWithUnsupportedPrfParametersFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const PrfBasedKeyDerivationKey& unsupported_key =
       GetPrfBasedKeyDerivationAesCmacTestVector().key;
   EXPECT_THAT(
       CreatePrfBasedKeyDerivationKey(unsupported_key.GetParameters(),
                                      unsupported_key.GetIdRequirement()),
       StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PrfBasedKeyDerivationKeyCreatorTest, CreateKeyFailsInFipsOnlyMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreatePrfBasedKeyDerivationKey(
+                  HkdfSha256XChaCha20Poly1305TinkParameters(),
+                  /*id_requirement=*/0x02030400),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

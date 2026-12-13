@@ -28,8 +28,11 @@
 #include "tink/aead/aes_eax_key.h"
 #include "tink/aead/aes_eax_parameters.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/partial_key_access.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -37,6 +40,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Not;
 using ::testing::SizeIs;
 using ::testing::TestWithParam;
@@ -141,11 +145,14 @@ struct TestVector {
 class AesEaxKeyCreatorTest : public TestWithParam<TestVector> {};
 
 TEST_P(AesEaxKeyCreatorTest, CreateKey) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   const TestVector& test_vector = GetParam();
   absl::StatusOr<std::unique_ptr<Key>> key =
       CreateAesEaxKey(test_vector.parameters, test_vector.id_requirement);
   ASSERT_THAT(key, IsOk());
-  AesEaxKey* aes_eax_key = dynamic_cast<AesEaxKey*>(key->get());
+  AesEaxKey* aes_eax_key = DynamicCast<AesEaxKey*>(key->get());
   ASSERT_NE(aes_eax_key, nullptr);
   if (test_vector.id_requirement.has_value()) {
     EXPECT_EQ(aes_eax_key->GetIdRequirement(),
@@ -162,8 +169,17 @@ TEST_P(AesEaxKeyCreatorTest, CreateKey) {
 }
 
 TEST(AesEaxKeyCreatorTest, CreateKeyFailsWithInvalidKeyId) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
   EXPECT_THAT(CreateAesEaxKey(Aes128EaxTinkParameters(), std::nullopt),
               Not(IsOk()));
+}
+
+TEST(AesEaxKeyCreatorTest, CreateKeyFailsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(CreateAesEaxKey(Aes128EaxTinkParameters(), /*id_requirement=*/1),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 INSTANTIATE_TEST_SUITE_P(

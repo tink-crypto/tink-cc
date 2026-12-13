@@ -25,6 +25,7 @@
 #include "openssl/bytestring.h"
 #include "openssl/xwing.h"
 #include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
@@ -36,17 +37,20 @@ namespace internal {
 absl::StatusOr<XWingKey> NewXWingKey() {
   XWingKey key;
   SecretBuffer xwing_priv_key_buffer(kXWingKeyPrivKeySize);
+  auto xwing_private_key = util::MakeSecretUniquePtr<XWING_private_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    XWING_private_key xwing_private_key;
-    if (!XWING_generate_key(key.public_key.data(), &xwing_private_key)) {
+    ScopedAssumeRegionCoreDumpSafe scope(key.public_key.data(),
+                                         key.public_key.size());
+    if (!XWING_generate_key(key.public_key.data(), xwing_private_key.get())) {
       return absl::Status(absl::StatusCode::kInternal,
                           "XWING_generate_key failed");
     }
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     CBB cbb;
     size_t size;
     if (!CBB_init_fixed(&cbb, xwing_priv_key_buffer.data(),
                         kXWingKeyPrivKeySize) ||
-        !XWING_marshal_private_key(&cbb, &xwing_private_key) ||
+        !XWING_marshal_private_key(&cbb, xwing_private_key.get()) ||
         !CBB_finish(&cbb, /*out_data=*/nullptr, &size) ||
         size != kXWingKeyPrivKeySize) {
       return absl::Status(absl::StatusCode::kInternal,
@@ -68,24 +72,28 @@ absl::StatusOr<XWingKey> XWingKeyFromPrivateKey(const SecretData& private_key) {
   }
   XWingKey key;
   SecretBuffer xwing_priv_key_buffer(kXWingKeyPrivKeySize);
+  auto xwing_private_key = util::MakeSecretUniquePtr<XWING_private_key>();
   absl::Status status = CallWithCoreDumpProtection([&]() {
-    XWING_private_key xwing_private_key;
     CBS cbs;
     CBS_init(&cbs, private_key.data(), private_key.size());
-    if (!XWING_parse_private_key(&xwing_private_key, &cbs) ||
+    if (!XWING_parse_private_key(xwing_private_key.get(), &cbs) ||
         CBS_len(&cbs) != 0) {
       return absl::Status(absl::StatusCode::kInternal,
                           "XWING_parse_private_key failed");
     }
-    if (!XWING_public_from_private(key.public_key.data(), &xwing_private_key)) {
+    ScopedAssumeRegionCoreDumpSafe scope(key.public_key.data(),
+                                         key.public_key.size());
+    if (!XWING_public_from_private(key.public_key.data(),
+                                   xwing_private_key.get())) {
       return absl::Status(absl::StatusCode::kInternal,
                           "XWING_public_from_private failed");
     }
+    DfsanClearLabel(key.public_key.data(), key.public_key.size());
     CBB cbb;
     size_t size;
     if (!CBB_init_fixed(&cbb, xwing_priv_key_buffer.data(),
                         kXWingKeyPrivKeySize) ||
-        !XWING_marshal_private_key(&cbb, &xwing_private_key) ||
+        !XWING_marshal_private_key(&cbb, xwing_private_key.get()) ||
         !CBB_finish(&cbb, /*out_data=*/nullptr, &size) ||
         size != kXWingKeyPrivKeySize) {
       return absl::Status(absl::StatusCode::kInternal,

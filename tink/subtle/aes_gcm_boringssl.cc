@@ -16,11 +16,15 @@
 
 #include "tink/subtle/aes_gcm_boringssl.h"
 
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/aes_gcm_key.h"
 #include "tink/aead/aes_gcm_parameters.h"
@@ -39,12 +43,16 @@ absl::StatusOr<std::unique_ptr<Aead>> AesGcmBoringSsl::New(
   return CreateAesGcmAead(key);
 }
 
-absl::StatusOr<std::unique_ptr<Aead>> AesGcmBoringSsl::New(
-    const SecretData& key) {
+namespace {
+
+absl::StatusOr<std::unique_ptr<Aead>> NewFromSecretData(const SecretData& key) {
+  if (key.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::InvalidArgumentError("Key size too large");
+  }
   // CreateAesGcmAead already checks FIPS compatibility.
   ABSL_ASSIGN_OR_RETURN(AesGcmParameters parameters,
                         AesGcmParameters::Builder()
-                            .SetKeySizeInBytes(key.size())
+                            .SetKeySizeInBytes(static_cast<int>(key.size()))
                             .SetIvSizeInBytes(12)
                             .SetTagSizeInBytes(16)
                             .SetVariant(AesGcmParameters::Variant::kNoPrefix)
@@ -55,6 +63,18 @@ absl::StatusOr<std::unique_ptr<Aead>> AesGcmBoringSsl::New(
           parameters, RestrictedData(key, InsecureSecretKeyAccess::Get()),
           /*id_requirement=*/std::nullopt, GetPartialKeyAccess()));
   return CreateAesGcmAead(aes_gcm_key);
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<Aead>> AesGcmBoringSsl::New(
+    absl::string_view key_value) {
+  return NewFromSecretData(SecretData(key_value));
+}
+
+absl::StatusOr<std::unique_ptr<Aead>> AesGcmBoringSsl::New(
+    const SecretData& key) {
+  return NewFromSecretData(key);
 }
 
 }  // namespace subtle

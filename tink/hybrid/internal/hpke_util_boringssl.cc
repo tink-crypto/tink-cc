@@ -32,6 +32,8 @@ absl::StatusOr<const EVP_HPKE_KEM*> KemParam(const HpkeParams& params) {
   switch (params.kem) {
     case HpkeKem::kP256HkdfSha256:
       return EVP_hpke_p256_hkdf_sha256();
+    case HpkeKem::kP384HkdfSha384:
+      return EVP_hpke_p384_hkdf_sha384();
     case HpkeKem::kX25519HkdfSha256:
       return EVP_hpke_x25519_hkdf_sha256();
     case HpkeKem::kXWing:
@@ -52,6 +54,8 @@ absl::StatusOr<const EVP_HPKE_KEM*> KemParam(
   switch (kem) {
     case google::crypto::tink::HpkeKem::DHKEM_P256_HKDF_SHA256:
       return EVP_hpke_p256_hkdf_sha256();
+    case google::crypto::tink::HpkeKem::DHKEM_P384_HKDF_SHA384:
+      return EVP_hpke_p384_hkdf_sha384();
     case google::crypto::tink::HpkeKem::DHKEM_X25519_HKDF_SHA256:
       return EVP_hpke_x25519_hkdf_sha256();
     case google::crypto::tink::HpkeKem::X_WING:
@@ -76,6 +80,8 @@ absl::StatusOr<const EVP_HPKE_KDF*> KdfParam(const HpkeParams& params) {
   switch (params.kdf) {
     case HpkeKdf::kHkdfSha256:
       return EVP_hpke_hkdf_sha256();
+    case HpkeKdf::kHkdfSha384:
+      return EVP_hpke_hkdf_sha384();
     default:
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
@@ -88,6 +94,8 @@ absl::StatusOr<const EVP_HPKE_KDF*> KdfParam(
   switch (params.kdf()) {
     case google::crypto::tink::HpkeKdf::HKDF_SHA256:
       return EVP_hpke_hkdf_sha256();
+    case google::crypto::tink::HpkeKdf::HKDF_SHA384:
+      return EVP_hpke_hkdf_sha384();
     default:
       return absl::Status(
           absl::StatusCode::kInvalidArgument,

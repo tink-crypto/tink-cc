@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "absl/log/absl_check.h"
 #include "absl/memory/memory.h"
 #include "tink/prf/aes_cmac_prf_key_manager.h"
 #include "tink/prf/hkdf_prf_key_manager.h"
@@ -45,7 +46,7 @@ std::unique_ptr<google::crypto::tink::KeyTemplate> NewHkdfSha256Template() {
   key_format.set_key_size(32);
   key_format.set_version(hkdf_prf_key_manager->get_version());
   key_format.mutable_params()->set_hash(google::crypto::tink::HashType::SHA256);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -60,7 +61,7 @@ std::unique_ptr<google::crypto::tink::KeyTemplate> NewHmacTemplate(
   key_format.set_key_size(key_size);
   key_format.set_version(hmac_prf_key_manager->get_version());
   key_format.mutable_params()->set_hash(hash_type);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -73,7 +74,7 @@ std::unique_ptr<google::crypto::tink::KeyTemplate> NewAesCmacTemplate() {
   AesCmacPrfKeyFormat key_format;
   key_format.set_version(aes_cmac_prf_key_manager->get_version());
   key_format.set_key_size(32);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

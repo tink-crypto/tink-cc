@@ -32,6 +32,7 @@
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_gcm_siv_test_vectors.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/rtti.h"
 
 namespace crypto {
 namespace tink {
@@ -59,9 +60,11 @@ class CreateAesGcmSivCordAeadTestVectorTest
 
 TEST_P(CreateAesGcmSivCordAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmSivCordAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      CreateAesGcmSivCordAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT((*aead)->Decrypt(absl::Cord(test_vector.ciphertext),
@@ -71,9 +74,11 @@ TEST_P(CreateAesGcmSivCordAeadTestVectorTest, DecryptTestVectors) {
 
 TEST_P(CreateAesGcmSivCordAeadTestVectorTest, EncryptDecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmSivCordAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      CreateAesGcmSivCordAead(*key);
   ASSERT_THAT(aead, IsOk());
 
   absl::Cord plaintext(test_vector.plaintext);
@@ -81,7 +86,7 @@ TEST_P(CreateAesGcmSivCordAeadTestVectorTest, EncryptDecryptTestVectors) {
   absl::StatusOr<absl::Cord> ciphertext =
       (*aead)->Encrypt(plaintext, associated_data);
   ASSERT_THAT(ciphertext, IsOk());
-  EXPECT_TRUE(ciphertext->StartsWith(key.GetOutputPrefix()));
+  EXPECT_TRUE(ciphertext->StartsWith(key->GetOutputPrefix()));
 
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, associated_data),
               IsOkAndHolds(plaintext));
@@ -98,9 +103,11 @@ TEST(CreateAesGcmSivCordAeadTest,
   }
   const AeadTestVector& test_vector =
       GetAesGcmSivTestVector(16, AesGcmSivParameters::Variant::kTink);
-  const AesGcmSivKey& key =
-      dynamic_cast<const AesGcmSivKey&>(*test_vector.aead_key);
-  absl::StatusOr<std::unique_ptr<CordAead>> aead = CreateAesGcmSivCordAead(key);
+  const AesGcmSivKey* key =
+      DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
+  ASSERT_NE(key, nullptr);
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      CreateAesGcmSivCordAead(*key);
   ASSERT_THAT(aead, IsOk());
   absl::Cord associated_data(test_vector.associated_data);
 

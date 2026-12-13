@@ -27,21 +27,34 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead.h"
+#include "tink/aead/aead_key.h"
 #include "tink/aead/aead_key_templates.h"
 #include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
-#include "tink/aead/aes_eax_key_manager.h"
+#include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/aes_gcm_key_manager.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
-#include "tink/aead/x_aes_gcm_key_manager.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
+#include "tink/aead/aes_gcm_siv_parameters.h"
+#include "tink/aead/internal/aes_eax_key_creator.h"
+#include "tink/aead/internal/aes_eax_proto_serialization_impl.h"
+#include "tink/aead/internal/aes_gcm_siv_key_creator.h"
+#include "tink/aead/internal/aes_gcm_siv_proto_serialization_impl.h"
+#include "tink/aead/internal/x_aes_gcm_key_creator.h"
+#include "tink/aead/internal/x_aes_gcm_proto_serialization_impl.h"
+#include "tink/aead/internal/xchacha20_poly1305_key_creator.h"
+#include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
+#include "tink/aead/x_aes_gcm_parameters.h"
+#include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/chunked_mac.h"
 #include "tink/config/internal/fips_140_2_test_params.h"
 #include "tink/config/key_gen_fips_140_2.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/primitive_mode.h"
+#include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
@@ -51,20 +64,27 @@
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key_manager.h"
+#include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/hmac_key_manager.h"
+#include "tink/mac/internal/aes_cmac_key_creator.h"
+#include "tink/mac/internal/aes_cmac_proto_serialization_impl.h"
 #include "tink/parameters.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
+#include "tink/prf/aes_cmac_prf_parameters.h"
+#include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/hmac_prf_key_manager.h"
+#include "tink/prf/internal/aes_cmac_prf_key_creator.h"
+#include "tink/prf/internal/aes_cmac_prf_proto_serialization_impl.h"
+#include "tink/prf/internal/hkdf_prf_key_creator.h"
+#include "tink/prf/internal/hkdf_prf_proto_serialization_impl.h"
 #include "tink/prf/prf_set.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_verify_key_manager.h"
-#include "tink/signature/ed25519_sign_key_manager.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pkcs1_sign_key_manager.h"
+#include "tink/signature/ed25519_parameters.h"
+#include "tink/signature/internal/ed25519_key_creator.h"
+#include "tink/signature/internal/ed25519_proto_serialization_impl.h"
 #include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
-#include "tink/signature/rsa_ssa_pss_sign_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 
 namespace crypto {
@@ -88,8 +108,10 @@ using ::crypto::tink::internal::Fips1402TestCase;
 using ::crypto::tink::internal::RoundTripKey;
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::Pointee;
 using ::testing::SizeIs;
+using ::testing::StartsWith;
 using ::testing::TestParamInfo;
 using ::testing::ValuesIn;
 
@@ -110,9 +132,40 @@ TEST_F(Fips1402Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<Mac>(), IsOk());
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<PrfSet>(), IsOk());
   EXPECT_THAT((*store)->Get<PublicKeySign>(), IsOk());
   EXPECT_THAT((*store)->Get<PublicKeyVerify>(), IsOk());
+}
+
+TEST_F(Fips1402Test, AeadGlobalProtoSerializationsRegistered) {
+  if (!internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only test in FIPS mode";
+  }
+
+  (void)ConfigFips140_2();
+
+  int checked_aead_keys = 0;
+  for (const Fips1402KeyTestCase& test_case : AllowedFips1402Keys()) {
+    const AeadKey* aead_key = DynamicCast<const AeadKey*>(test_case.key.get());
+    if (aead_key == nullptr) {
+      continue;
+    }
+    ++checked_aead_keys;
+    SCOPED_TRACE(test_case.name);
+    absl::StatusOr<std::unique_ptr<internal::ProtoKeySerialization>>
+        serialized_key =
+            internal::MutableSerializationRegistry::GlobalInstance()
+                .SerializeKey<internal::ProtoKeySerialization>(
+                    *aead_key, InsecureSecretKeyAccess::Get());
+    ASSERT_THAT(serialized_key, IsOk());
+    EXPECT_THAT(
+        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+            **serialized_key, InsecureSecretKeyAccess::Get()),
+        IsOkAndHolds(Pointee(Eq(std::cref(*aead_key)))));
+  }
+  EXPECT_EQ(checked_aead_keys, 2);
 }
 
 TEST_F(Fips1402Test, KeyManagers) {
@@ -187,33 +240,54 @@ std::string TestCaseName(const TestParamInfo<Fips1402TestCase>& info) {
 const KeyGenConfiguration& NonFipsKeyGenConfig() {
   static const KeyGenConfiguration* instance = [] {
     KeyGenConfiguration* config = new KeyGenConfiguration();
+    absl::StatusOr<internal::SerializationRegistry*> registry =
+        internal::KeyGenConfigurationImpl::GetSerializationRegistry(*config);
+    ABSL_CHECK_OK(registry);
     // AEAD.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesGcmSivKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesEaxKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<XChaCha20Poly1305KeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        CreateXAesGcmKeyManager(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesGcmSivProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesGcmSivParameters>(
+            internal::CreateAesGcmSivKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesEaxProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesEaxParameters>(
+            internal::CreateAesEaxKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterXChaCha20Poly1305ProtoSerializationWithRegistry(
+            **registry));
+    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyCreator<
+                  XChaCha20Poly1305Parameters>(
+        internal::CreateXChaCha20Poly1305Key, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterXAesGcmProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<XAesGcmParameters>(
+            internal::CreateXAesGcmKey, *config));
     // MAC.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesCmacKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesCmacProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesCmacParameters>(
+            internal::CreateAesCmacKey, *config));
     // PRF.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<AesCmacPrfKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
-        std::make_unique<HkdfPrfKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterAesCmacPrfProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<AesCmacPrfParameters>(
+            internal::CreateAesCmacPrfKey, *config));
+    ABSL_CHECK_OK(
+        internal::RegisterHkdfPrfProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<HkdfPrfParameters>(
+            internal::CreateHkdfPrfKey, *config));
     // Signature.
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<RsaSsaPkcs1SignKeyManager>(),
-        std::make_unique<RsaSsaPkcs1VerifyKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<RsaSsaPssSignKeyManager>(),
-        std::make_unique<RsaSsaPssVerifyKeyManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<Ed25519SignKeyManager>(),
-        std::make_unique<Ed25519VerifyKeyManager>(), *config));
+    ABSL_CHECK_OK(
+        internal::RegisterEd25519ProtoSerializationWithRegistry(**registry));
+    ABSL_CHECK_OK(
+        internal::KeyGenConfigurationImpl::AddKeyCreator<Ed25519Parameters>(
+            internal::CreateEd25519Key, *config));
     return config;
   }();
   return *instance;
@@ -280,6 +354,27 @@ TEST_P(Fips1402AeadTest, EncryptDecrypt) {
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, "wrong ad"), Not(IsOk()));
 }
 
+TEST_P(Fips1402AeadTest, GetPrimitiveFromKey) {
+  absl::StatusOr<KeysetHandle> handle = GenerateKeyset(KeyGenConfigFips140_2());
+  ASSERT_THAT(handle, IsOk());
+  std::shared_ptr<const Key> key = handle->GetPrimary().GetKey();
+  const AeadKey* aead_key = DynamicCast<const AeadKey*>(key.get());
+  ASSERT_THAT(aead_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<Aead>> aead =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<Aead>(ConfigFips140_2(),
+                                                             *aead_key);
+  ASSERT_THAT(aead, IsOk());
+
+  std::string plaintext = "plaintext";
+  std::string ad = "ad";
+  absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(plaintext, ad);
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext, StartsWith(aead_key->GetOutputPrefix()));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, ad), IsOkAndHolds(plaintext));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, "wrong ad"), Not(IsOk()));
+}
+
 INSTANTIATE_TEST_SUITE_P(Fips1402AeadTests, Fips1402AeadTest,
                          ValuesIn(AllowedAeadParameters()), TestCaseName);
 
@@ -289,6 +384,14 @@ TEST_P(Fips1402DeniedAeadTest, GetPrimitiveFails) {
   absl::StatusOr<KeysetHandle> handle = GenerateNonFipsKeyset();
   ASSERT_THAT(handle, IsOk());
   EXPECT_THAT(handle->GetPrimitive<Aead>(ConfigFips140_2()), Not(IsOk()));
+}
+
+TEST_P(Fips1402DeniedAeadTest, GetPrimitiveFromKeyFails) {
+  absl::StatusOr<KeysetHandle> handle = GenerateNonFipsKeyset();
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(internal::ConfigurationImpl::GetPrimitiveFromKey<Aead>(
+                  ConfigFips140_2(), *handle->GetPrimary().GetKey()),
+              StatusIs(absl::StatusCode::kNotFound));
 }
 
 INSTANTIATE_TEST_SUITE_P(Fips1402DeniedAeadTests, Fips1402DeniedAeadTest,

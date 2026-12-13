@@ -17,15 +17,19 @@
 #include "tink/signature/internal/rsa_ssa_pss_key_creator.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/optional.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -40,6 +44,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::Not;
@@ -60,6 +65,9 @@ INSTANTIATE_TEST_SUITE_P(
            TestCase{std::nullopt, ""}));
 
 TEST_P(KeyCreatorsTest, CreateRsaSsaPssPrivateKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   TestCase test_case = GetParam();
 
   RsaSsaPssParameters::Variant variant =
@@ -85,6 +93,9 @@ TEST_P(KeyCreatorsTest, CreateRsaSsaPssPrivateKeyWorks) {
 }
 
 TEST_P(KeyCreatorsTest, CreateRsaSsaPssPrivateKeyTwiceYieldsDifferentKeys) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   TestCase test_case = GetParam();
 
   RsaSsaPssParameters::Variant variant =
@@ -113,6 +124,9 @@ TEST_P(KeyCreatorsTest, CreateRsaSsaPssPrivateKeyTwiceYieldsDifferentKeys) {
 }
 
 TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithRsaSsaPssKeyWorks) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   ASSERT_THAT(RegisterRsaSsaPssProtoSerialization(), IsOk());
   TestCase test_case = GetParam();
 
@@ -150,6 +164,82 @@ TEST_P(KeyCreatorsTest, CreateKeysetHandleFromConfigWithRsaSsaPssKeyWorks) {
   EXPECT_THAT((*handle)[0].GetId(), Eq(123));
   EXPECT_THAT((*handle)[0].IsPrimary(), IsTrue());
   EXPECT_THAT((*handle)[0].GetKey()->GetParameters(), Eq(*parameters));
+}
+
+TEST(RsaSsaPssKeyCreatorTest,
+     CreateRsaSsaPssKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<RsaSsaPssParameters> parameters =
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateRsaSsaPssKey(*parameters, /*id_requirement=*/std::nullopt),
+              IsOk());
+}
+
+TEST(RsaSsaPssKeyCreatorTest,
+     CreateRsaSsaPssKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  absl::StatusOr<RsaSsaPssParameters> parameters =
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateRsaSsaPssKey(*parameters, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(RsaSsaPssKeyCreatorTest, CreateRsaSsaPssKeyMissingIdRequirementFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<RsaSsaPssParameters> parameters =
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kTink)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateRsaSsaPssKey(*parameters, /*id_requirement=*/std::nullopt),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RsaSsaPssKeyCreatorTest, CreateRsaSsaPssKeyUnexpectedIdRequirementFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
+  absl::StatusOr<RsaSsaPssParameters> parameters =
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(parameters, IsOk());
+
+  EXPECT_THAT(CreateRsaSsaPssKey(*parameters, /*id_requirement=*/123),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

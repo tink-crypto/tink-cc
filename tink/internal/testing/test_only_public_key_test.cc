@@ -38,6 +38,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
 #include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.tinkpb.h"
@@ -117,7 +118,7 @@ TEST_P(TestOnlyPublicKeyVariantTest, ProtoSerializationRoundTrip) {
   EXPECT_THAT((*serialization)->ObjectIdentifier(),
               Eq(kTestOnlyPublicKeyTypeUrl));
   const ProtoKeySerialization* proto_serialization =
-      dynamic_cast<const ProtoKeySerialization*>(serialization->get());
+      DynamicCast<const ProtoKeySerialization*>(serialization->get());
   ASSERT_THAT(proto_serialization, NotNull());
   EXPECT_THAT(proto_serialization->GetKeyMaterialTypeTP(),
               Eq(KeyDataTP::KeyMaterialTypeTP::kAsymmetricPublic));

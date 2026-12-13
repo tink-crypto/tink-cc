@@ -38,6 +38,7 @@ namespace internal {
 // https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-09
 // and https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-01.
 constexpr int kP256KemEncodingLengthInBytes = 65;
+constexpr int kP384KemEncodingLengthInBytes = 97;
 constexpr int kX25519KemEncodingLengthInBytes = 32;
 constexpr int kXWingKemEncodingLengthInBytes = 1120;
 constexpr int kMlKem768EncodingLengthInBytes = 1088;
@@ -54,6 +55,9 @@ absl::StatusOr<HpkePayloadView> SplitPayload(const HpkeKem& kem,
   switch (kem) {
     case HpkeKem::kP256HkdfSha256:
       encoding_length = kP256KemEncodingLengthInBytes;
+      break;
+    case HpkeKem::kP384HkdfSha384:
+      encoding_length = kP384KemEncodingLengthInBytes;
       break;
     case HpkeKem::kX25519HkdfSha256:
       encoding_length = kX25519KemEncodingLengthInBytes;

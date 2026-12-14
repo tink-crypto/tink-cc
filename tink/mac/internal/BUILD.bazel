@@ -718,3 +718,45 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+cc_library(
+    name = "full_mac_adapter",
+    hdrs = ["full_mac_adapter.h"],
+    deps = [
+        "//tink:mac",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+)
+
+cc_test(
+    name = "full_mac_adapter_test",
+    size = "small",
+    srcs = ["full_mac_adapter_test.cc"],
+    deps = [
+        ":full_mac_adapter",
+        ":hmac_test_vectors",
+        "//tink:insecure_secret_key_access_testonly",
+        "//tink:mac",
+        "//tink:partial_key_access",
+        "//tink:restricted_data",
+        "//tink/internal:fips_utils",
+        "//tink/mac:failing_mac",
+        "//tink/mac:hmac_key",
+        "//tink/mac:hmac_parameters",
+        "//tink/subtle:common_enums",
+        "//tink/subtle:hmac_boringssl",
+        "//tink/util:test_util",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@googletest//:gtest_main",
+    ],
+)

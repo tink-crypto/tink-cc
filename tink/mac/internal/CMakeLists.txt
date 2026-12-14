@@ -705,3 +705,44 @@ tink_cc_test(
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
 )
+
+tink_cc_library(
+  NAME full_mac_adapter
+  SRCS
+    full_mac_adapter.h
+  DEPS
+    absl::core_headers
+    absl::nullability
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::mac
+)
+
+tink_cc_test(
+  NAME full_mac_adapter_test
+  SRCS
+    full_mac_adapter_test.cc
+  DEPS
+    tink::mac::internal::full_mac_adapter
+    tink::mac::internal::hmac_test_vectors
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::mac
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::internal::fips_utils
+    tink::mac::failing_mac
+    tink::mac::hmac_key
+    tink::mac::hmac_parameters
+    tink::subtle::common_enums
+    tink::subtle::hmac_boringssl
+    tink::util::test_util
+)

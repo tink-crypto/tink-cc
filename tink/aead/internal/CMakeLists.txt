@@ -2164,3 +2164,25 @@ tink_cc_test(
     tink::aead::mock_aead
     tink::util::test_util
 )
+
+tink_cc_test(
+  NAME cord_aes_gcm_boringssl_large_inputs_test
+  SRCS
+    cord_aes_gcm_boringssl_large_inputs_test.cc
+  DEPS
+    tink::aead::internal::cord_aes_gcm_boringssl
+    GTest::gmock
+    absl::status_matchers
+    absl::statusor
+    absl::cord
+    absl::string_view
+    tink::core::aead
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
+    tink::aead::cord_aead
+    tink::subtle::aes_gcm_boringssl
+    tink::util::test_util
+)

@@ -217,9 +217,9 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Encrypt(
   int unused_len = 0;
   // Process AAD.
   for (absl::string_view ad_chunk : associated_data.Chunks()) {
-    if (!EVP_EncryptUpdate(context->get(), /*out=*/nullptr, &unused_len,
-                           reinterpret_cast<const uint8_t*>(ad_chunk.data()),
-                           ad_chunk.size())) {
+    if (!EVP_CipherUpdateAAD(
+            context->get(), reinterpret_cast<const uint8_t*>(ad_chunk.data()),
+            ad_chunk.size())) {
       return absl::Status(absl::StatusCode::kInternal, "Encryption failed");
     }
   }
@@ -273,9 +273,9 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Decrypt(
   int unused_len = 0;
   // Process associated data.
   for (absl::string_view ad_chunk : associated_data.Chunks()) {
-    if (!EVP_DecryptUpdate(context->get(), /*out=*/nullptr, &unused_len,
-                           reinterpret_cast<const uint8_t*>(ad_chunk.data()),
-                           ad_chunk.size())) {
+    if (!EVP_CipherUpdateAAD(
+            context->get(), reinterpret_cast<const uint8_t*>(ad_chunk.data()),
+            ad_chunk.size())) {
       return absl::Status(absl::StatusCode::kInternal, "Decryption failed");
     }
   }

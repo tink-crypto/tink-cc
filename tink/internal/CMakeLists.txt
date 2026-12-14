@@ -299,7 +299,6 @@ tink_cc_test(
     tink::internal::primitive_set
     tink::internal::registry_impl
     GTest::gmock
-    absl::memory
     absl::status
     absl::status_matchers
     absl::statusor
@@ -1266,10 +1265,9 @@ tink_cc_test(
     tink::internal::fips_utils
     tink::internal::key_type_info_store
     GTest::gmock
-    absl::memory
     absl::status
     absl::status_matchers
-    absl::optional
+    absl::statusor
     tink::core::aead
     tink::core::key_manager_impl
     tink::core::key_type_manager
@@ -1283,8 +1281,6 @@ tink_cc_test(
     tink::internal::testing::test_only_key_managers
     tink::util::input_stream_util
     tink::util::secret_data
-    tink::util::statusor
-    tink::util::test_matchers
     tink::util::test_util
     tink::util::validation
     tink::proto::aes_gcm_cc_proto

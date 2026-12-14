@@ -20,6 +20,7 @@
 #include <atomic>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -273,6 +274,10 @@ class KeyTypeInfoStore {
   template <class P>
   absl::Status AddKeyManager(std::unique_ptr<KeyManager<P>> manager,
                              bool new_key_allowed);
+
+  // Gets Info associated with `type_url`, returning `nullptr` if no manager is
+  // registered for `type_url`.
+  Info* TryGet(absl::string_view type_url) const;
 
   // Gets Info associated with `type_url`, returning either a valid, non-null
   // Info or an error.

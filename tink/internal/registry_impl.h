@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -97,6 +98,13 @@ class RegistryImpl {
   absl::Status RegisterPrimitiveWrapper(PrimitiveWrapper<P, Q>* wrapper)
       ABSL_LOCKS_EXCLUDED(maps_mutex_);
 
+  // Like `GetPrimitive`, but returns `std::nullopt` if no manager is registered
+  // for `key_data.type_url()`.
+  template <class P>
+  absl::StatusOr<std::optional<std::unique_ptr<P>>> TryGetPrimitive(
+      const google::crypto::tink::KeyData& key_data) const
+      ABSL_LOCKS_EXCLUDED(maps_mutex_);
+
   template <class P>
   absl::StatusOr<std::unique_ptr<P>> GetPrimitive(
       const google::crypto::tink::KeyData& key_data) const
@@ -154,6 +162,12 @@ class RegistryImpl {
   }
 
  private:
+  // Returns the key type info for a given type URL, or `nullptr` if none is
+  // registered. Since we never replace key type infos, the pointers will stay
+  // valid for the lifetime of the binary.
+  const KeyTypeInfoStore::Info* try_get_key_type_info(
+      absl::string_view type_url) const ABSL_LOCKS_EXCLUDED(maps_mutex_);
+
   // Returns the key type info for a given type URL. Since we never replace
   // key type infos, the pointers will stay valid for the lifetime of the
   // binary.
@@ -269,6 +283,17 @@ absl::StatusOr<const KeyManager<P>*> RegistryImpl::get_key_manager(
     return info.status();
   }
   return (*info)->get_key_manager<P>(type_url);
+}
+
+template <class P>
+absl::StatusOr<std::optional<std::unique_ptr<P>>> RegistryImpl::TryGetPrimitive(
+    const google::crypto::tink::KeyData& key_data) const {
+  const crypto::tink::internal::KeyTypeInfoStore::Info* info =
+      try_get_key_type_info(key_data.type_url());
+  if (info == nullptr) {
+    return std::nullopt;
+  }
+  return info->GetPrimitive<P>(key_data);
 }
 
 template <class P>

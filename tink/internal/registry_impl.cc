@@ -17,10 +17,10 @@
 #include "tink/internal/registry_impl.h"
 
 #include <atomic>
-#include <functional>
 #include <memory>
 
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
@@ -30,8 +30,6 @@
 #include "tink/internal/monitoring.h"
 #include "tink/key_manager.h"
 #include "tink/util/errors.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -45,6 +43,12 @@ using ::google::crypto::tink::KeyTemplate;
 RegistryImpl& RegistryImpl::GlobalInstance() {
   static RegistryImpl* instance = new RegistryImpl();
   return *instance;
+}
+
+const KeyTypeInfoStore::Info* RegistryImpl::try_get_key_type_info(
+    absl::string_view type_url) const {
+  absl::MutexLock lock(maps_mutex_);
+  return key_type_info_store_.TryGet(type_url);
 }
 
 absl::StatusOr<const KeyTypeInfoStore::Info*> RegistryImpl::get_key_type_info(

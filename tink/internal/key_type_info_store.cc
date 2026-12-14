@@ -20,24 +20,32 @@
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/rtti.h"
 #include "tink/util/errors.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 
-absl::StatusOr<KeyTypeInfoStore::Info*> KeyTypeInfoStore::Get(
+KeyTypeInfoStore::Info* KeyTypeInfoStore::TryGet(
     absl::string_view type_url) const {
   auto it = type_url_to_info_.find(type_url);
   if (it == type_url_to_info_.end()) {
+    return nullptr;
+  }
+  return it->second.get();
+}
+
+absl::StatusOr<KeyTypeInfoStore::Info*> KeyTypeInfoStore::Get(
+    absl::string_view type_url) const {
+  KeyTypeInfoStore::Info* info = TryGet(type_url);
+  if (info == nullptr) {
     return ToStatusF(absl::StatusCode::kNotFound,
                      "No manager for type '%s' has been registered.", type_url);
   }
-  return it->second.get();
+  return info;
 }
 
 absl::Status KeyTypeInfoStore::IsInsertable(

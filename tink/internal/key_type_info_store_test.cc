@@ -18,14 +18,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
-#include "absl/types/optional.h"
+#include "absl/status/statusor.h"
 #include "tink/aead.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/core/key_manager_impl.h"
@@ -40,8 +40,6 @@
 #include "tink/rtti.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/secret_data.h"
-#include "tink/util/statusor.h"
-#include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 #include "tink/util/validation.h"
 #include "proto/aes_gcm.pb.h"
@@ -582,6 +580,30 @@ TEST(KeyTypeInfoStoreInfoTest, GetPrimitive) {
   absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt("plaintext", "ad");
   ASSERT_THAT(ciphertext, IsOk());
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, "ad"), IsOk());
+}
+
+TEST(KeyTypeInfoStoreTest, TryGetMissingReturnsNullptr) {
+  KeyTypeInfoStore store;
+  EXPECT_EQ(store.TryGet(FakeAeadKeyTypeManager().get_key_type()), nullptr);
+
+  ASSERT_THAT(
+      store.AddKeyTypeManager(std::make_unique<FakeAeadKeyTypeManager>(),
+                              /*new_key_allowed=*/true),
+      IsOk());
+  EXPECT_EQ(store.TryGet("nonexistent.type.url"), nullptr);
+}
+
+TEST(KeyTypeInfoStoreTest, TryGetRegisteredReturnsInfo) {
+  KeyTypeInfoStore store;
+  std::string type_url = FakeAeadKeyTypeManager().get_key_type();
+  ASSERT_THAT(
+      store.AddKeyTypeManager(std::make_unique<FakeAeadKeyTypeManager>(),
+                              /*new_key_allowed=*/true),
+      IsOk());
+
+  KeyTypeInfoStore::Info* info = store.TryGet(type_url);
+  ASSERT_NE(info, nullptr);
+  EXPECT_TRUE(info->new_key_allowed());
 }
 
 }  // namespace

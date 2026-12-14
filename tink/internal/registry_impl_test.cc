@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>  // NOLINT(build/c++11)
@@ -26,7 +27,6 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -69,6 +69,7 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::test::AddLegacyKey;
 using ::crypto::tink::test::AddRawKey;
@@ -2181,6 +2182,76 @@ TEST_F(RegistryImplTest, WrappersFailWhenEntryHasNoPrimitive) {
         AeadVariantToStringWrapper().Wrap(std::move(primitive_set)).status(),
         StatusIs(absl::StatusCode::kInvalidArgument));
   }
+}
+
+TEST_F(RegistryImplTest, TryGetPrimitiveUnregisteredReturnsNullopt) {
+  RegistryImpl registry_impl;
+  KeyData key_data;
+  key_data.set_type_url("unregistered.type.url");
+  EXPECT_THAT(registry_impl.TryGetPrimitive<Aead>(key_data),
+              IsOkAndHolds(Eq(std::nullopt)));
+
+  ASSERT_THAT(
+      registry_impl.RegisterKeyManager(new TestAeadKeyManager("test.aead.type"),
+                                       /*new_key_allowed=*/true),
+      IsOk());
+  EXPECT_THAT(registry_impl.TryGetPrimitive<Aead>(key_data),
+              IsOkAndHolds(Eq(std::nullopt)));
+}
+
+TEST_F(RegistryImplTest, TryGetPrimitiveRegisteredReturnsPrimitive) {
+  RegistryImpl registry_impl;
+  ASSERT_THAT(
+      registry_impl.RegisterKeyManager(new TestAeadKeyManager("test.aead.type"),
+                                       /*new_key_allowed=*/true),
+      IsOk());
+
+  KeyData key_data;
+  key_data.set_type_url("test.aead.type");
+  absl::StatusOr<std::optional<std::unique_ptr<Aead>>> aead =
+      registry_impl.TryGetPrimitive<Aead>(key_data);
+  ASSERT_THAT(aead, IsOk());
+  ASSERT_TRUE(aead->has_value());
+  ASSERT_NE(**aead, nullptr);
+  EXPECT_THAT((**aead)->Encrypt("plaintext", "ad"), IsOk());
+}
+
+TEST_F(RegistryImplTest, TryGetPrimitivePropagatesManagerNotFound) {
+  class NotFoundAeadKeyManager : public TestAeadKeyManager {
+   public:
+    explicit NotFoundAeadKeyManager(const std::string& key_type)
+        : TestAeadKeyManager(key_type) {}
+
+    absl::StatusOr<std::unique_ptr<Aead>> GetPrimitive(
+        const KeyData&) const override {
+      return absl::NotFoundError("manager not found");
+    }
+  };
+
+  RegistryImpl registry_impl;
+  ASSERT_THAT(registry_impl.RegisterKeyManager(
+                  new NotFoundAeadKeyManager("notfound.aead.type"),
+                  /*new_key_allowed=*/true),
+              IsOk());
+
+  KeyData key_data;
+  key_data.set_type_url("notfound.aead.type");
+  EXPECT_THAT(
+      registry_impl.TryGetPrimitive<Aead>(key_data),
+      StatusIs(absl::StatusCode::kNotFound, HasSubstr("manager not found")));
+}
+
+TEST_F(RegistryImplTest, TryGetPrimitiveWrongPrimitiveReturnsInvalidArgument) {
+  RegistryImpl registry_impl;
+  ASSERT_THAT(
+      registry_impl.RegisterKeyManager(new TestAeadKeyManager("test.aead.type"),
+                                       /*new_key_allowed=*/true),
+      IsOk());
+
+  KeyData key_data;
+  key_data.set_type_url("test.aead.type");
+  EXPECT_THAT(registry_impl.TryGetPrimitive<Mac>(key_data),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

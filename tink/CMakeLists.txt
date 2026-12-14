@@ -438,15 +438,14 @@ tink_cc_library(
     tink::internal::proto_parameters_serialization
     tink::internal::registry_impl
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::internal::util
     tink::subtle::random
     tink::util::errors
     tink::util::keyset_util
     tink::util::secret_data
     tink::util::secret_proto
-    tink::util::validation
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

@@ -16,6 +16,7 @@
 
 #include "tink/mac/mac_key_templates.h"
 
+#include "absl/log/absl_check.h"
 #include "proto/aes_cmac.pb.h"
 #include "proto/common.pb.h"
 #include "proto/hmac.pb.h"
@@ -40,7 +41,7 @@ KeyTemplate* NewHmacKeyTemplate(int key_size_in_bytes, int tag_size_in_bytes,
   key_format.set_key_size(key_size_in_bytes);
   key_format.mutable_params()->set_tag_size(tag_size_in_bytes);
   key_format.mutable_params()->set_hash(hash_type);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -53,7 +54,7 @@ KeyTemplate* NewAesCmacKeyTemplate(int key_size_in_bytes,
   AesCmacKeyFormat key_format;
   key_format.set_key_size(key_size_in_bytes);
   key_format.mutable_params()->set_tag_size(tag_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

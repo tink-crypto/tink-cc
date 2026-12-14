@@ -56,6 +56,7 @@ tink_cc_library(
     mac_key_templates.cc
     mac_key_templates.h
   DEPS
+    absl::absl_check
     tink::proto::aes_cmac_cc_proto
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto

@@ -53,6 +53,7 @@ tink_cc_library(
     streaming_aead_key_templates.cc
     streaming_aead_key_templates.h
   DEPS
+    absl::absl_check
     tink::proto::aes_ctr_hmac_streaming_cc_proto
     tink::proto::aes_gcm_hkdf_streaming_cc_proto
     tink::proto::common_cc_proto

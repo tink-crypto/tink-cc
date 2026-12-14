@@ -16,6 +16,7 @@
 
 #include "tink/streamingaead/streaming_aead_key_templates.h"
 
+#include "absl/log/absl_check.h"
 #include "proto/aes_ctr_hmac_streaming.pb.h"
 #include "proto/aes_gcm_hkdf_streaming.pb.h"
 #include "proto/common.pb.h"
@@ -45,7 +46,7 @@ KeyTemplate* NewAesGcmHkdfStreamingKeyTemplate(int ikm_size_in_bytes,
   params->set_ciphertext_segment_size(segment_size_in_bytes);
   params->set_derived_key_size(ikm_size_in_bytes);
   params->set_hkdf_hash_type(HashType::SHA256);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 
@@ -64,7 +65,7 @@ KeyTemplate* NewAesCtrHmacStreamingKeyTemplate(int ikm_size_in_bytes,
   auto hmac_params = params->mutable_hmac_params();
   hmac_params->set_hash(HashType::SHA256);
   hmac_params->set_tag_size(32);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

@@ -81,8 +81,8 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         "//proto:aes_siv_cc_proto",
-        "//proto:common_cc_proto",
         "//proto:tink_cc_proto",
+        "@abseil-cpp//absl/log:absl_check",
     ],
 )
 

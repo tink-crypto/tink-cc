@@ -77,8 +77,8 @@ tink_cc_library(
     deterministic_aead_key_templates.cc
     deterministic_aead_key_templates.h
   DEPS
+    absl::absl_check
     tink::proto::aes_siv_cc_proto
-    tink::proto::common_cc_proto
     tink::proto::tink_cc_proto
 )
 

@@ -16,8 +16,8 @@
 
 #include "tink/daead/deterministic_aead_key_templates.h"
 
+#include "absl/log/absl_check.h"
 #include "proto/aes_siv.pb.h"
-#include "proto/common.pb.h"
 #include "proto/tink.pb.h"
 
 using google::crypto::tink::AesSivKeyFormat;
@@ -36,7 +36,7 @@ KeyTemplate* NewAesSivKeyTemplate(int key_size_in_bytes) {
   key_template->set_output_prefix_type(OutputPrefixType::TINK);
   AesSivKeyFormat key_format;
   key_format.set_key_size(key_size_in_bytes);
-  key_format.SerializeToString(key_template->mutable_value());
+  ABSL_CHECK(key_format.SerializeToString(key_template->mutable_value()));
   return key_template;
 }
 

@@ -548,6 +548,102 @@ TEST(DecryptingRandomAccessStreamTest, PReadPastEndWithEmptyFinalSegment) {
       StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(DecryptingRandomAccessStreamTest,
+     TruncatedFinalPartialSegmentSmallerThanOverheadRejected) {
+  constexpr int kPtSegmentSize = 50;
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  DummyStreamingAead saead(kPtSegmentSize, kHeaderSize, kCtOffset);
+  // 120 bytes spans 3 segments: 40B + 50B + 30B plaintext
+  // (59B + 59B + 39B = 157B ciphertext; per-segment overhead is 9B).
+  std::string plaintext = subtle::Random::GetRandomBytes(120);
+  std::string ct = GetCiphertext(&saead, plaintext, "some aad", kCtOffset);
+  auto seg_decrypter = std::make_unique<DummyStreamSegmentDecrypter>(
+      kPtSegmentSize, kHeaderSize, kCtOffset);
+  const int ct_segment_size = seg_decrypter->get_ciphertext_segment_size();
+
+  // Truncate to 2 full segments plus 1 byte (less than 9-byte tag overhead).
+  auto trunc_ct = std::make_unique<TestRandomAccessStream>(
+      ct.substr(0, 2 * ct_segment_size + 1));
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> dec_stream =
+      DecryptingRandomAccessStream::New(std::move(seg_decrypter),
+                                        std::move(trunc_ct));
+  ASSERT_THAT(dec_stream, IsOk());
+
+  EXPECT_THAT((*dec_stream)->size(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  absl::StatusOr<std::unique_ptr<util::Buffer>> buffer = util::Buffer::New(120);
+  ASSERT_THAT(buffer, IsOk());
+  EXPECT_THAT((*dec_stream)->PRead(0, 1, buffer->get()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(DecryptingRandomAccessStreamTest,
+     TruncatedFinalSegmentEqualToOverheadFailsOnReadToReportedSize) {
+  constexpr int kPtSegmentSize = 50;
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  DummyStreamingAead saead(kPtSegmentSize, kHeaderSize, kCtOffset);
+  // 120 bytes spans 3 segments: 40B + 50B + 30B plaintext
+  // (59B + 59B + 39B = 157B ciphertext; per-segment overhead is 9B).
+  std::string plaintext = subtle::Random::GetRandomBytes(120);
+  std::string ct = GetCiphertext(&saead, plaintext, "some aad", kCtOffset);
+  auto seg_decrypter = std::make_unique<DummyStreamSegmentDecrypter>(
+      kPtSegmentSize, kHeaderSize, kCtOffset);
+  const int ct_segment_size = seg_decrypter->get_ciphertext_segment_size();
+
+  // Truncate to 2 full segments plus kSegmentTagSize (127 bytes), matching the
+  // size of a stream with an empty final segment (90 bytes of plaintext).
+  auto trunc_ct = std::make_unique<TestRandomAccessStream>(ct.substr(
+      0, 2 * ct_segment_size + DummyStreamSegmentEncrypter::kSegmentTagSize));
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> dec_stream =
+      DecryptingRandomAccessStream::New(std::move(seg_decrypter),
+                                        std::move(trunc_ct));
+  ASSERT_THAT(dec_stream, IsOk());
+
+  EXPECT_THAT((*dec_stream)->size(), IsOkAndHolds(90));
+  absl::StatusOr<std::unique_ptr<util::Buffer>> buffer = util::Buffer::New(90);
+  ASSERT_THAT(buffer, IsOk());
+  EXPECT_THAT((*dec_stream)->PRead(0, 90, buffer->get()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(DecryptingRandomAccessStreamTest,
+     AllStrictTruncationsFailWhenReadingReportedSize) {
+  constexpr int kPtSegmentSize = 50;
+  constexpr int kHeaderSize = 10;
+  constexpr int kCtOffset = 0;
+  DummyStreamingAead saead(kPtSegmentSize, kHeaderSize, kCtOffset);
+  std::string plaintext = subtle::Random::GetRandomBytes(120);
+  std::string ct = GetCiphertext(&saead, plaintext, "some aad", kCtOffset);
+
+  for (int trunc_ct_size = 0; trunc_ct_size < static_cast<int>(ct.size());
+       ++trunc_ct_size) {
+    SCOPED_TRACE(absl::StrCat("trunc_ct_size = ", trunc_ct_size));
+    auto seg_decrypter = std::make_unique<DummyStreamSegmentDecrypter>(
+        kPtSegmentSize, kHeaderSize, kCtOffset);
+    auto trunc_ct = std::make_unique<TestRandomAccessStream>(
+        ct.substr(0, trunc_ct_size));
+    absl::StatusOr<std::unique_ptr<RandomAccessStream>> dec_stream =
+        DecryptingRandomAccessStream::New(std::move(seg_decrypter),
+                                          std::move(trunc_ct));
+    ASSERT_THAT(dec_stream, IsOk());
+
+    absl::StatusOr<int64_t> reported_size = (*dec_stream)->size();
+    if (!reported_size.ok()) {
+      EXPECT_THAT(reported_size, StatusIs(absl::StatusCode::kInvalidArgument));
+      continue;
+    }
+    int read_len =
+        *reported_size > 0 ? static_cast<int>(*reported_size) : 1;
+    absl::StatusOr<std::unique_ptr<util::Buffer>> buffer =
+        util::Buffer::New(read_len);
+    ASSERT_THAT(buffer, IsOk());
+    EXPECT_THAT((*dec_stream)->PRead(0, read_len, buffer->get()),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace subtle
 }  // namespace tink

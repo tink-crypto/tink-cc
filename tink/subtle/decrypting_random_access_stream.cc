@@ -164,6 +164,11 @@ void DecryptingRandomAccessStream::InitializeIfNeeded()
   int64_t full_segment_count = ct_size / ct_segment_size_;
   int64_t remainder_size = ct_size % ct_segment_size_;
   if (remainder_size > 0) {
+    if (remainder_size < ct_segment_overhead_) {
+      status_ = absl::Status(absl::StatusCode::kInvalidArgument,
+                             "ciphertext stream is too short");
+      return;
+    }
     // This does not overflow because full_segment_count <
     // std::numeric_limits<int64_t>::max().
     segment_count_ = full_segment_count + 1;
@@ -310,6 +315,11 @@ absl::Status DecryptingRandomAccessStream::PReadAndDecrypt(
       if (status.code() == absl::StatusCode::kOutOfRange &&
           to_copy_count == pt_count) {
         return status;
+      }
+      if (position + read_count == pt_size &&
+          segment_nr < segment_count_ - 1) {
+        return ReadAndDecryptSegment(segment_count_ - 1, ct_buffer.get(),
+                                     &pt_segment);
       }
     } else {  // some other error happened
       return status;

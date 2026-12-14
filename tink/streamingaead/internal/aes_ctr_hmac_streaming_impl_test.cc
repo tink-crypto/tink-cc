@@ -620,6 +620,57 @@ TEST(AesCtrHmacStreamingTest, SizeIsNotAuthenticated) {
   EXPECT_THAT((*plaintext_stream)->size(), IsOkAndHolds(Eq(37)));
 }
 
+TEST(AesCtrHmacStreamingTest,
+     TruncatedFinalPartialSegmentSmallerThanTagRejected) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  AesCtrHmacStreaming::Params params = ValidParams();
+  params.ciphertext_segment_size = 80;
+  std::string associated_data = "associated data";
+
+  absl::StatusOr<std::unique_ptr<StreamSegmentEncrypter>> enc =
+      AesCtrHmacStreamSegmentEncrypter::New(params, associated_data);
+  ASSERT_THAT(enc, IsOk());
+  int first_pt_size =
+      (*enc)->get_plaintext_segment_size() - (*enc)->get_header().size();
+  std::vector<uint8_t> pt0(first_pt_size, 'a');
+  std::vector<uint8_t> pt1((*enc)->get_plaintext_segment_size(), 'b');
+  std::vector<uint8_t> pt2(10, 'c');
+  std::vector<uint8_t> ct0;
+  std::vector<uint8_t> ct1;
+  std::vector<uint8_t> ct2;
+  ASSERT_THAT((*enc)->EncryptSegment(pt0, /*is_last_segment=*/false, &ct0),
+              IsOk());
+  ASSERT_THAT((*enc)->EncryptSegment(pt1, /*is_last_segment=*/false, &ct1),
+              IsOk());
+  ASSERT_THAT((*enc)->EncryptSegment(pt2, /*is_last_segment=*/true, &ct2),
+              IsOk());
+
+  const std::vector<uint8_t>& header = (*enc)->get_header();
+  std::string full_ct;
+  full_ct.append(reinterpret_cast<const char*>(header.data()), header.size());
+  full_ct.append(reinterpret_cast<const char*>(ct0.data()), ct0.size());
+  full_ct.append(reinterpret_cast<const char*>(ct1.data()), ct1.size());
+  full_ct.append(reinterpret_cast<const char*>(ct2.data()), ct2.size());
+
+  absl::StatusOr<std::unique_ptr<AesCtrHmacStreaming>> streaming_aead =
+      AesCtrHmacStreaming::New(params);
+  ASSERT_THAT(streaming_aead, IsOk());
+
+  // Truncate to 2 full ciphertext segments plus 1 byte (< 16-byte tag_size).
+  std::string truncated_ct =
+      full_ct.substr(0, 2 * params.ciphertext_segment_size + 1);
+  absl::StatusOr<std::unique_ptr<RandomAccessStream>> plaintext_stream =
+      (*streaming_aead)
+          ->NewDecryptingRandomAccessStream(
+              std::make_unique<internal::TestRandomAccessStream>(truncated_ct),
+              associated_data);
+  ASSERT_THAT(plaintext_stream, IsOk());
+  EXPECT_THAT((*plaintext_stream)->size(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 TEST(ValidateTest, WrongTagAlgo) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";

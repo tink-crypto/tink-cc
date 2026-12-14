@@ -852,8 +852,8 @@ cc_test(
     deps = [
         ":aes_ctr_boringssl",
         ":random",
+        "//tink:secret_data",
         "//tink/internal:fips_utils",
-        "//tink/util:secret_data",
         "//tink/util:status",
         "//tink/util:statusor",
         "//tink/util:test_matchers",

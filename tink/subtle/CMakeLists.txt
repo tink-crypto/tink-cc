@@ -835,8 +835,8 @@ tink_cc_test(
     GTest::gmock
     absl::status
     absl::status_matchers
+    tink::core::secret_data
     tink::internal::fips_utils
-    tink::util::secret_data
     tink::util::status
     tink::util::statusor
     tink::util::test_matchers

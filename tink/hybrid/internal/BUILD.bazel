@@ -317,7 +317,6 @@ cc_test(
         ":hpke_util",
         ":test_hpke_context_boringssl",
         "//tink:secret_data",
-        "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",

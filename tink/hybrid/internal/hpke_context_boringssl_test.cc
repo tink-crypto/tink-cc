@@ -29,7 +29,6 @@
 #include "tink/hybrid/internal/hpke_util.h"
 #include "tink/hybrid/internal/test_hpke_context_boringssl.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 
 namespace crypto {
@@ -91,7 +90,7 @@ TEST_P(HpkeContextBoringSslTest, Open) {
   absl::StatusOr<std::unique_ptr<HpkeContextBoringSsl>> hpke_context =
       HpkeContextBoringSsl::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           params->encapsulated_key, params->application_info);
   ASSERT_THAT(hpke_context, IsOk());
   absl::StatusOr<std::string> plaintext =
@@ -116,7 +115,7 @@ TEST_P(HpkeContextBoringSslTest, SenderExport) {
     ASSERT_THAT(
         sender_secret,
         absl_testing::IsOkAndHolds(EqualsSecretData(
-            util::SecretDataFromStringView(params->exported_values[i]))));
+            SecretData(params->exported_values[i]))));
   }
 }
 
@@ -128,7 +127,7 @@ TEST_P(HpkeContextBoringSslTest, RecipientExport) {
   absl::StatusOr<std::unique_ptr<HpkeContextBoringSsl>> recipient_hpke_context =
       HpkeContextBoringSsl::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params->recipient_private_key),
+          SecretData(params->recipient_private_key),
           params->encapsulated_key, params->application_info);
   ASSERT_THAT(recipient_hpke_context, IsOk());
 
@@ -138,7 +137,7 @@ TEST_P(HpkeContextBoringSslTest, RecipientExport) {
     ASSERT_THAT(
         recipient_secret,
         absl_testing::IsOkAndHolds(EqualsSecretData(
-            util::SecretDataFromStringView(params->exported_values[i]))));
+            SecretData(params->exported_values[i]))));
   }
 }
 
@@ -171,7 +170,7 @@ TEST_P(HpkeContextBoringSslWithBadParamTest, BadRecipientParamsFail) {
   absl::StatusOr<std::unique_ptr<HpkeContextBoringSsl>> hpke_context =
       HpkeContextBoringSsl::SetupRecipient(
           hpke_params,
-          util::SecretDataFromStringView(params.recipient_private_key),
+          SecretData(params.recipient_private_key),
           params.encapsulated_key, params.application_info);
   ASSERT_THAT(hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
@@ -194,7 +193,7 @@ TEST(HpkeContextBoringSslWithMissingPrivateKeyTest, ZeroLengthPrivateKeyFails) {
   HpkeTestParams params = DefaultHpkeTestParams();
   absl::StatusOr<std::unique_ptr<HpkeContextBoringSsl>> hpke_context =
       HpkeContextBoringSsl::SetupRecipient(
-          hpke_params, util::SecretDataFromStringView(/*secret=*/""),
+          hpke_params, SecretData(/*view=*/""),
           params.encapsulated_key, params.application_info);
   ASSERT_THAT(hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));

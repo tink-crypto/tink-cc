@@ -16,10 +16,34 @@
 
 #include "tink/version.h"
 
+#include <string>
+
+#include "absl/strings/match.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/str_replace.h"
+#include "absl/strings/string_view.h"
+
 namespace crypto {
 namespace tink {
 
-constexpr char Version::kTinkVersion[];
+std::string Version::BuildSemanticVersion(absl::string_view header_version) {
+  return internal::BuildSemanticVersionFromParts(header_version,
+                                                 internal::kTinkVersion);
+}
+
+namespace internal {
+std::string BuildSemanticVersionFromParts(absl::string_view header_version,
+                                          absl::string_view library_version) {
+  // If headers and runtime shared library match, return clean version.
+  if (header_version == library_version) {
+    return std::string(header_version);
+  }
+  // Semver only allows for one plus sign to start build information.
+  const bool contains_plus = absl::StrContains(library_version, "+");
+  return absl::StrCat(library_version, contains_plus ? "." : "+", "headers.",
+                      absl::StrReplaceAll(header_version, {{"+", "."}}));
+}
+}  // namespace internal
 
 }  // namespace tink
 }  // namespace crypto

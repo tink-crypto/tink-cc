@@ -17,13 +17,56 @@
 #ifndef TINK_VERSION_H_
 #define TINK_VERSION_H_
 
+#include <string>
+
+#include "absl/base/attributes.h"
+#include "absl/strings/string_view.h"
+
 namespace crypto {
 namespace tink {
 
 class Version {
  public:
+  // Returns the (detailed) semantic version string of Tink.
+  //
+  // In case the Tink library at compile time and at link time differ, will
+  // indicate so in the returned version string's build information, such as:
+  //
+  //   3.0.0+debian1.headers.3.0.0
+  //
+  // which indicates that the 3.0.0+debian1 library was linked to, but the
+  // program was compiled against 3.0.0. Whether such differences are benign
+  // or not depends on the actual difference in question, but this information
+  // is useful for debugging. (In the version string, any other than the first
+  // + of the linked library's version are replaced by . to match the
+  // semantic version spec)
+  //
+  // Must remain inline in the header so that kTinkVersion is bound in the
+  // calling binary's translation unit at compile time.
+  ABSL_ATTRIBUTE_ALWAYS_INLINE
+  static std::string Semantic() {
+    return BuildSemanticVersion("@TINK_VERSION_LABEL@");
+  }
+
+  // The version of Tink. Only guaranteed to be correct and useful when linking
+  // statically. When linking dynamically, prefer `Semantic()` as it includes
+  // information about runtime versions.
   static constexpr char kTinkVersion[] = "@TINK_VERSION_LABEL@";
+
+ private:
+  static std::string BuildSemanticVersion(absl::string_view header_version);
 };
+
+namespace internal {
+// Internal pointer constant holding the version string so core/version.cc can
+// read it by value without ODR-using the external-linkage Version::kTinkVersion
+// array symbol (which could be interposed in shared-library builds).
+inline constexpr const char* kTinkVersion = "@TINK_VERSION_LABEL@";
+
+// Exposed for testing only.
+std::string BuildSemanticVersionFromParts(absl::string_view header_version,
+                                          absl::string_view library_version);
+}  // namespace internal
 
 }  // namespace tink
 }  // namespace crypto

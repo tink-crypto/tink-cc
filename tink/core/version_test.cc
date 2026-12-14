@@ -16,39 +16,162 @@
 
 #include "tink/version.h"
 
-#include <string>
+#include <cstddef>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "tink/internal/util.h"
+#include "absl/strings/ascii.h"
+#include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 
 namespace crypto {
 namespace tink {
+namespace internal {
 namespace {
 
-using ::testing::AnyOf;
-using ::testing::MatchesRegex;
+using ::testing::Not;
+
+// NOTE: This is a rough port of the semver spec's grammar at www.semver.org.
+//
+// It has been slightly relaxed for simplicity, and in particular allows leading
+// zeros in numeric identifiers.
+//
+// It is implemented this way as the portable subset of regexes supported by
+// GTest is insufficient.
+
+template <typename F>
+bool ConsumeAtLeastOneOf(absl::string_view& sv, F func) {
+  size_t count = 0;
+  while (count < sv.size() && func(sv[count])) {
+    ++count;
+  }
+  if (count == 0) {
+    return false;
+  }
+  sv.remove_prefix(count);
+  return true;
+}
+
+// Matches <identifier character> (<digit> | <letter> | "-") on www.semver.org.
+bool IsIdentifierChar(char c) { return absl::ascii_isalnum(c) || c == '-'; }
+
+// Consumes <build> (<dot-separated build identifiers>) on www.semver.org, and
+// also <pre-release> (<dot-separated pre-release identifiers>) when leading
+// zeros in numeric identifiers are allowed.
+bool ConsumeDotSeparatedIdentifiers(absl::string_view& sv) {
+  do {
+    if (!ConsumeAtLeastOneOf(sv, IsIdentifierChar)) {
+      return false;
+    }
+  } while (absl::ConsumePrefix(&sv, "."));
+  return true;
+}
+
+// Matches a simplified <valid semver> on www.semver.org (allowing leading zeros
+// in numeric identifiers):
+//   <version core>
+//   | <version core> "-" <pre-release>
+//   | <version core> "+" <build>
+//   | <version core> "-" <pre-release> "+" <build>
+//
+// For example:
+//   1.2.3
+//   1.2.3-beta
+//   1.2.3-RC1
+//   1.2.3+build1.2-3
+//
+// Note that this check is not exhaustive - it should accept any correct
+// semantic version, and reject most mistakes.
+bool IsValidSemver(absl::string_view version) {
+  // <version core> ::= <major> "." <minor> "." <patch>
+  // Uses <digits> in place of <numeric identifier>.
+  if (!ConsumeAtLeastOneOf(version, absl::ascii_isdigit) ||
+      !absl::ConsumePrefix(&version, ".") ||
+      !ConsumeAtLeastOneOf(version, absl::ascii_isdigit) ||
+      !absl::ConsumePrefix(&version, ".") ||
+      !ConsumeAtLeastOneOf(version, absl::ascii_isdigit)) {
+    return false;
+  }
+  // "-" <pre-release>
+  if (absl::ConsumePrefix(&version, "-") &&
+      !ConsumeDotSeparatedIdentifiers(version)) {
+    return false;
+  }
+  // "+" <build>
+  if (absl::ConsumePrefix(&version, "+") &&
+      !ConsumeDotSeparatedIdentifiers(version)) {
+    return false;
+  }
+  return version.empty();
+}
+
+MATCHER(IsSemantic,
+        negation ? "is not a semantic version" : "is a semantic version") {
+  return IsValidSemver(arg);
+}
+
+TEST(VersionTest, IsSemantic) {
+  EXPECT_THAT("1.2.3", IsSemantic());
+  EXPECT_THAT("0.0.0", IsSemantic());
+  EXPECT_THAT("10.20.30", IsSemantic());
+  EXPECT_THAT("1.2.3-beta", IsSemantic());
+  EXPECT_THAT("1.2.3-RC1", IsSemantic());
+  EXPECT_THAT("1.2.3-alpha.1", IsSemantic());
+  EXPECT_THAT("1.2.3+build1.2.3", IsSemantic());
+  EXPECT_THAT("1.2.3+build1.2-3", IsSemantic());
+
+  // Combination of prerelease and build info.
+  EXPECT_THAT("1.2.3-RC1+build1.2.3", IsSemantic());
+
+  // Invalid <version core>.
+  EXPECT_THAT("", Not(IsSemantic()));
+  EXPECT_THAT("1.2", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3a", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3.4", Not(IsSemantic()));
+  EXPECT_THAT(".2.3", Not(IsSemantic()));
+  EXPECT_THAT("1..3", Not(IsSemantic()));
+  EXPECT_THAT("1.2.", Not(IsSemantic()));
+
+  // Invalid <pre-release> / <pre-release identifier>.
+  EXPECT_THAT("1.2.3-", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-.", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-a..b", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-a.", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-+build1", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-RC1_beta", Not(IsSemantic()));
+
+  // Invalid <build> / <build identifier>.
+  EXPECT_THAT("1.2.3+", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3+.", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3+a..b", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3+a.", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3-RC1+", Not(IsSemantic()));
+  EXPECT_THAT("1.2.3+build1.2+3", Not(IsSemantic()));
+}
 
 TEST(VersionTest, VersionHasCorrectFormat) {
-  // The regex represents Semantic Versioning syntax (www.semver.org),
-  // i.e. three dot-separated numbers, with an optional suffix
-  // that starts with a hyphen, to cover alpha/beta releases and
-  // release candiates, for example:
-  //   1.2.3
-  //   1.2.3-beta
-  //   1.2.3-RC1
-  if (crypto::tink::internal::IsWindows()) {
-    // Using the syntax in
-    // https://github.com/google/googletest/blob/main/docs/advanced.md#regular-expression-syntax.
-    EXPECT_THAT(Version::kTinkVersion,
-                AnyOf(MatchesRegex(R"regex(\d+\.\d+\.\d+)regex"),
-                      MatchesRegex(R"regex(\d+\.\d+\.\d+-\w+)regex")));
-  } else {
-    std::string version_regex = "[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9]+)?";
-    EXPECT_THAT(Version::kTinkVersion, testing::MatchesRegex(version_regex));
-  }
+  EXPECT_THAT(Version::kTinkVersion, IsSemantic());
+  EXPECT_THAT(Version::Semantic(), IsSemantic());
+}
+
+TEST(VersionTest, SameVersionIsSimple) {
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3", "1.2.3"), "1.2.3");
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3+debian4", "1.2.3+debian4"),
+            "1.2.3+debian4");
+}
+
+TEST(VersionTest, DifferingVersionsAreDetailed) {
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3", "1.2.9"),
+            "1.2.9+headers.1.2.3");
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3+debian4", "1.2.9"),
+            "1.2.9+headers.1.2.3.debian4");
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3", "1.2.9+debian4"),
+            "1.2.9+debian4.headers.1.2.3");
+  EXPECT_EQ(BuildSemanticVersionFromParts("1.2.3+debian4", "1.2.9+debian4"),
+            "1.2.9+debian4.headers.1.2.3.debian4");
 }
 
 }  // namespace
+}  // namespace internal
 }  // namespace tink
 }  // namespace crypto

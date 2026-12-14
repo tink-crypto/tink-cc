@@ -102,6 +102,7 @@ tink_cc_library(
     absl::status
     absl::strings
     absl::synchronization
+    absl::string_view
     tink::aead::aead_config
     tink::aead::aead_key_templates
     tink::aead::config_v0
@@ -376,6 +377,10 @@ tink_cc_library(
   SRCS
     core/version.cc
     "${TINK_VERSION_H}"
+  DEPS
+    absl::core_headers
+    absl::strings
+    absl::string_view
 )
 
 tink_cc_library(
@@ -824,7 +829,8 @@ tink_cc_test(
   DEPS
     tink::core::version
     GTest::gmock
-    tink::internal::util
+    absl::strings
+    absl::string_view
 )
 
 tink_cc_test(

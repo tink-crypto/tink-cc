@@ -389,6 +389,11 @@ cc_library(
     srcs = ["core/version.cc"],
     hdrs = [":version_h"],
     visibility = ["//visibility:public"],
+    deps = [
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
 )
 
 cc_library(
@@ -826,7 +831,8 @@ cc_test(
     srcs = ["core/version_test.cc"],
     deps = [
         ":version",
-        "//tink/internal:util",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
         "@googletest//:gtest_main",
     ],
 )

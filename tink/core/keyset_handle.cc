@@ -340,50 +340,19 @@ absl::StatusOr<Keyset::Key> ExtractPublicKeyFromGlobalRegistry(
   return public_key;
 }
 
-// Extracts the public `Keyset::Key` proto for `key` using `config`'s
-// `KeyTypeInfoStore`.
-absl::StatusOr<Keyset::Key> ExtractPublicKeyFromKeyTypeInfoStore(
-    const Keyset::Key& key, const KeyGenConfiguration& config) {
-  if (key.key_data().key_material_type() != KeyData::ASYMMETRIC_PRIVATE) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        "Key material is not of type KeyData::ASYMMETRIC_PRIVATE");
-  }
-
-  ABSL_ASSIGN_OR_RETURN(
-      const internal::KeyTypeInfoStore* key_type_info_store,
-      internal::KeyGenConfigurationImpl::GetKeyTypeInfoStore(config));
-  ABSL_ASSIGN_OR_RETURN(const internal::KeyTypeInfoStore::Info* key_type_info,
-                        key_type_info_store->Get(key.key_data().type_url()));
-  const PrivateKeyFactory* factory =
-      internal::AsPrivateKeyFactory(key_type_info->key_factory());
-  if (factory == nullptr) {
-    return ToStatusF(
-        absl::StatusCode::kInvalidArgument,
-        "KeyManager for type '%s' does not have a PrivateKeyFactory.",
-        key.key_data().type_url());
-  }
-  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<KeyData> key_data,
-                        factory->GetPublicKeyData(key.key_data().value()));
-
-  Keyset::Key public_key;
-  public_key.set_key_id(key.key_id());
-  public_key.set_status(key.status());
-  public_key.set_output_prefix_type(key.output_prefix_type());
-  *public_key.mutable_key_data() = std::move(*key_data);
-  return public_key;
-}
-
-// Tries to extract the public `Key` object from `entry_key` using `config`'s
-// `SerializationRegistry`. Returns `nullptr` if `entry_key` is not a
-// `PrivateKey` and cannot be reparsed as one due to a missing parser or
-// non-`PrivateKey` result.
-absl::StatusOr<std::unique_ptr<Key>> TryExtractPublicKeyObjectWithConfig(
-    const Key& entry_key, const KeyGenConfiguration& config) {
+// Extracts the public `Key` object from `entry_key` using `config`.
+absl::StatusOr<std::unique_ptr<Key>> ExtractPublicKeyObjectWithConfig(
+    const Keyset::Key& key, const Key& entry_key,
+    const KeyGenConfiguration& config) {
   if (const PrivateKey* private_key =
           DynamicCast<const PrivateKey*>(&entry_key);
       private_key != nullptr) {
     return private_key->GetPublicKey().Clone();
+  }
+  if (key.key_data().key_material_type() != KeyData::ASYMMETRIC_PRIVATE) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        "Key material is not of type KeyData::ASYMMETRIC_PRIVATE");
   }
   // Keysets loaded without a config only consult the global serialization
   // registry and may hold `LegacyProtoKey` entries. Reparse them with
@@ -392,7 +361,8 @@ absl::StatusOr<std::unique_ptr<Key>> TryExtractPublicKeyObjectWithConfig(
   const internal::LegacyProtoKey* legacy_key =
       DynamicCast<const internal::LegacyProtoKey*>(&entry_key);
   if (legacy_key == nullptr) {
-    return nullptr;
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Key is not a PrivateKey.");
   }
   ABSL_ASSIGN_OR_RETURN(
       const internal::SerializationRegistry* registry,
@@ -400,18 +370,14 @@ absl::StatusOr<std::unique_ptr<Key>> TryExtractPublicKeyObjectWithConfig(
   ABSL_ASSIGN_OR_RETURN(
       const internal::ProtoKeySerialization& serialization,
       legacy_key->Serialization(InsecureSecretKeyAccess::Get()));
-  absl::StatusOr<std::unique_ptr<Key>> reparsed =
-      registry->ParseKey(serialization, InsecureSecretKeyAccess::Get());
-  if (!reparsed.ok()) {
-    if (reparsed.status().code() == absl::StatusCode::kNotFound) {
-      return nullptr;
-    }
-    return reparsed.status();
-  }
+  ABSL_ASSIGN_OR_RETURN(
+      std::unique_ptr<Key> parsed_key,
+      registry->ParseKey(serialization, InsecureSecretKeyAccess::Get()));
   const PrivateKey* private_key =
-      DynamicCast<const PrivateKey*>(reparsed->get());
+      DynamicCast<const PrivateKey*>(parsed_key.get());
   if (private_key == nullptr) {
-    return nullptr;
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Key is not a PrivateKey.");
   }
   return private_key->GetPublicKey().Clone();
 }
@@ -734,17 +700,8 @@ KeysetHandle::GetPublicKeysetHandle(const KeyGenConfiguration& config) const {
     } else {
       ABSL_ASSIGN_OR_RETURN(
           std::unique_ptr<Key> public_key,
-          TryExtractPublicKeyObjectWithConfig(*entry.GetKey(), config));
-      if (public_key != nullptr) {
-        ABSL_RETURN_IF_ERROR(append_public_key(std::move(public_key), entry));
-      } else {
-        // Falls back to legacy behavior.
-        ABSL_ASSIGN_OR_RETURN(
-            Keyset::Key public_key_proto,
-            ExtractPublicKeyFromKeyTypeInfoStore(key, config));
-        ABSL_RETURN_IF_ERROR(
-            append_public_key_proto(std::move(public_key_proto)));
-      }
+          ExtractPublicKeyObjectWithConfig(key, *entry.GetKey(), config));
+      ABSL_RETURN_IF_ERROR(append_public_key(std::move(public_key), entry));
     }
   }
 

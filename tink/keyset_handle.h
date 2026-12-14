@@ -245,9 +245,9 @@ class KeysetHandle {
   absl::Status WriteNoSecret(KeysetWriter* writer) const;
 
   // Returns a new KeysetHandle containing public keys corresponding to the
-  // private keys in this handle. Relies on key type managers stored in `config`
-  // to do so. Returns an error if this handle contains keys that are not
-  // private keys.
+  // private keys in this handle. For non-global configs, relies on `PrivateKey`
+  // entries or proto serializations registered in `config`. Returns an error if
+  // this handle contains keys that are not private keys.
   absl::StatusOr<std::unique_ptr<KeysetHandle>> GetPublicKeysetHandle(
       const KeyGenConfiguration& config) const;
 

@@ -1373,9 +1373,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     absl::string_view
-    tink::core::key_manager_impl
     tink::core::key_type_manager
-    tink::core::private_key_type_manager
     tink::core::template_util
     tink::core::input_stream
     tink::core::insecure_secret_key_access_testonly
@@ -1383,18 +1381,13 @@ tink_cc_test(
     tink::core::key_gen_configuration
     tink::core::key_manager
     tink::core::keyset_handle
-    tink::core::parameters
     tink::core::partial_key_access
-    tink::core::public_key_sign
-    tink::core::public_key_verify
     tink::core::registry
     tink::core::restricted_data
     tink::core::rtti
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
-    tink::util::test_util
     tink::proto::aes_gcm_cc_proto
-    tink::proto::rsa_ssa_pss_cc_proto
     tink::proto::tink_cc_proto
 )
 

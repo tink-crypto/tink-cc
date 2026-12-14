@@ -223,8 +223,6 @@ DEFAULT_EXPECTED_IDS="$(cat <<'EOF'
 30043 //third_party/tink/cc/internal/configuration_impl_test.cc
 30044 //third_party/tink/cc/internal/key_gen_configuration_impl_test.cc
 30045 //third_party/tink/cc/internal/key_gen_configuration_impl_test.cc
-30046 //third_party/tink/cc/internal/key_gen_configuration_impl_test.cc
-30047 //third_party/tink/cc/internal/key_gen_configuration_impl_test.cc
 30048 //third_party/tink/cc/internal/registry_impl_test.cc
 30049 //third_party/tink/cc/internal/registry_impl_test.cc
 30050 //third_party/tink/cc/internal/registry_impl_test.cc

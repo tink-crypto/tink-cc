@@ -964,7 +964,6 @@ tink_cc_test(
     tink::core::secret_key_access_token
     GTest::gmock
     absl::flat_hash_map
-    absl::memory
     absl::status
     absl::status_matchers
     absl::statusor
@@ -986,7 +985,6 @@ tink_cc_test(
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::subtle::random
-    tink::util::test_matchers
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto

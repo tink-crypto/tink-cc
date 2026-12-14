@@ -27,9 +27,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "tink/core/key_manager_impl.h"
 #include "tink/core/key_type_manager.h"
-#include "tink/core/private_key_type_manager.h"
 #include "tink/core/template_util.h"
 #include "tink/input_stream.h"
 #include "tink/insecure_secret_key_access.h"
@@ -44,16 +42,11 @@
 #include "tink/key_gen_configuration.h"
 #include "tink/key_manager.h"
 #include "tink/keyset_handle.h"
-#include "tink/parameters.h"
 #include "tink/partial_key_access.h"
-#include "tink/public_key_sign.h"
-#include "tink/public_key_verify.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
-#include "proto/rsa_ssa_pss.pb.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -67,10 +60,6 @@ using ::absl_testing::StatusIs;
 using AesGcmKeyProto = ::google::crypto::tink::AesGcmKey;
 using ::google::crypto::tink::AesGcmKeyFormat;
 using ::google::crypto::tink::KeyData;
-using ::google::crypto::tink::RsaSsaPssKeyFormat;
-using ::google::crypto::tink::RsaSsaPssParams;
-using RsaSsaPssPrivateKeyProto = ::google::crypto::tink::RsaSsaPssPrivateKey;
-using RsaSsaPssPublicKeyProto = ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
 using ::testing::NotNull;
 using ::testing::Pointee;
@@ -147,14 +136,6 @@ TEST(KeyGenConfigurationImplTest, AddKeyTypeManager) {
               IsOk());
 }
 
-TEST(KeyGenConfigurationImplTest, AddLegacyKeyManager) {
-  KeyGenConfiguration config;
-  FakeKeyTypeManager manager;
-  EXPECT_THAT(KeyGenConfigurationImpl::AddLegacyKeyManager(
-                  MakeKeyManager<FakePrimitive>(&manager), config),
-              IsOk());
-}
-
 TEST(KeyGenConfigurationImplTest, AddKeyCreator) {
   KeyGenConfiguration config;
   EXPECT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
@@ -191,26 +172,6 @@ TEST(KeyGenConfigurationImplTest, GetKeyTypeManager) {
   absl::StatusOr<const KeyTypeInfoStore*> store =
       KeyGenConfigurationImpl::GetKeyTypeInfoStore(config);
   ASSERT_THAT(store, IsOk());
-  absl::StatusOr<const KeyTypeInfoStore::Info*> info = (*store)->Get(type_url);
-  ASSERT_THAT(info, IsOk());
-
-  absl::StatusOr<const KeyManager<FakePrimitive>*> key_manager =
-      (*info)->get_key_manager<FakePrimitive>(type_url);
-  ASSERT_THAT(key_manager, IsOk());
-  EXPECT_EQ((*key_manager)->get_key_type(), type_url);
-}
-
-TEST(KeyGenConfigurationImplTest, GetLegacyKeyManager) {
-  KeyGenConfiguration config;
-  FakeKeyTypeManager manager;
-  ASSERT_THAT(KeyGenConfigurationImpl::AddLegacyKeyManager(
-                  MakeKeyManager<FakePrimitive>(&manager), config),
-              IsOk());
-
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      KeyGenConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-  std::string type_url = FakeKeyTypeManager().get_key_type();
   absl::StatusOr<const KeyTypeInfoStore::Info*> info = (*store)->Get(type_url);
   ASSERT_THAT(info, IsOk());
 
@@ -354,146 +315,6 @@ TEST(KeyGenConfigurationImplTest, GetMissingKeyManagerFails) {
               StatusIs(absl::StatusCode::kNotFound));
 }
 
-class FakeSignKeyManager
-    : public PrivateKeyTypeManager<RsaSsaPssPrivateKeyProto, RsaSsaPssKeyFormat,
-                                   RsaSsaPssPublicKeyProto,
-                                   List<PublicKeySign>> {
- public:
-  class PublicKeySignFactory : public PrimitiveFactory<PublicKeySign> {
-   public:
-    absl::StatusOr<std::unique_ptr<PublicKeySign>> Create(
-        const RsaSsaPssPrivateKeyProto& key) const override {
-      return {std::make_unique<test::DummyPublicKeySign>("a public key sign")};
-    }
-  };
-
-  explicit FakeSignKeyManager()
-      : PrivateKeyTypeManager(std::make_unique<PublicKeySignFactory>()) {}
-
-  KeyData::KeyMaterialType key_material_type() const override {
-    return KeyData::ASYMMETRIC_PRIVATE;
-  }
-
-  uint32_t get_version() const override { return 0; }
-
-  const std::string& get_key_type() const override { return key_type_; }
-
-  absl::Status ValidateKey(const RsaSsaPssPrivateKeyProto& key) const override {
-    return absl::OkStatus();
-  }
-
-  absl::Status ValidateKeyFormat(
-      const RsaSsaPssKeyFormat& key_format) const override {
-    return absl::OkStatus();
-  }
-
-  absl::StatusOr<RsaSsaPssPrivateKeyProto> CreateKey(
-      const RsaSsaPssKeyFormat& key_format) const override {
-    return RsaSsaPssPrivateKeyProto();
-  }
-
-  absl::StatusOr<RsaSsaPssPrivateKeyProto> DeriveKey(
-      const RsaSsaPssKeyFormat& key_format,
-      InputStream* input_stream) const override {
-    return RsaSsaPssPrivateKeyProto();
-  }
-
-  absl::StatusOr<RsaSsaPssPublicKeyProto> GetPublicKey(
-      const RsaSsaPssPrivateKeyProto& private_key) const override {
-    return private_key.public_key();
-  }
-
- private:
-  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
-  TINK_INTERNAL_RTTI_SET_TYPE_ID(30046);
-
-  const std::string key_type_ = "some.sign.key.type";
-};
-
-class FakeVerifyKeyManager
-    : public KeyTypeManager<RsaSsaPssPublicKeyProto, void,
-                            List<PublicKeyVerify>> {
- public:
-  class PublicKeyVerifyFactory : public PrimitiveFactory<PublicKeyVerify> {
-   public:
-    absl::StatusOr<std::unique_ptr<PublicKeyVerify>> Create(
-        const RsaSsaPssPublicKeyProto& key) const override {
-      return {
-          std::make_unique<test::DummyPublicKeyVerify>("a public key verify")};
-    }
-  };
-
-  explicit FakeVerifyKeyManager()
-      : KeyTypeManager(std::make_unique<PublicKeyVerifyFactory>()) {}
-
-  KeyData::KeyMaterialType key_material_type() const override {
-    return KeyData::ASYMMETRIC_PUBLIC;
-  }
-
-  uint32_t get_version() const override { return 0; }
-
-  const std::string& get_key_type() const override { return key_type_; }
-
-  absl::Status ValidateKey(const RsaSsaPssPublicKeyProto& key) const override {
-    return absl::OkStatus();
-  }
-
-  absl::Status ValidateParams(const RsaSsaPssParams& params) const {
-    return absl::OkStatus();
-  }
-
- private:
-  TINK_INTERNAL_RTTI_ADD_METHODS_DERIVED(KeyTypeManagerBase);
-  TINK_INTERNAL_RTTI_SET_TYPE_ID(30047);
-
-  const std::string key_type_ = "some.verify.key.type";
-};
-
-TEST(KeyGenConfigurationImplTest, AddAsymmetricKeyManagers) {
-  KeyGenConfiguration config;
-  EXPECT_THAT(KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-                  std::make_unique<FakeSignKeyManager>(),
-                  std::make_unique<FakeVerifyKeyManager>(), config),
-              IsOk());
-}
-
-TEST(KeyGenConfigurationImplTest, GetAsymmetricKeyManagers) {
-  KeyGenConfiguration config;
-  ASSERT_THAT(KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-                  std::make_unique<FakeSignKeyManager>(),
-                  std::make_unique<FakeVerifyKeyManager>(), config),
-              IsOk());
-
-  {
-    std::string type_url = FakeSignKeyManager().get_key_type();
-    absl::StatusOr<const KeyTypeInfoStore*> store =
-        KeyGenConfigurationImpl::GetKeyTypeInfoStore(config);
-    ASSERT_THAT(store, IsOk());
-    absl::StatusOr<const KeyTypeInfoStore::Info*> info =
-        (*store)->Get(type_url);
-    ASSERT_THAT(info, IsOk());
-
-    absl::StatusOr<const KeyManager<PublicKeySign>*> key_manager =
-        (*info)->get_key_manager<PublicKeySign>(type_url);
-    ASSERT_THAT(key_manager, IsOk());
-    EXPECT_EQ((*key_manager)->get_key_type(), type_url);
-  }
-  {
-    std::string type_url = FakeVerifyKeyManager().get_key_type();
-    absl::StatusOr<const KeyTypeInfoStore*> store =
-        KeyGenConfigurationImpl::GetKeyTypeInfoStore(config);
-    ASSERT_THAT(store, IsOk());
-    absl::StatusOr<const KeyTypeInfoStore::Info*> info =
-        (*store)->Get(type_url);
-    ASSERT_THAT(info, IsOk());
-
-    absl::StatusOr<const KeyManager<PublicKeyVerify>*> key_manager =
-        (*info)->get_key_manager<PublicKeyVerify>(type_url);
-    ASSERT_THAT(key_manager, IsOk());
-    EXPECT_EQ((*key_manager)->get_key_type(), type_url);
-  }
-}
-
 TEST(KeyGenConfigurationImplTest, GlobalRegistryMode) {
   Registry::Reset();
   KeyGenConfiguration config;
@@ -503,14 +324,6 @@ TEST(KeyGenConfigurationImplTest, GlobalRegistryMode) {
   // Check that KeyGenConfigurationImpl functions return kFailedPrecondition.
   EXPECT_THAT(KeyGenConfigurationImpl::AddKeyTypeManager(
                   std::make_unique<FakeKeyTypeManager>(), config),
-              StatusIs(absl::StatusCode::kFailedPrecondition));
-  EXPECT_THAT(KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-                  std::make_unique<FakeSignKeyManager>(),
-                  std::make_unique<FakeVerifyKeyManager>(), config),
-              StatusIs(absl::StatusCode::kFailedPrecondition));
-  FakeKeyTypeManager manager;
-  EXPECT_THAT(KeyGenConfigurationImpl::AddLegacyKeyManager(
-                  MakeKeyManager<FakePrimitive>(&manager), config),
               StatusIs(absl::StatusCode::kFailedPrecondition));
   EXPECT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
                   CreateTestOnlyKey, config),

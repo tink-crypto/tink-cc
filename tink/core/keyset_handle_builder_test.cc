@@ -16,7 +16,6 @@
 
 #include "tink/keyset_handle_builder.h"
 
-#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
@@ -25,7 +24,6 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/container/flat_hash_map.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -46,7 +44,6 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization_registry.h"
-#include "tink/internal/testing/test_only_asymmetric_parameters.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
 #include "tink/internal/tink_proto_structs.h"
@@ -60,7 +57,6 @@
 #include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/subtle/random.h"
-#include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
@@ -78,13 +74,9 @@ using ::crypto::tink::internal::kTestOnlyKeySizeInBytes;
 using ::crypto::tink::internal::kTestOnlyKeyTypeUrl;
 using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::internal::RegisterTestOnlyProtoSerialization;
-using ::crypto::tink::internal::TestOnlyAsymmetricParameters;
 using ::crypto::tink::internal::TestOnlyKeyTemplate;
 using ::crypto::tink::internal::TestOnlyKeyTypeManager;
 using ::crypto::tink::internal::TestOnlyParameters;
-using ::crypto::tink::internal::TestOnlyPrivateKeyTemplate;
-using ::crypto::tink::internal::TestOnlyPrivateKeyTypeManager;
-using ::crypto::tink::internal::TestOnlyPublicKeyTypeManager;
 using ::crypto::tink::internal::TestOnlySymmetricKey;
 using ::crypto::tink::test::AddTinkKey;
 using ::google::crypto::tink::KeyData;
@@ -338,17 +330,13 @@ TEST(KeysetHandleBuilderCustomConfigTest,
       TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
   ASSERT_THAT(symmetric_parameters.status(), IsOk());
 
-  absl::StatusOr<internal::LegacyProtoParameters> private_parameters =
-      CreateLegacyProtoParameters(TestOnlyPrivateKeyTemplate());
-  ASSERT_THAT(private_parameters.status(), IsOk());
+  absl::StatusOr<internal::LegacyProtoParameters> legacy_parameters =
+      CreateLegacyProtoParameters(TestOnlyKeyTemplate());
+  ASSERT_THAT(legacy_parameters.status(), IsOk());
 
   KeyGenConfiguration config;
   ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
                   std::make_unique<TestOnlyKeyTypeManager>(), config),
-              IsOk());
-  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-                  std::make_unique<TestOnlyPrivateKeyTypeManager>(),
-                  std::make_unique<TestOnlyPublicKeyTypeManager>(), config),
               IsOk());
 
   KeysetHandleBuilder::Entry entry0 =
@@ -359,7 +347,7 @@ TEST(KeysetHandleBuilderCustomConfigTest,
 
   KeysetHandleBuilder::Entry entry1 =
       KeysetHandleBuilder::Entry::CreateFromCopyableParams(
-          *private_parameters, KeyStatus::kEnabled, /*is_primary=*/true,
+          *legacy_parameters, KeyStatus::kEnabled, /*is_primary=*/true,
           /*id=*/456);
 
   KeysetHandleBuilder::Entry entry2 =
@@ -384,12 +372,8 @@ TEST(KeysetHandleBuilderCustomConfigTest,
   EXPECT_THAT((*handle)[1].GetStatus(), Eq(KeyStatus::kEnabled));
   EXPECT_THAT((*handle)[1].GetId(), Eq(456));
   EXPECT_THAT((*handle)[1].IsPrimary(), IsTrue());
-  absl::StatusOr<TestOnlyAsymmetricParameters> asymmetric_parameters =
-      TestOnlyAsymmetricParameters::Create(
-          TestOnlyAsymmetricParameters::Variant::kTink);
-  ASSERT_THAT(asymmetric_parameters, IsOk());
   EXPECT_THAT((*handle)[1].GetKey()->GetParameters(),
-              Eq(*asymmetric_parameters));
+              Eq(*symmetric_parameters));
 
   EXPECT_THAT((*handle)[2].GetStatus(), Eq(KeyStatus::kDisabled));
   EXPECT_THAT((*handle)[2].IsPrimary(), IsFalse());

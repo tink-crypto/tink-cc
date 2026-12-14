@@ -436,15 +436,12 @@ TestOnlyPrivateKey NewTestOnlyPrivateKeyProto() {
   return *key;
 }
 
-// Key generation configuration with the test-only key types.
+// Key generation configuration with the symmetric test-only key type.
 const KeyGenConfiguration& TestKeyGenConfig() {
   static const KeyGenConfiguration* instance = [] {
     static KeyGenConfiguration* config = new KeyGenConfiguration();
     ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
         std::make_unique<TestOnlyKeyTypeManager>(), *config));
-    ABSL_CHECK_OK(internal::KeyGenConfigurationImpl::AddAsymmetricKeyManagers(
-        std::make_unique<TestOnlyPrivateKeyTypeManager>(),
-        std::make_unique<TestOnlyPublicKeyTypeManager>(), *config));
 
     return config;
   }();
@@ -2909,17 +2906,6 @@ TEST_F(KeysetHandleLegacyTest,
 
   KeyGenConfiguration config;
   EXPECT_THAT(handle->GetPublicKeysetHandle(config).status(),
-              StatusIs(absl::StatusCode::kNotFound));
-}
-
-TEST_F(KeysetHandleLegacyTest,
-       GetPublicKeysetHandleWithBespokeConfigIgnoresKeyManagers) {
-  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
-  std::unique_ptr<KeysetHandle> handle =
-      TestKeysetHandle::GetKeysetHandle(keyset);
-  ASSERT_THAT(handle, HasOnlyLegacyProtoKeys());
-
-  EXPECT_THAT(handle->GetPublicKeysetHandle(TestKeyGenConfig()).status(),
               StatusIs(absl::StatusCode::kNotFound));
 }
 

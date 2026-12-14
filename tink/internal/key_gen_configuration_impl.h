@@ -57,32 +57,6 @@ class KeyGenConfigurationImpl {
         std::move(key_manager), /*new_key_allowed=*/true);
   }
 
-  template <class PrivateKM, class PublicKM>
-  static absl::Status AddAsymmetricKeyManagers(
-      std::unique_ptr<PrivateKM> private_key_manager,
-      std::unique_ptr<PublicKM> public_key_manager,
-      crypto::tink::KeyGenConfiguration& config) {
-    if (config.global_registry_mode_) {
-      return absl::Status(absl::StatusCode::kFailedPrecondition,
-                          kKeyGenConfigurationImplErr);
-    }
-    return config.key_type_info_store_.AddAsymmetricKeyTypeManagers(
-        std::move(private_key_manager), std::move(public_key_manager),
-        /*new_key_allowed=*/true);
-  }
-
-  template <class P>
-  static absl::Status AddLegacyKeyManager(
-      std::unique_ptr<KeyManager<P>> key_manager,
-      crypto::tink::KeyGenConfiguration& config) {
-    if (config.global_registry_mode_) {
-      return absl::Status(absl::StatusCode::kFailedPrecondition,
-                          kKeyGenConfigurationImplErr);
-    }
-    return config.key_type_info_store_.AddKeyManager(std::move(key_manager),
-                                                     /*new_key_allowed=*/true);
-  }
-
   template <class P>
   static absl::Status AddKeyCreator(KeyCreatorFn<P> key_creator_fn,
                                     crypto::tink::KeyGenConfiguration& config) {

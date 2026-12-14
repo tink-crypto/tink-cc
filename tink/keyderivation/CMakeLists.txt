@@ -60,6 +60,7 @@ tink_cc_library(
     key_derivation_key_templates.h
   DEPS
     tink::keyderivation::keyset_deriver
+    absl::status
     tink::core::keyset_handle
     tink::config::global_registry
     tink::keyderivation::internal::prf_based_deriver_key_manager

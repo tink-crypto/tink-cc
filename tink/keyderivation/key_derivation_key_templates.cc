@@ -18,6 +18,7 @@
 
 #include <memory>
 
+#include "absl/status/status.h"
 #include "tink/config/global_registry.h"
 #include "tink/keyderivation/internal/prf_based_deriver_key_manager.h"
 #include "tink/keyderivation/keyset_deriver.h"
@@ -45,7 +46,10 @@ KeyDerivationKeyTemplates::CreatePrfBasedKeyTemplate(
   *format.mutable_prf_key_template() = prf_key_template;
   *format.mutable_params()->mutable_derived_key_template() =
       derived_key_template;
-  format.SerializeToString(key_template.mutable_value());
+  if (!format.SerializeToString(key_template.mutable_value())) {
+    return absl::InternalError(
+        "Failed to serialize PrfBasedDeriverKeyFormat.");
+  }
 
   // Verify `key_template` is derivable.
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =

@@ -44,7 +44,7 @@ tink_cc_library(
     tink::core::crypto_format
     tink::core::deterministic_aead
     tink::core::primitive_wrapper
-    tink::daead::internal::full_deterministic_aead
+    tink::daead::internal::full_deterministic_aead_adapter
     tink::internal::monitoring
     tink::internal::monitoring_util
     tink::internal::primitive_set

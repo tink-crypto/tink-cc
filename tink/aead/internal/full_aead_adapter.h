@@ -14,8 +14,8 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef TINK_DAEAD_INTERNAL_FULL_DETERMINISTIC_AEAD_H_
-#define TINK_DAEAD_INTERNAL_FULL_DETERMINISTIC_AEAD_H_
+#ifndef TINK_AEAD_INTERNAL_FULL_AEAD_ADAPTER_H_
+#define TINK_AEAD_INTERNAL_FULL_AEAD_ADAPTER_H_
 
 #include <string>
 
@@ -26,46 +26,44 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
-#include "tink/deterministic_aead.h"
+#include "tink/aead.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 
-// Non-owning adapter that turns a raw `DeterministicAead` primitive into a full
-// primitive by prepending `output_prefix` on encryption and validating/
-// stripping it on decryption. Both `daead` and `output_prefix` must outlive
-// this object.
-class FullDeterministicAead : public DeterministicAead {
+// Non-owning adapter that turns a raw `Aead` primitive into a full primitive by
+// prepending `output_prefix` on encryption and validating/stripping it on
+// decryption. Both `aead` and `output_prefix` must outlive this object.
+class FullAeadAdapter : public Aead {
  public:
-  FullDeterministicAead(const DeterministicAead* /*absl_nonnull - not yet supported*/ daead,
-                        absl::string_view output_prefix)
-      : daead_(daead), output_prefix_(output_prefix) {}
+  FullAeadAdapter(const Aead* /*absl_nonnull - not yet supported*/ aead,
+                  absl::string_view output_prefix)
+      : aead_(aead), output_prefix_(output_prefix) {}
 
-  absl::StatusOr<std::string> EncryptDeterministically(
+  absl::StatusOr<std::string> Encrypt(
       absl::string_view plaintext,
       absl::string_view associated_data) const override {
-    ABSL_ASSIGN_OR_RETURN(
-        std::string ciphertext,
-        daead_->EncryptDeterministically(plaintext, associated_data));
+    ABSL_ASSIGN_OR_RETURN(std::string ciphertext,
+                          aead_->Encrypt(plaintext, associated_data));
     if (output_prefix_.empty()) {
       return ciphertext;
     }
     return absl::StrCat(output_prefix_, ciphertext);
   }
 
-  absl::StatusOr<std::string> DecryptDeterministically(
+  absl::StatusOr<std::string> Decrypt(
       absl::string_view ciphertext,
       absl::string_view associated_data) const override {
     if (!absl::ConsumePrefix(&ciphertext, output_prefix_)) {
       return absl::InvalidArgumentError(
           "decryption failed due to output prefix mismatch");
     }
-    return daead_->DecryptDeterministically(ciphertext, associated_data);
+    return aead_->Decrypt(ciphertext, associated_data);
   }
 
  private:
-  const DeterministicAead* /*absl_nonnull - not yet supported*/ daead_;
+  const Aead* /*absl_nonnull - not yet supported*/ aead_;
   absl::string_view output_prefix_;
 };
 
@@ -73,4 +71,4 @@ class FullDeterministicAead : public DeterministicAead {
 }  // namespace tink
 }  // namespace crypto
 
-#endif  // TINK_DAEAD_INTERNAL_FULL_DETERMINISTIC_AEAD_H_
+#endif  // TINK_AEAD_INTERNAL_FULL_AEAD_ADAPTER_H_

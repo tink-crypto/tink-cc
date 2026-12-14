@@ -288,9 +288,9 @@ tink_cc_test(
 )
 
 tink_cc_library(
-  NAME full_deterministic_aead
+  NAME full_deterministic_aead_adapter
   SRCS
-    full_deterministic_aead.h
+    full_deterministic_aead_adapter.h
   DEPS
     absl::nullability
     absl::status
@@ -302,11 +302,11 @@ tink_cc_library(
 )
 
 tink_cc_test(
-  NAME full_deterministic_aead_test
+  NAME full_deterministic_aead_adapter_test
   SRCS
-    full_deterministic_aead_test.cc
+    full_deterministic_aead_adapter_test.cc
   DEPS
-    tink::daead::internal::full_deterministic_aead
+    tink::daead::internal::full_deterministic_aead_adapter
     GTest::gmock
     absl::status
     absl::status_matchers

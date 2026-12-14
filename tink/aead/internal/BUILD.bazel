@@ -2154,8 +2154,8 @@ cc_test(
 )
 
 cc_library(
-    name = "full_aead",
-    hdrs = ["full_aead.h"],
+    name = "full_aead_adapter",
+    hdrs = ["full_aead_adapter.h"],
     deps = [
         "//tink:aead",
         "@abseil-cpp//absl/base:nullability",
@@ -2168,11 +2168,11 @@ cc_library(
 )
 
 cc_test(
-    name = "full_aead_test",
+    name = "full_aead_adapter_test",
     size = "small",
-    srcs = ["full_aead_test.cc"],
+    srcs = ["full_aead_adapter_test.cc"],
     deps = [
-        ":full_aead",
+        ":full_aead_adapter",
         "//tink/aead:mock_aead",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",

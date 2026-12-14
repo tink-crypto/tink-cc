@@ -296,8 +296,8 @@ cc_test(
 )
 
 cc_library(
-    name = "full_deterministic_aead",
-    hdrs = ["full_deterministic_aead.h"],
+    name = "full_deterministic_aead_adapter",
+    hdrs = ["full_deterministic_aead_adapter.h"],
     deps = [
         "//tink:deterministic_aead",
         "@abseil-cpp//absl/base:nullability",
@@ -310,11 +310,11 @@ cc_library(
 )
 
 cc_test(
-    name = "full_deterministic_aead_test",
+    name = "full_deterministic_aead_adapter_test",
     size = "small",
-    srcs = ["full_deterministic_aead_test.cc"],
+    srcs = ["full_deterministic_aead_adapter_test.cc"],
     deps = [
-        ":full_deterministic_aead",
+        ":full_deterministic_aead_adapter",
         "//tink:deterministic_aead",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",

@@ -2136,9 +2136,9 @@ tink_cc_test(
 )
 
 tink_cc_library(
-  NAME full_aead
+  NAME full_aead_adapter
   SRCS
-    full_aead.h
+    full_aead_adapter.h
   DEPS
     absl::nullability
     absl::status
@@ -2150,11 +2150,11 @@ tink_cc_library(
 )
 
 tink_cc_test(
-  NAME full_aead_test
+  NAME full_aead_adapter_test
   SRCS
-    full_aead_test.cc
+    full_aead_adapter_test.cc
   DEPS
-    tink::aead::internal::full_aead
+    tink::aead::internal::full_aead_adapter
     GTest::gmock
     absl::status
     absl::status_matchers

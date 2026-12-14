@@ -25,7 +25,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
-#include "tink/aead/internal/full_aead.h"
+#include "tink/aead/internal/full_aead_adapter.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
 #include "tink/internal/monitoring_context.h"
@@ -94,7 +94,7 @@ class AeadSetWrapper : public Aead {
 
 const Aead& GetFullPrimitive(
     const internal::PrimitiveSet<Aead>::Entry<Aead>& aead_entry,
-    std::optional<internal::FullAead>* full_aead_storage) {
+    std::optional<internal::FullAeadAdapter>* full_aead_storage) {
   if (aead_entry.has_full_primitive()) {
     return aead_entry.get_full_primitive();
   }
@@ -111,7 +111,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Encrypt(
   const internal::PrimitiveSet<Aead>::Entry<Aead>* primary =
       aead_set_->get_primary();
 
-  std::optional<internal::FullAead> full_aead_storage;
+  std::optional<internal::FullAeadAdapter> full_aead_storage;
   const Aead& encrypt_primitive =
       GetFullPrimitive(*primary, &full_aead_storage);
   absl::StatusOr<std::string> ciphertext =
@@ -142,7 +142,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
     if (primitives.ok()) {
       for (const std::unique_ptr<internal::PrimitiveSet<Aead>::Entry<Aead>>&
                aead_entry : **primitives) {
-        std::optional<internal::FullAead> full_aead_storage;
+        std::optional<internal::FullAeadAdapter> full_aead_storage;
         const Aead& decrypt_primitive =
             GetFullPrimitive(*aead_entry, &full_aead_storage);
         absl::StatusOr<std::string> plaintext =
@@ -164,7 +164,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
   if (raw_primitives.ok()) {
     for (const std::unique_ptr<internal::PrimitiveSet<Aead>::Entry<Aead>>&
              aead_entry : **raw_primitives) {
-      std::optional<internal::FullAead> full_aead_storage;
+      std::optional<internal::FullAeadAdapter> full_aead_storage;
       const Aead& decrypt_primitive =
           GetFullPrimitive(*aead_entry, &full_aead_storage);
       absl::StatusOr<std::string> plaintext =

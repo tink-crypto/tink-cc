@@ -15,7 +15,7 @@ tink_cc_library(
     tink::core::aead
     tink::core::crypto_format
     tink::core::primitive_wrapper
-    tink::aead::internal::full_aead
+    tink::aead::internal::full_aead_adapter
     tink::internal::monitoring
     tink::internal::monitoring_context
     tink::internal::monitoring_key_set_info

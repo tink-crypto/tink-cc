@@ -42,7 +42,7 @@ cc_library(
         "//tink:crypto_format",
         "//tink:deterministic_aead",
         "//tink:primitive_wrapper",
-        "//tink/daead/internal:full_deterministic_aead",
+        "//tink/daead/internal:full_deterministic_aead_adapter",
         "//tink/internal:monitoring",
         "//tink/internal:monitoring_util",
         "//tink/internal:primitive_set",

@@ -14,7 +14,7 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#include "tink/aead/internal/full_aead.h"
+#include "tink/aead/internal/full_aead_adapter.h"
 
 #include <string>
 
@@ -43,10 +43,10 @@ using ::testing::Return;
 using ::testing::StartsWith;
 using ::testing::StrictMock;
 
-TEST(FullAeadTest, EncryptAndDecryptWithPrefix) {
+TEST(FullAeadAdapterTest, EncryptAndDecryptWithPrefix) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   DummyAead raw_aead("aead0");
-  FullAead full_aead(&raw_aead, kPrefix);
+  FullAeadAdapter full_aead(&raw_aead, kPrefix);
 
   absl::StatusOr<std::string> ciphertext = full_aead.Encrypt("plaintext", "ad");
   ASSERT_THAT(ciphertext, IsOk());
@@ -60,9 +60,9 @@ TEST(FullAeadTest, EncryptAndDecryptWithPrefix) {
   EXPECT_THAT(full_aead.Decrypt(*ciphertext, "ad"), IsOkAndHolds("plaintext"));
 }
 
-TEST(FullAeadTest, EncryptAndDecryptWithEmptyPrefix) {
+TEST(FullAeadAdapterTest, EncryptAndDecryptWithEmptyPrefix) {
   DummyAead raw_aead("aead0");
-  FullAead full_aead(&raw_aead, "");
+  FullAeadAdapter full_aead(&raw_aead, "");
 
   absl::StatusOr<std::string> ciphertext = full_aead.Encrypt("plaintext", "ad");
   ASSERT_THAT(ciphertext, IsOk());
@@ -75,10 +75,10 @@ TEST(FullAeadTest, EncryptAndDecryptWithEmptyPrefix) {
   EXPECT_THAT(full_aead.Decrypt(*ciphertext, "ad"), IsOkAndHolds("plaintext"));
 }
 
-TEST(FullAeadTest, DecryptFailsOnPrefixMismatch) {
+TEST(FullAeadAdapterTest, DecryptFailsOnPrefixMismatch) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   DummyAead raw_aead("aead0");
-  FullAead full_aead(&raw_aead, kPrefix);
+  FullAeadAdapter full_aead(&raw_aead, kPrefix);
 
   absl::StatusOr<std::string> raw_ciphertext =
       raw_aead.Encrypt("plaintext", "ad");
@@ -92,7 +92,7 @@ TEST(FullAeadTest, DecryptFailsOnPrefixMismatch) {
                        HasSubstr("output prefix mismatch")));
 }
 
-TEST(FullAeadTest, PropagatesAeadErrors) {
+TEST(FullAeadAdapterTest, PropagatesAeadErrors) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   StrictMock<MockAead> mock_aead;
   EXPECT_CALL(mock_aead, Encrypt("pt", "ad"))
@@ -100,7 +100,7 @@ TEST(FullAeadTest, PropagatesAeadErrors) {
   EXPECT_CALL(mock_aead, Decrypt("raw_ct", "ad"))
       .WillOnce(Return(absl::InternalError("decrypt error")));
 
-  FullAead full_aead(&mock_aead, kPrefix);
+  FullAeadAdapter full_aead(&mock_aead, kPrefix);
   EXPECT_THAT(
       full_aead.Encrypt("pt", "ad"),
       StatusIs(absl::StatusCode::kInternal, HasSubstr("encrypt error")));

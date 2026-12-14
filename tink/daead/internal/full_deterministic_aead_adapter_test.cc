@@ -14,7 +14,7 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#include "tink/daead/internal/full_deterministic_aead.h"
+#include "tink/daead/internal/full_deterministic_aead_adapter.h"
 
 #include <string>
 
@@ -53,10 +53,10 @@ class MockDeterministicAead : public DeterministicAead {
               (const, override));
 };
 
-TEST(FullDeterministicAeadTest, EncryptAndDecryptWithPrefix) {
+TEST(FullDeterministicAeadAdapterTest, EncryptAndDecryptWithPrefix) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   DummyDeterministicAead raw_daead("daead0");
-  FullDeterministicAead full_daead(&raw_daead, kPrefix);
+  FullDeterministicAeadAdapter full_daead(&raw_daead, kPrefix);
 
   absl::StatusOr<std::string> ciphertext =
       full_daead.EncryptDeterministically("plaintext", "ad");
@@ -72,9 +72,9 @@ TEST(FullDeterministicAeadTest, EncryptAndDecryptWithPrefix) {
               IsOkAndHolds("plaintext"));
 }
 
-TEST(FullDeterministicAeadTest, EncryptAndDecryptWithEmptyPrefix) {
+TEST(FullDeterministicAeadAdapterTest, EncryptAndDecryptWithEmptyPrefix) {
   DummyDeterministicAead raw_daead("daead0");
-  FullDeterministicAead full_daead(&raw_daead, "");
+  FullDeterministicAeadAdapter full_daead(&raw_daead, "");
 
   absl::StatusOr<std::string> ciphertext =
       full_daead.EncryptDeterministically("plaintext", "ad");
@@ -89,10 +89,10 @@ TEST(FullDeterministicAeadTest, EncryptAndDecryptWithEmptyPrefix) {
               IsOkAndHolds("plaintext"));
 }
 
-TEST(FullDeterministicAeadTest, DecryptFailsOnPrefixMismatch) {
+TEST(FullDeterministicAeadAdapterTest, DecryptFailsOnPrefixMismatch) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   DummyDeterministicAead raw_daead("daead0");
-  FullDeterministicAead full_daead(&raw_daead, kPrefix);
+  FullDeterministicAeadAdapter full_daead(&raw_daead, kPrefix);
 
   absl::StatusOr<std::string> raw_ciphertext =
       raw_daead.EncryptDeterministically("plaintext", "ad");
@@ -106,7 +106,7 @@ TEST(FullDeterministicAeadTest, DecryptFailsOnPrefixMismatch) {
                        HasSubstr("output prefix mismatch")));
 }
 
-TEST(FullDeterministicAeadTest, PropagatesDeterministicAeadErrors) {
+TEST(FullDeterministicAeadAdapterTest, PropagatesDeterministicAeadErrors) {
   constexpr absl::string_view kPrefix = "\x01\x02\x03\x04\x05";
   StrictMock<MockDeterministicAead> mock_daead;
   EXPECT_CALL(mock_daead, EncryptDeterministically("pt", "ad"))
@@ -114,7 +114,7 @@ TEST(FullDeterministicAeadTest, PropagatesDeterministicAeadErrors) {
   EXPECT_CALL(mock_daead, DecryptDeterministically("raw_ct", "ad"))
       .WillOnce(Return(absl::InternalError("decrypt error")));
 
-  FullDeterministicAead full_daead(&mock_daead, kPrefix);
+  FullDeterministicAeadAdapter full_daead(&mock_daead, kPrefix);
   EXPECT_THAT(
       full_daead.EncryptDeterministically("pt", "ad"),
       StatusIs(absl::StatusCode::kInternal, HasSubstr("encrypt error")));

@@ -26,7 +26,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
-#include "tink/daead/internal/full_deterministic_aead.h"
+#include "tink/daead/internal/full_deterministic_aead_adapter.h"
 #include "tink/deterministic_aead.h"
 #include "tink/internal/monitoring.h"
 #include "tink/internal/monitoring_util.h"
@@ -94,7 +94,7 @@ class  DeterministicAeadSetWrapper : public DeterministicAead {
 const DeterministicAead& GetFullPrimitive(
     const internal::PrimitiveSet<DeterministicAead>::Entry<DeterministicAead>&
         daead_entry,
-    std::optional<internal::FullDeterministicAead>* full_daead_storage) {
+    std::optional<internal::FullDeterministicAeadAdapter>* full_daead_storage) {
   if (daead_entry.has_full_primitive()) {
     return daead_entry.get_full_primitive();
   }
@@ -114,7 +114,7 @@ DeterministicAeadSetWrapper::EncryptDeterministically(
   associated_data = internal::EnsureStringNonNull(associated_data);
 
   auto* primary = daead_set_->get_primary();
-  std::optional<internal::FullDeterministicAead> full_daead_storage;
+  std::optional<internal::FullDeterministicAeadAdapter> full_daead_storage;
   const DeterministicAead& encrypt_primitive =
       GetFullPrimitive(*primary, &full_daead_storage);
 
@@ -145,7 +145,8 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
     auto primitives_result = daead_set_->get_primitives(key_id);
     if (primitives_result.ok()) {
       for (const auto& daead_entry : *(primitives_result.value())) {
-        std::optional<internal::FullDeterministicAead> full_daead_storage;
+        std::optional<internal::FullDeterministicAeadAdapter>
+            full_daead_storage;
         const DeterministicAead& decrypt_primitive =
             GetFullPrimitive(*daead_entry, &full_daead_storage);
 
@@ -166,7 +167,7 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
   auto raw_primitives_result = daead_set_->get_raw_primitives();
   if (raw_primitives_result.ok()) {
     for (const auto& daead_entry : *(raw_primitives_result.value())) {
-      std::optional<internal::FullDeterministicAead> full_daead_storage;
+      std::optional<internal::FullDeterministicAeadAdapter> full_daead_storage;
       const DeterministicAead& decrypt_primitive =
           GetFullPrimitive(*daead_entry, &full_daead_storage);
       auto decrypt_result = decrypt_primitive.DecryptDeterministically(

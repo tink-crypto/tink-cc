@@ -264,7 +264,6 @@ tink_cc_test(
     absl::string_view
     tink::core::secret_data
     tink::internal::testing::wycheproof_util
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

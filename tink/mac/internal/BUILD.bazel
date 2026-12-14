@@ -340,7 +340,6 @@ cc_test(
         ":stateful_mac",
         "//tink:secret_data",
         "//tink/internal/testing:wycheproof_util",
-        "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/log:absl_check",

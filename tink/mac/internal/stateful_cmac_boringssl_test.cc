@@ -32,7 +32,6 @@
 #include "tink/internal/testing/wycheproof_util.h"
 #include "tink/mac/internal/stateful_mac.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -59,61 +58,60 @@ using ::crypto::tink::internal::StatefulMac;
 using ::crypto::tink::internal::wycheproof_testing::GetBytesFromHexValue;
 using ::crypto::tink::internal::wycheproof_testing::ReadTestVectorsV1;
 using ::crypto::tink::test::HexDecodeOrDie;
-using ::crypto::tink::util::SecretDataAsStringView;
 using ::testing::Eq;
 using ::testing::Not;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
 TEST(StatefulCmacBoringSslTest, CmacEmptyInputRegularTagSize) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kTagSize, key);
   ASSERT_THAT(cmac, IsOk());
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnEmptyInputRegularTagSizeHex)));
 }
 
 TEST(StatefulCmacBoringSslTest, CmacEmptyInputSmallTag) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kSmallTagSize, key);
   ASSERT_THAT(cmac, IsOk());
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnEmptyInputSmallTagSizeHex)));
 }
 
 TEST(StatefulCmacBoringSslTest, CmacSomeDataRegularTagSize) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kTagSize, key);
   ASSERT_THAT(cmac, IsOk());
   EXPECT_THAT((*cmac)->Update(kData), IsOk());
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnDataRegularTagSizeHex)));
 }
 
 TEST(StatefulCmacBoringSslTest, CmacSomeDataSmallTag) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kSmallTagSize, key);
   ASSERT_THAT(cmac, IsOk());
   EXPECT_THAT((*cmac)->Update(kData), IsOk());
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnDataSmallTagSizeHex)));
 }
 
 TEST(StatefulCmacBoringSslTest,
      CmacMultipleUpdatesSameAsOneForWholeInputRegularTagSize) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kTagSize, key);
   ASSERT_THAT(cmac, IsOk());
@@ -122,13 +120,13 @@ TEST(StatefulCmacBoringSslTest,
   }
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnDataRegularTagSizeHex)));
 }
 
 TEST(StatefulCmacBoringSslTest,
      CmacMultipleUpdatesSameAsOneForWholeInputSmallTagSize) {
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
+  SecretData key = SecretData(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(kSmallTagSize, key);
   ASSERT_THAT(cmac, IsOk());
@@ -137,19 +135,19 @@ TEST(StatefulCmacBoringSslTest,
   }
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnDataSmallTagSizeHex)));
 }
 
 TEST(StatefulCmacFactoryTest, FactoryGeneratesValidInstances) {
   auto factory = std::make_unique<StatefulCmacBoringSslFactory>(
-      kTagSize, util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex)));
+      kTagSize, SecretData(HexDecodeOrDie(kKeyHex)));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac = factory->Create();
   ASSERT_THAT(cmac, IsOk());
   EXPECT_THAT((*cmac)->Update(kData), IsOk());
   absl::StatusOr<SecretData> tag = (*cmac)->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
-  EXPECT_THAT(SecretDataAsStringView(*tag),
+  EXPECT_THAT(tag->AsStringView(),
               Eq(HexDecodeOrDie(kCmacOnDataRegularTagSizeHex)));
 }
 
@@ -201,11 +199,10 @@ using StatefulCmacBoringSslWycheproofTest =
 TEST_P(StatefulCmacBoringSslWycheproofTest, WycheproofTest) {
   StatefulCmacTestVector test_vector = GetParam();
 
-  SecretData key = util::SecretDataFromStringView(HexDecodeOrDie(kKeyHex));
   absl::StatusOr<std::unique_ptr<StatefulMac>> cmac =
       StatefulCmacBoringSsl::New(
           test_vector.tag.length(),
-          util::SecretDataFromStringView(test_vector.key));
+          SecretData(test_vector.key));
   ASSERT_THAT(cmac, IsOk());
   EXPECT_THAT((*cmac)->Update(test_vector.msg), IsOk());
 
@@ -215,10 +212,10 @@ TEST_P(StatefulCmacBoringSslWycheproofTest, WycheproofTest) {
       // Not ok is fine.
       return;
     }
-    EXPECT_THAT(SecretDataAsStringView(*tag), Not(Eq(test_vector.tag)));
+    EXPECT_THAT(tag->AsStringView(), Not(Eq(test_vector.tag)));
   } else {
     ASSERT_THAT(tag, IsOk());
-    EXPECT_THAT(SecretDataAsStringView(*tag), Eq(test_vector.tag));
+    EXPECT_THAT(tag->AsStringView(), Eq(test_vector.tag));
   }
 }
 

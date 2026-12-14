@@ -1007,6 +1007,8 @@ tink_cc_library(
     absl::flat_hash_map
     absl::memory
     absl::status
+    absl::status_macros
+    absl::statusor
     absl::str_format
     absl::optional
     tink::core::key
@@ -1060,6 +1062,8 @@ tink_cc_library(
     tink::internal::serialization
     tink::internal::serialization_registry
     absl::core_headers
+    absl::status
+    absl::statusor
     absl::synchronization
     absl::optional
     tink::core::key
@@ -1094,7 +1098,6 @@ tink_cc_test(
     tink::core::restricted_data
     tink::core::rtti
     tink::core::secret_key_access_token
-    tink::util::test_matchers
 )
 
 tink_cc_library(

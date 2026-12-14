@@ -19,11 +19,14 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/types/optional.h"
 #include "tink/internal/key_parser.h"
@@ -82,6 +85,11 @@ class SerializationRegistry {
   // with the same serializer index has already been registered.
   absl::Status RegisterKeySerializer(KeySerializer* serializer);
 
+  // Parses `serialization` into a `Parameters` instance, or returns
+  // `std::nullopt` if no parameters parser is registered for `serialization`.
+  absl::StatusOr<std::optional<std::unique_ptr<Parameters>>> TryParseParameters(
+      const Serialization& serialization) const;
+
   // Parses `serialization` into a `Parameters` instance.
   absl::StatusOr<std::unique_ptr<Parameters>> ParseParameters(
       const Serialization& serialization) const;
@@ -90,6 +98,33 @@ class SerializationRegistry {
   // serialization if the corresponding parameters parser is not found.
   absl::StatusOr<std::unique_ptr<Parameters>> ParseParametersWithLegacyFallback(
       const Serialization& serialization) const;
+
+  // Serializes `parameters` into a `SerializationT` instance, or returns
+  // `std::nullopt` if no parameters serializer is registered for `parameters`.
+  template <typename SerializationT>
+  absl::StatusOr<std::optional<std::unique_ptr<SerializationT>>>
+  TrySerializeParameters(const Parameters& parameters) const {
+    SerializerIndex index = SerializerIndex::Create<SerializationT>(parameters);
+    auto it = parameters_serializers_.find(index);
+    if (it == parameters_serializers_.end()) {
+      return std::nullopt;
+    }
+
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Serialization> serialization,
+                          it->second->SerializeParameters(parameters));
+    SerializationT* result = DynamicCast<SerializationT*>(serialization.get());
+    if (result == nullptr) {
+      return absl::Status(
+          absl::StatusCode::kInternal,
+          absl::StrFormat(
+              "Registered parameters serializer for parameters type %s did not "
+              "return a serialization of type %s",
+              GetTypeIndex(parameters).name(),
+              GetStaticTypeIndex<SerializationT>().name()));
+    }
+    serialization.release();
+    return std::unique_ptr<SerializationT>(result);
+  }
 
   // Serializes `parameters` into a `SerializationT` instance.
   template <typename SerializationT>
@@ -124,6 +159,12 @@ class SerializationRegistry {
     return std::unique_ptr<SerializationT>(result);
   }
 
+  // Parses `serialization` into a `Key` instance, or returns `std::nullopt` if
+  // no key parser is registered for `serialization`.
+  absl::StatusOr<std::optional<std::unique_ptr<Key>>> TryParseKey(
+      const Serialization& serialization,
+      std::optional<SecretKeyAccessToken> token) const;
+
   // Parses `serialization` into a `Key` instance.
   absl::StatusOr<std::unique_ptr<Key>> ParseKey(
       const Serialization& serialization,
@@ -133,6 +174,34 @@ class SerializationRegistry {
   // the corresponding key parser is not found.
   absl::StatusOr<std::unique_ptr<Key>> ParseKeyWithLegacyFallback(
       const Serialization& serialization, SecretKeyAccessToken token) const;
+
+  // Serializes `key` into a `SerializationT` instance, or returns
+  // `std::nullopt` if no key serializer is registered for `key`.
+  template <typename SerializationT>
+  absl::StatusOr<std::optional<std::unique_ptr<SerializationT>>>
+  TrySerializeKey(const Key& key,
+                  std::optional<SecretKeyAccessToken> token) const {
+    SerializerIndex index = SerializerIndex::Create<SerializationT>(key);
+    auto it = key_serializers_.find(index);
+    if (it == key_serializers_.end()) {
+      return std::nullopt;
+    }
+
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Serialization> serialization,
+                          it->second->SerializeKey(key, token));
+    SerializationT* result = DynamicCast<SerializationT*>(serialization.get());
+    if (result == nullptr) {
+      return absl::Status(
+          absl::StatusCode::kInternal,
+          absl::StrFormat(
+              "Registered key serializer for key type %s did not return a "
+              "serialization of type %s",
+              GetTypeIndex(key).name(),
+              GetStaticTypeIndex<SerializationT>().name()));
+    }
+    serialization.release();
+    return std::unique_ptr<SerializationT>(result);
+  }
 
   // Serializes `key` into a `SerializationT` instance.
   template <typename SerializationT>

@@ -17,6 +17,7 @@
 #include "tink/internal/mutable_serialization_registry.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "gmock/gmock.h"
@@ -39,19 +40,22 @@
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/test_matchers.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::KeyMaterialTypeTP;
 using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
+using ::testing::HasSubstr;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
+using ::testing::NotNull;
+using ::testing::Optional;
 
 TEST(MutableSerializationRegistryTest, ParseParameters) {
   MutableSerializationRegistry registry;
@@ -399,6 +403,99 @@ TEST(MutableSerializationRegistryTest, GlobalInstance) {
   ASSERT_THAT(params, IsOk());
   EXPECT_THAT((*params)->HasIdRequirement(), IsFalse());
   EXPECT_THAT(GetTypeIndex(**params), GetStaticTypeIndex<NoIdParams>());
+}
+
+TEST(MutableSerializationRegistryTest, TryMethods) {
+  MutableSerializationRegistry registry;
+  EXPECT_THAT(registry.TryParseParameters(NoIdSerialization()),
+              IsOkAndHolds(Eq(std::nullopt)));
+  EXPECT_THAT(registry.TrySerializeParameters<NoIdSerialization>(NoIdParams()),
+              IsOkAndHolds(Eq(std::nullopt)));
+  EXPECT_THAT(
+      registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      IsOkAndHolds(Eq(std::nullopt)));
+  EXPECT_THAT(registry.TrySerializeKey<NoIdSerialization>(
+                  NoIdKey(), InsecureSecretKeyAccess::Get()),
+              IsOkAndHolds(Eq(std::nullopt)));
+
+  ParametersParserImpl<NoIdSerialization, NoIdParams> params_parser(
+      kNoIdTypeUrl, ParseNoIdParams);
+  ParametersSerializerImpl<NoIdParams, NoIdSerialization> params_serializer(
+      kNoIdTypeUrl, SerializeNoIdParams);
+  KeyParserImpl<NoIdSerialization, NoIdKey> key_parser(kNoIdTypeUrl,
+                                                       ParseNoIdKey);
+  KeySerializerImpl<NoIdKey, NoIdSerialization> key_serializer(
+      SerializeNoIdKey);
+  ASSERT_THAT(registry.RegisterParametersParser(&params_parser), IsOk());
+  ASSERT_THAT(registry.RegisterParametersSerializer(&params_serializer),
+              IsOk());
+  ASSERT_THAT(registry.RegisterKeyParser(&key_parser), IsOk());
+  ASSERT_THAT(registry.RegisterKeySerializer(&key_serializer), IsOk());
+
+  absl::StatusOr<std::optional<std::unique_ptr<Parameters>>> params =
+      registry.TryParseParameters(NoIdSerialization());
+  ASSERT_THAT(params, IsOkAndHolds(Optional(NotNull())));
+  EXPECT_THAT(GetTypeIndex(***params), GetStaticTypeIndex<NoIdParams>());
+
+  absl::StatusOr<std::optional<std::unique_ptr<NoIdSerialization>>>
+      serialized_params =
+          registry.TrySerializeParameters<NoIdSerialization>(NoIdParams());
+  ASSERT_THAT(serialized_params, IsOkAndHolds(Optional(NotNull())));
+  EXPECT_THAT((**serialized_params)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
+
+  absl::StatusOr<std::optional<std::unique_ptr<Key>>> key =
+      registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(key, IsOkAndHolds(Optional(NotNull())));
+  EXPECT_THAT(GetTypeIndex(***key), GetStaticTypeIndex<NoIdKey>());
+
+  absl::StatusOr<std::optional<std::unique_ptr<NoIdSerialization>>>
+      serialized_key = registry.TrySerializeKey<NoIdSerialization>(
+          NoIdKey(), InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_key, IsOkAndHolds(Optional(NotNull())));
+  EXPECT_THAT((**serialized_key)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
+}
+
+TEST(MutableSerializationRegistryTest, TryMethodsPropagateNotFound) {
+  MutableSerializationRegistry registry;
+  ParametersParserImpl<NoIdSerialization, NoIdParams> params_parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&) -> absl::StatusOr<NoIdParams> {
+        return absl::NotFoundError("params parser not found");
+      });
+  ParametersSerializerImpl<NoIdParams, NoIdSerialization> params_serializer(
+      kNoIdTypeUrl, +[](NoIdParams) -> absl::StatusOr<NoIdSerialization> {
+        return absl::NotFoundError("params serializer not found");
+      });
+  KeyParserImpl<NoIdSerialization, NoIdKey> key_parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&,
+          absl::optional<SecretKeyAccessToken>) -> absl::StatusOr<NoIdKey> {
+        return absl::NotFoundError("key parser not found");
+      });
+  KeySerializerImpl<NoIdKey, NoIdSerialization> key_serializer(
+      +[](const NoIdKey&, absl::optional<SecretKeyAccessToken>)
+          -> absl::StatusOr<NoIdSerialization> {
+        return absl::NotFoundError("key serializer not found");
+      });
+  ASSERT_THAT(registry.RegisterParametersParser(&params_parser), IsOk());
+  ASSERT_THAT(registry.RegisterParametersSerializer(&params_serializer),
+              IsOk());
+  ASSERT_THAT(registry.RegisterKeyParser(&key_parser), IsOk());
+  ASSERT_THAT(registry.RegisterKeySerializer(&key_serializer), IsOk());
+
+  EXPECT_THAT(registry.TryParseParameters(NoIdSerialization()),
+              StatusIs(absl::StatusCode::kNotFound,
+                       HasSubstr("params parser not found")));
+  EXPECT_THAT(registry.TrySerializeParameters<NoIdSerialization>(NoIdParams()),
+              StatusIs(absl::StatusCode::kNotFound,
+                       HasSubstr("params serializer not found")));
+  EXPECT_THAT(
+      registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      StatusIs(absl::StatusCode::kNotFound, HasSubstr("key parser not found")));
+  EXPECT_THAT(registry.TrySerializeKey<NoIdSerialization>(
+                  NoIdKey(), InsecureSecretKeyAccess::Get()),
+              StatusIs(absl::StatusCode::kNotFound,
+                       HasSubstr("key serializer not found")));
 }
 
 }  // namespace internal

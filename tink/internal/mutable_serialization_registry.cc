@@ -17,7 +17,10 @@
 #include "tink/internal/mutable_serialization_registry.h"
 
 #include <memory>
+#include <optional>
 
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/synchronization/mutex.h"
 #include "absl/types/optional.h"
 #include "tink/internal/key_parser.h"
@@ -29,8 +32,6 @@
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -66,6 +67,13 @@ absl::Status MutableSerializationRegistry::RegisterKeySerializer(
   return registry_.RegisterKeySerializer(serializer);
 }
 
+absl::StatusOr<std::optional<std::unique_ptr<Parameters>>>
+MutableSerializationRegistry::TryParseParameters(
+    const Serialization& serialization) {
+  absl::ReaderMutexLock lock(registry_mutex_);
+  return registry_.TryParseParameters(serialization);
+}
+
 absl::StatusOr<std::unique_ptr<Parameters>>
 MutableSerializationRegistry::ParseParameters(
     const Serialization& serialization) {
@@ -78,6 +86,14 @@ MutableSerializationRegistry::ParseParametersWithLegacyFallback(
     const Serialization& serialization) {
   absl::ReaderMutexLock lock(registry_mutex_);
   return registry_.ParseParametersWithLegacyFallback(serialization);
+}
+
+absl::StatusOr<std::optional<std::unique_ptr<Key>>>
+MutableSerializationRegistry::TryParseKey(
+    const Serialization& serialization,
+    std::optional<SecretKeyAccessToken> token) {
+  absl::ReaderMutexLock lock(registry_mutex_);
+  return registry_.TryParseKey(serialization, token);
 }
 
 absl::StatusOr<std::unique_ptr<Key>> MutableSerializationRegistry::ParseKey(

@@ -17,11 +17,13 @@
 #include "tink/internal/serialization_registry.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/types/optional.h"
 #include "tink/internal/key_parser.h"
@@ -88,6 +90,18 @@ absl::Status SerializationRegistry::RegisterKeySerializer(
   return absl::OkStatus();
 }
 
+absl::StatusOr<std::optional<std::unique_ptr<Parameters>>>
+SerializationRegistry::TryParseParameters(
+    const Serialization& serialization) const {
+  ParserIndex index = ParserIndex::Create(serialization);
+  auto it = parameters_parsers_.find(index);
+  if (it == parameters_parsers_.end()) {
+    return std::nullopt;
+  }
+
+  return it->second->ParseParameters(serialization);
+}
+
 absl::StatusOr<std::unique_ptr<Parameters>>
 SerializationRegistry::ParseParameters(
     const Serialization& serialization) const {
@@ -122,6 +136,19 @@ SerializationRegistry::ParseParametersWithLegacyFallback(
     return parameters.status();
   }
   return parameters;
+}
+
+absl::StatusOr<std::optional<std::unique_ptr<Key>>>
+SerializationRegistry::TryParseKey(
+    const Serialization& serialization,
+    std::optional<SecretKeyAccessToken> token) const {
+  ParserIndex index = ParserIndex::Create(serialization);
+  auto it = key_parsers_.find(index);
+  if (it == key_parsers_.end()) {
+    return std::nullopt;
+  }
+
+  return it->second->ParseKey(serialization, token);
 }
 
 absl::StatusOr<std::unique_ptr<Key>> SerializationRegistry::ParseKey(

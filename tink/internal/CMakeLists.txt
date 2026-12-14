@@ -425,7 +425,6 @@ tink_cc_test(
     tink::signature::ecdsa_parameters
     tink::subtle::common_enums
     tink::subtle::subtle_util
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

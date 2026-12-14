@@ -49,7 +49,6 @@
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -89,7 +88,7 @@ TEST(EcUtilTest, NewEd25519KeyInvalidSeed) {
   // Seed that is too small.
   for (int i = 0; i < 32; i++) {
     EXPECT_THAT(
-        NewEd25519Key(util::SecretDataFromStringView(valid_seed.substr(0, i)))
+        NewEd25519Key(SecretData(valid_seed.substr(0, i)))
             .status(),
         Not(IsOk()))
         << " with seed of length " << i;
@@ -97,7 +96,7 @@ TEST(EcUtilTest, NewEd25519KeyInvalidSeed) {
   // Seed that is too large.
   std::string large_seed = absl::StrCat(valid_seed, "a");
   EXPECT_THAT(
-      NewEd25519Key(util::SecretDataFromStringView(large_seed)).status(),
+      NewEd25519Key(SecretData(large_seed)).status(),
       Not(IsOk()))
       << " with seed of length " << large_seed.size();
 }
@@ -197,7 +196,7 @@ TEST_P(X25519FunctionTest, ComputeX25519PublicKey) {
   X25519FunctionTestVector test_vector = GetParam();
 
   absl::StatusOr<std::unique_ptr<X25519Key>> key = X25519KeyFromPrivateKey(
-      util::SecretDataFromStringView(test_vector.private_key));
+      SecretData(test_vector.private_key));
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT(absl::MakeSpan((*key)->public_value, X25519KeyPubKeySize()),
               ElementsAreArray(test_vector.expected_public_key));
@@ -261,7 +260,7 @@ TEST_P(X25519SharedSecretTest, ComputeX25519SharedSecret) {
   EXPECT_THAT(
       ComputeX25519SharedSecret(ssl_priv_key.get(), ssl_pub_key.get()),
       absl_testing::IsOkAndHolds(EqualsSecretData(
-          util::SecretDataFromStringView(test_vector.expected_shared_secret))));
+          SecretData(test_vector.expected_shared_secret))));
 }
 
 INSTANTIATE_TEST_SUITE_P(X25519SharedSecretTests, X25519SharedSecretTest,
@@ -975,7 +974,7 @@ TEST_P(EcUtilComputeEcdhSharedSecretTest, ComputeEcdhSharedSecretWycheproof) {
     EXPECT_THAT(
         shared_secret,
         absl_testing::IsOkAndHolds(EqualsSecretData(
-            util::SecretDataFromStringView(params.expected_shared_bytes))));
+            SecretData(params.expected_shared_bytes))));
   }
 }
 

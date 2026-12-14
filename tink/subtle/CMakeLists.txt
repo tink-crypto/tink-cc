@@ -865,7 +865,6 @@ tink_cc_test(
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_test_vectors
     tink::internal::testing::wycheproof_util
-    tink::util::secret_data
     tink::util::test_util
 )
 

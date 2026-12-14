@@ -38,7 +38,6 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -79,7 +78,7 @@ TEST(AesSivBoringSslTest, testEncryptDecrypt) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
       "00112233445566778899aabbccddeefff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
   auto res = AesSivBoringSsl::New(key);
@@ -98,7 +97,7 @@ TEST(AesSivBoringSslTest, testNullPtrStringView) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
       "00112233445566778899aabbccddeefff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
   auto res = AesSivBoringSsl::New(key);
@@ -138,7 +137,7 @@ TEST(AesSivBoringSslTest, testEncryptDecryptKeySizes) {
       "abc900bba11400187984719827431246bbab1231eb4145215ff7141436616beb"
       "9817298148712fed3aab61000ff123313e");
   for (size_t keysize = 0; keysize < keymaterial.size(); ++keysize) {
-    SecretData key = util::SecretDataFromStringView(
+    SecretData key = SecretData(
         absl::string_view(keymaterial).substr(0, keysize));
     auto cipher = AesSivBoringSsl::New(key);
     if (keysize == 32 || keysize == 64) {
@@ -155,7 +154,7 @@ TEST(AesSivBoringSslTest, testEncryptDecryptMessageSize) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
       "00112233445566778899aabbccddeefff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
   auto res = AesSivBoringSsl::New(key);
@@ -185,7 +184,7 @@ TEST(AesSivBoringSslTest, testEncryptDecryptAssociatedDataSize) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
       "00112233445566778899aabbccddeefff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
   auto res = AesSivBoringSsl::New(key);
@@ -206,7 +205,7 @@ TEST(AesSivBoringSslTest, testDecryptModification) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
       "00112233445566778899aabbccddeefff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
   auto res = AesSivBoringSsl::New(key);
@@ -250,7 +249,7 @@ void WycheproofTest(const google::protobuf::Struct& parsed_input,
          test_group.struct_value().fields().at("tests").list_value().values()) {
       auto test_fields = test.struct_value().fields();
       std::string comment = test_fields.at("comment").string_value();
-      SecretData key = util::SecretDataFromStringView(
+      SecretData key = SecretData(
           GetBytesFromHexValue(test_fields.at("key")));
       std::string msg = GetBytesFromHexValue(test_fields.at("msg"));
       std::string ct = GetBytesFromHexValue(test_fields.at("ct"));
@@ -306,7 +305,7 @@ TEST(AesSivBoringSslTest, TestFipsOnly) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
 
-  SecretData key256 = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key256 = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
   SecretData key512 = SecretData(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"

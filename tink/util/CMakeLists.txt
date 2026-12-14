@@ -489,9 +489,7 @@ tink_cc_test(
   SRCS
     secret_proto_test.cc
   DEPS
-    tink::util::secret_data
     tink::util::secret_proto
-    tink::util::statusor
     tink::util::test_matchers
     GTest::gmock
     absl::memory

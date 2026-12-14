@@ -27,8 +27,6 @@
 #include "google/protobuf/util/message_differencer.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
-#include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "proto/test_proto.pb.h"
 
@@ -39,7 +37,6 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::crypto::tink::internal::SecretBuffer;
-using ::crypto::tink::util::internal::AsSecretData;
 using ::google::crypto::tink::NestedTestProto;
 using ::google::crypto::tink::TestProto;
 using ::google::protobuf::util::MessageDifferencer;
@@ -146,8 +143,8 @@ TYPED_TEST(SecretProtoTest, FromSecretData) {
   SecretBuffer buffer;
   buffer.resize(proto.ByteSizeLong());
   ASSERT_TRUE(proto.SerializeToArray(buffer.data(), buffer.size()));
-  crypto::tink::SecretData data = AsSecretData(buffer);
-  StatusOr<SecretProto<TypeParam>> secret_proto =
+  crypto::tink::SecretData data(buffer);
+  absl::StatusOr<SecretProto<TypeParam>> secret_proto =
       SecretProto<TypeParam>::ParseFromSecretData(data);
   ASSERT_THAT(secret_proto, IsOk());
   EXPECT_TRUE(MessageDifferencer::Equals(**secret_proto, proto));
@@ -160,7 +157,7 @@ TYPED_TEST(SecretProtoTest, AsSecretData) {
   absl::StatusOr<crypto::tink::SecretData> secret_serialized =
       secret_proto.SerializeAsSecretData();
   ASSERT_THAT(secret_serialized, IsOk());
-  EXPECT_EQ(serialized, SecretDataAsStringView(*secret_serialized));
+  EXPECT_EQ(serialized, secret_serialized->AsStringView());
 }
 
 TYPED_TEST(SecretProtoTest, FreeAndClear) {

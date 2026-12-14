@@ -488,9 +488,7 @@ cc_test(
     name = "secret_proto_test",
     srcs = ["secret_proto_test.cc"],
     deps = [
-        ":secret_data",
         ":secret_proto",
-        ":statusor",
         ":test_matchers",
         "//proto:test_proto_cc_proto",
         "//tink:secret_data",

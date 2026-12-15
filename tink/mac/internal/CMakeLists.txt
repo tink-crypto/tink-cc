@@ -746,3 +746,50 @@ tink_cc_test(
     tink::subtle::hmac_boringssl
     tink::util::test_util
 )
+
+tink_cc_library(
+  NAME full_chunked_mac_adapter
+  SRCS
+    full_chunked_mac_adapter.cc
+    full_chunked_mac_adapter.h
+  DEPS
+    absl::core_headers
+    absl::nullability
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::chunked_mac
+)
+
+tink_cc_test(
+  NAME full_chunked_mac_adapter_test
+  SRCS
+    full_chunked_mac_adapter_test.cc
+  DEPS
+    tink::mac::internal::aes_cmac_test_vectors
+    tink::mac::internal::chunked_mac_impl
+    tink::mac::internal::full_chunked_mac_adapter
+    tink::mac::internal::hmac_test_vectors
+    tink::mac::internal::stateful_mac
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::chunked_mac
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::core::secret_data
+    tink::internal::fips_utils
+    tink::mac::aes_cmac_key
+    tink::mac::aes_cmac_parameters
+    tink::mac::hmac_key
+    tink::mac::hmac_parameters
+    tink::proto::aes_cmac_cc_proto
+    tink::proto::common_cc_proto
+    tink::proto::hmac_cc_proto
+)

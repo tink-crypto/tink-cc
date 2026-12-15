@@ -760,3 +760,51 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+cc_library(
+    name = "full_chunked_mac_adapter",
+    srcs = ["full_chunked_mac_adapter.cc"],
+    hdrs = ["full_chunked_mac_adapter.h"],
+    deps = [
+        "//tink:chunked_mac",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+)
+
+cc_test(
+    name = "full_chunked_mac_adapter_test",
+    size = "small",
+    srcs = ["full_chunked_mac_adapter_test.cc"],
+    deps = [
+        ":aes_cmac_test_vectors",
+        ":chunked_mac_impl",
+        ":full_chunked_mac_adapter",
+        ":hmac_test_vectors",
+        ":stateful_mac",
+        "//proto:aes_cmac_cc_proto",
+        "//proto:common_cc_proto",
+        "//proto:hmac_cc_proto",
+        "//tink:chunked_mac",
+        "//tink:insecure_secret_key_access_testonly",
+        "//tink:partial_key_access",
+        "//tink:restricted_data",
+        "//tink:secret_data",
+        "//tink/internal:fips_utils",
+        "//tink/mac:aes_cmac_key",
+        "//tink/mac:aes_cmac_parameters",
+        "//tink/mac:hmac_key",
+        "//tink/mac:hmac_parameters",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@googletest//:gtest_main",
+    ],
+)

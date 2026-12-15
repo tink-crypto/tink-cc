@@ -1014,13 +1014,13 @@ tink_cc_test(
     absl::strings
     tink::core::aead
     tink::core::rtti
+    tink::core::secret_data
     tink::aead::aes_gcm_siv_key
     tink::aead::aes_gcm_siv_parameters
     tink::aead::internal::wycheproof_aead
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_siv_test_vectors
     tink::config::tink_fips
-    tink::util::secret_data
     tink::util::test_util
 )
 

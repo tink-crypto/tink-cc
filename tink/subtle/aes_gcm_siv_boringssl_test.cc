@@ -34,8 +34,8 @@
 #include "tink/aead/internal/wycheproof_aead.h"
 #include "tink/config/tink_fips.h"
 #include "tink/rtti.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -71,8 +71,7 @@ TEST(AesGcmSivBoringSslTest, EncryptDecrypt) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  SecretData key =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256Hex));
+  SecretData key(test::HexDecodeOrDie(kKey256Hex));
   absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(key);
   ASSERT_THAT(aead, IsOk());
 
@@ -92,8 +91,7 @@ TEST(AesGcmSivBoringSslTest, DecryptFailsIfCiphertextTooSmall) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  SecretData key =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256Hex));
+  SecretData key(test::HexDecodeOrDie(kKey256Hex));
   absl::StatusOr<std::unique_ptr<Aead>> aead = AesGcmSivBoringSsl::New(key);
   ASSERT_THAT(aead, IsOk());
 
@@ -123,9 +121,9 @@ TEST(AesGcmSivBoringSslTest, TestFipsOnly) {
     GTEST_SKIP() << "Only supported in FIPS-only mode";
   }
 
-  SecretData key128 = util::SecretDataFromStringView(
+  SecretData key128(
       test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
-  SecretData key256 = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key256(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
 
   EXPECT_THAT(AesGcmSivBoringSsl::New(key128).status(),
@@ -250,7 +248,7 @@ class AesGcmSivBoringSslWycheproofTest
 
 TEST_P(AesGcmSivBoringSslWycheproofTest, Decrypt) {
   internal::WycheproofTestVector test_vector = GetParam();
-  SecretData key = util::SecretDataFromStringView(test_vector.key);
+  SecretData key(test_vector.key);
   absl::StatusOr<std::unique_ptr<Aead>> cipher = AesGcmSivBoringSsl::New(key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =

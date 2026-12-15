@@ -397,10 +397,12 @@ cc_test(
         "//tink/internal:tink_proto_structs",
         "//tink/mac/internal:aes_cmac_test_vectors",
         "//tink/mac/internal:hmac_test_vectors",
+        "//tink/mac/subtle:create_hmac_chunked_mac",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
         "@googletest//:gtest_main",
     ],
 )

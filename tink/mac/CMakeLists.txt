@@ -338,6 +338,7 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::string_view
     tink::core::chunked_mac
     tink::core::insecure_secret_key_access
     tink::core::key
@@ -357,6 +358,7 @@ tink_cc_test(
     tink::internal::tink_proto_structs
     tink::mac::internal::aes_cmac_test_vectors
     tink::mac::internal::hmac_test_vectors
+    tink::mac::subtle::create_hmac_chunked_mac
     tink::util::test_util
     tink::proto::aes_cmac_cc_proto
     tink::proto::common_cc_proto

@@ -25,7 +25,6 @@
 #include "absl/base/attributes.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/chunked_mac.h"
 #include "tink/crypto_format.h"
@@ -40,39 +39,6 @@ namespace internal {
 namespace {
 
 using ::google::crypto::tink::OutputPrefixType;
-
-class ChunkedMacComputationSetWrapper : public ChunkedMacComputation {
- public:
-  explicit ChunkedMacComputationSetWrapper(
-      std::unique_ptr<ChunkedMacComputation> computation,
-      absl::string_view tag_prefix, OutputPrefixType output_prefix_type)
-      : computation_(std::move(computation)),
-        tag_prefix_(tag_prefix),
-        output_prefix_type_(output_prefix_type) {}
-
-  absl::Status Update(absl::string_view data) override;
-
-  absl::StatusOr<std::string> ComputeMac() override;
-
- private:
-  const std::unique_ptr<ChunkedMacComputation> computation_;
-  const std::string tag_prefix_;
-  const OutputPrefixType output_prefix_type_;
-};
-
-absl::Status ChunkedMacComputationSetWrapper::Update(absl::string_view data) {
-  return computation_->Update(data);
-}
-
-absl::StatusOr<std::string> ChunkedMacComputationSetWrapper::ComputeMac() {
-  if (output_prefix_type_ == OutputPrefixType::LEGACY) {
-    absl::Status append_status = computation_->Update(std::string("\x00", 1));
-    if (!append_status.ok()) return append_status;
-  }
-  absl::StatusOr<std::string> raw_tag = computation_->ComputeMac();
-  if (!raw_tag.ok()) return raw_tag.status();
-  return absl::StrCat(tag_prefix_, *raw_tag);
-}
 
 class ChunkedMacVerificationSetWrapper : public ChunkedMacVerification {
  public:
@@ -137,15 +103,16 @@ absl::Status Validate(PrimitiveSet<ChunkedMac>* mac_set) {
     return absl::Status(absl::StatusCode::kInternal,
                         "mac_set must be non-NULL");
   }
+  for (const auto* entry : mac_set->get_all()) {
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "mac_set contains an entry without a primitive or full_primitive");
+    }
+  }
   if (mac_set->get_primary() == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "mac_set has no primary");
-  }
-  for (const auto* entry : mac_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "mac_set contains an entry without a primitive");
-    }
   }
   return absl::OkStatus();
 }
@@ -178,12 +145,10 @@ absl::StatusOr<std::unique_ptr<ChunkedMacComputation>>
 ChunkedMacSetWrapper::CreateComputation() const {
   const PrimitiveSet<ChunkedMac>::Entry<ChunkedMac>* primary =
       mac_set_->get_primary();
-  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
-      primary->get_primitive().CreateComputation();
-  if (!computation.ok()) return computation.status();
-  return {std::make_unique<ChunkedMacComputationSetWrapper>(
-      *std::move(computation), primary->get_identifier(),
-      primary->get_output_prefix_type())};
+  std::optional<FullChunkedMacAdapter> full_mac_storage;
+  const ChunkedMac& compute_primitive =
+      GetFullPrimitive(*primary, full_mac_storage);
+  return compute_primitive.CreateComputation();
 }
 
 absl::StatusOr<std::unique_ptr<ChunkedMacVerification>>

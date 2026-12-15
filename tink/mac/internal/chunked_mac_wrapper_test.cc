@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -68,11 +69,77 @@ using HmacKeyProto = ::google::crypto::tink::HmacKey;
 using ::google::crypto::tink::KeysetInfo;
 using ::google::crypto::tink::KeyStatusType;
 using ::google::crypto::tink::OutputPrefixType;
+using ::testing::Combine;
+using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::StrictMock;
 using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::Values;
+using ::testing::ValuesIn;
+
+enum class PrimitiveMode {
+  kLegacy,
+  kFull,
+  kOnlyFull,
+};
+
+absl::string_view PrimitiveModeName(PrimitiveMode mode) {
+  switch (mode) {
+    case PrimitiveMode::kLegacy:
+      return "LegacyPrimitives";
+    case PrimitiveMode::kFull:
+      return "FullPrimitives";
+    case PrimitiveMode::kOnlyFull:
+      return "OnlyFullPrimitives";
+  }
+}
+
+std::string HmacTestVectorName(
+    const TestParamInfo<std::tuple<PrimitiveMode, HmacTestVector>>& info) {
+  const auto& [mode, tv] = info.param;
+  const HmacParameters& params = tv.key.GetParameters();
+  absl::string_view hash_name = "UnknownHash";
+  switch (params.GetHashType()) {
+    case HmacParameters::HashType::kSha1:
+      hash_name = "Sha1";
+      break;
+    case HmacParameters::HashType::kSha224:
+      hash_name = "Sha224";
+      break;
+    case HmacParameters::HashType::kSha256:
+      hash_name = "Sha256";
+      break;
+    case HmacParameters::HashType::kSha384:
+      hash_name = "Sha384";
+      break;
+    case HmacParameters::HashType::kSha512:
+      hash_name = "Sha512";
+      break;
+    default:
+      break;
+  }
+  absl::string_view variant_name = "UnknownVariant";
+  switch (params.GetVariant()) {
+    case HmacParameters::Variant::kTink:
+      variant_name = "Tink";
+      break;
+    case HmacParameters::Variant::kCrunchy:
+      variant_name = "Crunchy";
+      break;
+    case HmacParameters::Variant::kLegacy:
+      variant_name = "Legacy";
+      break;
+    case HmacParameters::Variant::kNoPrefix:
+      variant_name = "NoPrefix";
+      break;
+    default:
+      break;
+  }
+  return absl::StrCat(PrimitiveModeName(mode), "_Key", params.KeySizeInBytes(),
+                      "_", hash_name, "_Tag",
+                      params.CryptographicTagSizeInBytes(), "_", variant_name);
+}
 
 absl::StatusOr<OutputPrefixType> ToOutputPrefixType(
     HmacParameters::Variant variant) {
@@ -239,31 +306,62 @@ void AddChunkedMacToBuilder(
   }
 }
 
-TEST(ChunkedMacWrapperTest, WrapNullptr) {
+class ChunkedMacSetWrapperTest : public TestWithParam<bool> {
+ public:
+  bool UseFullPrimitives() const { return GetParam(); }
+
+  void AddPrimitive(absl::string_view name, const KeysetInfo::KeyInfo& key_info,
+                    PrimitiveSet<ChunkedMac>::Builder& builder) {
+    std::unique_ptr<ChunkedMac> primitive =
+        UseFullPrimitives() ? CreateFakeFullChunkedMac(name, key_info)
+                            : CreateFakeChunkedMac(name);
+    AddChunkedMacToBuilder(std::move(primitive), UseFullPrimitives(),
+                           /*is_primary=*/false, key_info, builder);
+  }
+
+  void AddPrimaryPrimitive(absl::string_view name,
+                           const KeysetInfo::KeyInfo& key_info,
+                           PrimitiveSet<ChunkedMac>::Builder& builder) {
+    std::unique_ptr<ChunkedMac> primitive =
+        UseFullPrimitives() ? CreateFakeFullChunkedMac(name, key_info)
+                            : CreateFakeChunkedMac(name);
+    AddChunkedMacToBuilder(std::move(primitive), UseFullPrimitives(),
+                           /*is_primary=*/true, key_info, builder);
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(ChunkedMacSetWrapperTest, ChunkedMacSetWrapperTest,
+                         Values(false, true),
+                         [](const TestParamInfo<bool>& info) {
+                           return info.param ? "FullPrimitives"
+                                             : "LegacyPrimitives";
+                         });
+
+TEST_P(ChunkedMacSetWrapperTest, WrapNullptr) {
   EXPECT_THAT(ChunkedMacWrapper().Wrap(nullptr),
               StatusIs(absl::StatusCode::kInternal, HasSubstr("non-NULL")));
 }
 
-TEST(ChunkedMacWrapperTest, WrapEmpty) {
+TEST_P(ChunkedMacSetWrapperTest, WrapEmpty) {
   auto mac_set = std::make_unique<PrimitiveSet<ChunkedMac>>();
   EXPECT_THAT(ChunkedMacWrapper().Wrap(std::move(mac_set)),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("no primary")));
 }
 
-TEST(ChunkedMacWrapperTest, ComputeMac) {
+TEST_P(ChunkedMacSetWrapperTest, ComputeMac) {
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
 
   // Add primitives to the primitive set.
-  mac_set_builder.AddPrimitive(
-      CreateFakeChunkedMac("chunkedmac0:"),
-      CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK));
-  mac_set_builder.AddPrimitive(
-      CreateFakeChunkedMac("chunkedmac1:"),
-      CreateKeyInfo(/*key_id=*/0xb1539, OutputPrefixType::LEGACY));
-  mac_set_builder.AddPrimaryPrimitive(
-      CreateFakeChunkedMac("chunkedmac2:"),
-      CreateKeyInfo(/*key_id=*/0x6e12af, OutputPrefixType::TINK));
+  AddPrimitive("chunkedmac0:",
+               CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK),
+               mac_set_builder);
+  AddPrimitive("chunkedmac1:",
+               CreateKeyInfo(/*key_id=*/0xb1539, OutputPrefixType::LEGACY),
+               mac_set_builder);
+  AddPrimaryPrimitive("chunkedmac2:",
+                      CreateKeyInfo(/*key_id=*/0x6e12af, OutputPrefixType::TINK),
+                      mac_set_builder);
 
   absl::StatusOr<PrimitiveSet<ChunkedMac>> mac_set =
       std::move(mac_set_builder).Build();
@@ -285,41 +383,7 @@ TEST(ChunkedMacWrapperTest, ComputeMac) {
   EXPECT_THAT(tag, IsOkAndHolds(absl::StrCat(output_prefix, raw_tag)));
 }
 
-class ChunkedMacSetWrapperVerifyTest : public TestWithParam<bool> {
- public:
-  bool UseFullPrimitives() const { return GetParam(); }
-
-  void AddPrimitive(absl::string_view name, const KeysetInfo::KeyInfo& key_info,
-                    PrimitiveSet<ChunkedMac>::Builder& builder) {
-    if (UseFullPrimitives()) {
-      builder.AddPrimitive(std::make_unique<StrictMock<MockChunkedMac>>(),
-                           CreateFakeFullChunkedMac(name, key_info), key_info);
-    } else {
-      builder.AddPrimitive(CreateFakeChunkedMac(name), key_info);
-    }
-  }
-
-  void AddPrimaryPrimitive(absl::string_view name,
-                           const KeysetInfo::KeyInfo& key_info,
-                           PrimitiveSet<ChunkedMac>::Builder& builder) {
-    if (UseFullPrimitives()) {
-      builder.AddPrimaryPrimitive(
-          std::make_unique<StrictMock<MockChunkedMac>>(),
-          CreateFakeFullChunkedMac(name, key_info), key_info);
-    } else {
-      builder.AddPrimaryPrimitive(CreateFakeChunkedMac(name), key_info);
-    }
-  }
-};
-
-INSTANTIATE_TEST_SUITE_P(ChunkedMacSetWrapperVerifyTest,
-                         ChunkedMacSetWrapperVerifyTest, Values(false, true),
-                         [](const TestParamInfo<bool>& info) {
-                           return info.param ? "FullPrimitives"
-                                             : "LegacyPrimitives";
-                         });
-
-TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithUniquePrefix) {
+TEST_P(ChunkedMacSetWrapperTest, VerifyMacWithUniquePrefix) {
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
 
   // Add primitives to primitive set.
@@ -365,7 +429,7 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithUniquePrefix) {
   EXPECT_THAT((*legacy_verification)->VerifyMac(), IsOk());
 }
 
-TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithDuplicatePrefix) {
+TEST_P(ChunkedMacSetWrapperTest, VerifyMacWithDuplicatePrefix) {
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
 
   // Add primitives to primitive set.
@@ -398,7 +462,7 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithDuplicatePrefix) {
   EXPECT_THAT((*verification)->VerifyMac(), IsOk());
 }
 
-TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithRawTagStartingWithKeyId) {
+TEST_P(ChunkedMacSetWrapperTest, VerifyMacWithRawTagStartingWithKeyId) {
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
 
   const std::string key_id0 = std::string("\x01\x00\x12\xd6\x6f", 5);
@@ -429,15 +493,13 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyMacWithRawTagStartingWithKeyId) {
   EXPECT_THAT((*verification)->VerifyMac(), IsOk());
 }
 
-TEST_P(ChunkedMacSetWrapperVerifyTest, MixedFullAndLegacyPrimitives) {
+TEST_P(ChunkedMacSetWrapperTest, MixedFullAndLegacyPrimitives) {
   KeysetInfo::KeyInfo key_info_0 =
       CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK);
   KeysetInfo::KeyInfo key_info_1 =
       CreateKeyInfo(/*key_id=*/0xb1539, OutputPrefixType::LEGACY);
   KeysetInfo::KeyInfo key_info_2 =
-      CreateKeyInfo(/*key_id=*/0x6e12af, OutputPrefixType::CRUNCHY);
-  KeysetInfo::KeyInfo key_info_3 =
-      CreateKeyInfo(/*key_id=*/0x7a12bc, OutputPrefixType::RAW);
+      CreateKeyInfo(/*key_id=*/0x6e12af, OutputPrefixType::LEGACY);
 
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
   mac_set_builder.AddPrimitive(
@@ -445,8 +507,7 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, MixedFullAndLegacyPrimitives) {
       CreateFakeFullChunkedMac("chunkedmac0:", key_info_0), key_info_0);
   mac_set_builder.AddPrimitive(CreateFakeChunkedMac("chunkedmac1:"),
                                key_info_1);
-  AddPrimitive("chunkedmac2:", key_info_2, mac_set_builder);
-  AddPrimaryPrimitive("chunkedmac3:", key_info_3, mac_set_builder);
+  AddPrimaryPrimitive("chunkedmac2:", key_info_2, mac_set_builder);
 
   absl::StatusOr<PrimitiveSet<ChunkedMac>> mac_set =
       std::move(mac_set_builder).Build();
@@ -457,50 +518,161 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, MixedFullAndLegacyPrimitives) {
           std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(mac_set)));
   ASSERT_THAT(chunked_mac, IsOk());
 
-  const KeysetInfo::KeyInfo key_infos[] = {key_info_0, key_info_1, key_info_2,
-                                           key_info_3};
-  for (int i = 0; i < 4; ++i) {
-    SCOPED_TRACE(absl::StrCat("i = ", i));
-    absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> comp =
-        CreateFakeFullChunkedMac(absl::StrCat("chunkedmac", i, ":"),
-                                 key_infos[i])
-            ->CreateComputation();
-    ASSERT_THAT(comp, IsOk());
-    ASSERT_THAT((*comp)->Update("data"), IsOk());
-    absl::StatusOr<std::string> tag = (*comp)->ComputeMac();
-    ASSERT_THAT(tag, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("data2"), IsOk());
+  absl::StatusOr<std::string> tag_2 = (*computation)->ComputeMac();
+  ASSERT_THAT(tag_2, IsOk());
 
-    absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver =
-        (*chunked_mac)->CreateVerification(*tag);
-    ASSERT_THAT(ver, IsOk());
-    ASSERT_THAT((*ver)->Update("data"), IsOk());
-    EXPECT_THAT((*ver)->VerifyMac(), IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver_2 =
+      (*chunked_mac)->CreateVerification(*tag_2);
+  ASSERT_THAT(ver_2, IsOk());
+  ASSERT_THAT((*ver_2)->Update("data2"), IsOk());
+  EXPECT_THAT((*ver_2)->VerifyMac(), IsOk());
 
-    absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_ver =
-        (*chunked_mac)->CreateVerification(*tag);
-    ASSERT_THAT(bad_ver, IsOk());
-    ASSERT_THAT((*bad_ver)->Update("wrongdata"), IsOk());
-    EXPECT_THAT((*bad_ver)->VerifyMac(), StatusIs(absl::StatusCode::kUnknown));
+  // Verify tag from key 0 (full) and key 1 (legacy).
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> comp_0 =
+      CreateFakeFullChunkedMac("chunkedmac0:", key_info_0)->CreateComputation();
+  ASSERT_THAT(comp_0, IsOk());
+  ASSERT_THAT((*comp_0)->Update("data0"), IsOk());
+  absl::StatusOr<std::string> tag_0 = (*comp_0)->ComputeMac();
+  ASSERT_THAT(tag_0, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver_0 =
+      (*chunked_mac)->CreateVerification(*tag_0);
+  ASSERT_THAT(ver_0, IsOk());
+  ASSERT_THAT((*ver_0)->Update("data0"), IsOk());
+  EXPECT_THAT((*ver_0)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> comp_1 =
+      CreateFakeFullChunkedMac("chunkedmac1:", key_info_1)->CreateComputation();
+  ASSERT_THAT(comp_1, IsOk());
+  ASSERT_THAT((*comp_1)->Update("data1"), IsOk());
+  absl::StatusOr<std::string> tag_1 = (*comp_1)->ComputeMac();
+  ASSERT_THAT(tag_1, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver_1 =
+      (*chunked_mac)->CreateVerification(*tag_1);
+  ASSERT_THAT(ver_1, IsOk());
+  ASSERT_THAT((*ver_1)->Update("data1"), IsOk());
+  EXPECT_THAT((*ver_1)->VerifyMac(), IsOk());
+}
+
+TEST_P(ChunkedMacSetWrapperTest,
+       WrapFailsWhenPrimaryHasNoPrimitiveOrFullPrimitive) {
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> built_set = [&] {
+    PrimitiveSet<ChunkedMac>::Builder builder;
+    AddPrimaryPrimitive(
+        "chunkedmac:",
+        CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK), builder);
+    return std::move(builder).Build();
+  }();
+  ASSERT_THAT(built_set, IsOk());
+  auto mac_set =
+      std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(built_set));
+  mac_set->get_all()[0]->ReleasePrimitive();
+  if (UseFullPrimitives()) {
+    mac_set->get_all()[0]->ReleaseFullPrimitive();
   }
+
+  EXPECT_THAT(ChunkedMacWrapper().Wrap(std::move(mac_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(ChunkedMacSetWrapperTest,
+       WrapFailsWhenNonPrimaryHasNoPrimitiveOrFullPrimitive) {
+  PrimitiveSet<ChunkedMac>::Builder builder;
+  AddPrimaryPrimitive(
+      "chunkedmac0:",
+      CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK), builder);
+  AddPrimitive("chunkedmac1:",
+               CreateKeyInfo(/*key_id=*/0xb1539, OutputPrefixType::LEGACY),
+               builder);
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto mac_set =
+      std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(built_set));
+  mac_set->get_all_in_keyset_order()[1]->ReleasePrimitive();
+  if (UseFullPrimitives()) {
+    mac_set->get_all_in_keyset_order()[1]->ReleaseFullPrimitive();
+  }
+
+  EXPECT_THAT(ChunkedMacWrapper().Wrap(std::move(mac_set)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(ChunkedMacWrapperTest, WrapSucceedsWithOnlyFullPrimitives) {
+  KeysetInfo::KeyInfo key_info_0 =
+      CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK);
+  KeysetInfo::KeyInfo key_info_1 =
+      CreateKeyInfo(/*key_id=*/0xb1539, OutputPrefixType::LEGACY);
+
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> built_set =
+      PrimitiveSet<ChunkedMac>::Builder()
+          .AddPrimitive(/*primitive=*/nullptr,
+                        CreateFakeFullChunkedMac("chunkedmac0:", key_info_0),
+                        key_info_0)
+          .AddPrimaryPrimitive(
+              /*primitive=*/nullptr,
+              CreateFakeFullChunkedMac("chunkedmac1:", key_info_1), key_info_1)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto mac_set =
+      std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(built_set));
+
+  absl::StatusOr<std::unique_ptr<crypto::tink::ChunkedMac>> chunked_mac =
+      ChunkedMacWrapper().Wrap(std::move(mac_set));
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("data1"), IsOk());
+  absl::StatusOr<std::string> tag_1 = (*computation)->ComputeMac();
+  ASSERT_THAT(tag_1, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver_1 =
+      (*chunked_mac)->CreateVerification(*tag_1);
+  ASSERT_THAT(ver_1, IsOk());
+  ASSERT_THAT((*ver_1)->Update("data1"), IsOk());
+  EXPECT_THAT((*ver_1)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> comp_0 =
+      CreateFakeFullChunkedMac("chunkedmac0:", key_info_0)->CreateComputation();
+  ASSERT_THAT(comp_0, IsOk());
+  ASSERT_THAT((*comp_0)->Update("data0"), IsOk());
+  absl::StatusOr<std::string> tag_0 = (*comp_0)->ComputeMac();
+  ASSERT_THAT(tag_0, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver_0 =
+      (*chunked_mac)->CreateVerification(*tag_0);
+  ASSERT_THAT(ver_0, IsOk());
+  ASSERT_THAT((*ver_0)->Update("data0"), IsOk());
+  EXPECT_THAT((*ver_0)->VerifyMac(), IsOk());
 }
 
 class ChunkedMacWrapperOutputPrefixTest
-    : public testing::TestWithParam<OutputPrefixType> {};
+    : public testing::TestWithParam<std::tuple<bool, OutputPrefixType>> {};
 
 INSTANTIATE_TEST_SUITE_P(
     ChunkedMacWrapperOutputPrefixTestSuite, ChunkedMacWrapperOutputPrefixTest,
-    Values(OutputPrefixType::LEGACY, OutputPrefixType::RAW,
-           OutputPrefixType::CRUNCHY, OutputPrefixType::TINK));
+    Combine(Values(false, true),
+            Values(OutputPrefixType::LEGACY, OutputPrefixType::RAW,
+                   OutputPrefixType::CRUNCHY, OutputPrefixType::TINK)));
 
 TEST_P(ChunkedMacWrapperOutputPrefixTest, ComputeVerifyMac) {
-  OutputPrefixType output_prefix_type = GetParam();
+  auto [use_full_primitives, output_prefix_type] = GetParam();
+  KeysetInfo::KeyInfo key_info =
+      CreateKeyInfo(/*key_id=*/0x12d66f, output_prefix_type);
 
   PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
-
-  // Add primitives to primitive set.
-  mac_set_builder.AddPrimaryPrimitive(
-      CreateFakeChunkedMac("chunkedmac:"),
-      CreateKeyInfo(/*key_id=*/0x12d66f, output_prefix_type));
+  std::unique_ptr<ChunkedMac> primitive =
+      use_full_primitives ? CreateFakeFullChunkedMac("chunkedmac:", key_info)
+                          : CreateFakeChunkedMac("chunkedmac:");
+  AddChunkedMacToBuilder(std::move(primitive), use_full_primitives,
+                         /*is_primary=*/true, key_info, mac_set_builder);
 
   absl::StatusOr<PrimitiveSet<ChunkedMac>> mac_set =
       std::move(mac_set_builder).Build();
@@ -536,23 +708,7 @@ TEST_P(ChunkedMacWrapperOutputPrefixTest, ComputeVerifyMac) {
               StatusIs(absl::StatusCode::kUnknown));
 }
 
-TEST(ChunkedMacWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
-  absl::StatusOr<PrimitiveSet<ChunkedMac>> built_set =
-      PrimitiveSet<ChunkedMac>::Builder()
-          .AddPrimaryPrimitive(
-              CreateFakeChunkedMac("chunkedmac:"),
-              CreateKeyInfo(/*key_id=*/0x12d66f, OutputPrefixType::TINK))
-          .Build();
-  ASSERT_THAT(built_set, IsOk());
-  auto mac_set =
-      std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(built_set));
-  mac_set->get_all()[0]->ReleasePrimitive();
-
-  EXPECT_THAT(ChunkedMacWrapper().Wrap(std::move(mac_set)),
-              StatusIs(absl::StatusCode::kInvalidArgument));
-}
-
-TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyHmacTestVectors) {
+TEST_P(ChunkedMacSetWrapperTest, VerifyHmacTestVectors) {
   if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
     GTEST_SKIP() << "Test is skipped if kOnlyUseFips is set, but BoringCrypto "
                     "is not available.";
@@ -684,7 +840,7 @@ TEST(ChunkedMacWrapperTest, VerifyMixedFullAndLegacyHmacTestVectors) {
   }
 }
 
-TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyAesCmacTestVectors) {
+TEST_P(ChunkedMacSetWrapperTest, VerifyAesCmacTestVectors) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
@@ -731,6 +887,186 @@ TEST_P(ChunkedMacSetWrapperVerifyTest, VerifyAesCmacTestVectors) {
     EXPECT_THAT((*bad_ver)->VerifyMac(), StatusIs(absl::StatusCode::kUnknown));
   }
 }
+
+using ChunkedMacSetWrapperHmacTest =
+    TestWithParam<std::tuple<PrimitiveMode, HmacTestVector>>;
+
+TEST_P(ChunkedMacSetWrapperHmacTest, ComputeAndVerifyMac) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test is skipped if kOnlyUseFips is set, but BoringCrypto "
+                    "is not available.";
+  }
+  const auto& [mode, tv] = GetParam();
+  absl::StatusOr<OutputPrefixType> prefix_type =
+      ToOutputPrefixType(tv.key.GetParameters().GetVariant());
+  ASSERT_THAT(prefix_type, IsOk());
+  KeysetInfo::KeyInfo key_info =
+      CreateKeyInfo(tv.key.GetIdRequirement().value_or(1000), *prefix_type);
+
+  PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
+  switch (mode) {
+    case PrimitiveMode::kLegacy: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> raw_mac =
+          CreateRawChunkedHmac(tv.key);
+      ASSERT_THAT(raw_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(*std::move(raw_mac), key_info);
+      break;
+    }
+    case PrimitiveMode::kFull: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> full_mac =
+          NewChunkedHmac(tv.key);
+      ASSERT_THAT(full_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(
+          std::make_unique<StrictMock<MockChunkedMac>>(), *std::move(full_mac),
+          key_info);
+      break;
+    }
+    case PrimitiveMode::kOnlyFull: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> full_mac =
+          NewChunkedHmac(tv.key);
+      ASSERT_THAT(full_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(
+          /*primitive=*/nullptr, *std::move(full_mac), key_info);
+      break;
+    }
+  }
+
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> mac_set =
+      std::move(mac_set_builder).Build();
+  ASSERT_THAT(mac_set, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      ChunkedMacWrapper().Wrap(
+          std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(mac_set)));
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  size_t split = tv.message.size() / 2;
+  absl::string_view message_view(tv.message);
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(tv.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver =
+      (*chunked_mac)->CreateVerification(tv.tag);
+  ASSERT_THAT(ver, IsOk());
+  ASSERT_THAT((*ver)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*ver)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*ver)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_msg_ver =
+      (*chunked_mac)->CreateVerification(tv.tag);
+  ASSERT_THAT(bad_msg_ver, IsOk());
+  ASSERT_THAT((*bad_msg_ver)->Update(tv.message + "x"), IsOk());
+  EXPECT_THAT((*bad_msg_ver)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
+
+  for (size_t j = 0; j < tv.tag.size(); ++j) {
+    SCOPED_TRACE(absl::StrCat("j = ", j));
+    std::string modified_tag = tv.tag;
+    modified_tag[j] ^= 0x01;
+    absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_tag_ver =
+        (*chunked_mac)->CreateVerification(modified_tag);
+    ASSERT_THAT(bad_tag_ver, IsOk());
+    absl::Status update_status = (*bad_tag_ver)->Update(tv.message);
+    if (j < tv.key.GetOutputPrefix().size()) {
+      EXPECT_THAT(update_status, StatusIs(absl::StatusCode::kUnknown));
+    } else {
+      EXPECT_THAT(update_status, IsOk());
+    }
+    EXPECT_THAT((*bad_tag_ver)->VerifyMac(),
+                StatusIs(absl::StatusCode::kUnknown));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ChunkedMacSetWrapperHmacTests, ChunkedMacSetWrapperHmacTest,
+    Combine(Values(PrimitiveMode::kLegacy, PrimitiveMode::kFull,
+                   PrimitiveMode::kOnlyFull),
+            ValuesIn(CreateHmacTestVectors())),
+    HmacTestVectorName);
+
+using ChunkedMacSetWrapperCmacTest =
+    TestWithParam<std::tuple<PrimitiveMode, TinkAesCmacTestVector>>;
+
+TEST_P(ChunkedMacSetWrapperCmacTest, ComputeAndVerifyMac) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const auto& [mode, tv] = GetParam();
+  absl::StatusOr<OutputPrefixType> prefix_type =
+      ToOutputPrefixType(tv.key.GetParameters().GetVariant());
+  ASSERT_THAT(prefix_type, IsOk());
+  KeysetInfo::KeyInfo key_info =
+      CreateKeyInfo(tv.key.GetIdRequirement().value_or(1000), *prefix_type);
+
+  PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
+  switch (mode) {
+    case PrimitiveMode::kLegacy: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> raw_mac =
+          CreateRawChunkedCmac(tv.key);
+      ASSERT_THAT(raw_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(*std::move(raw_mac), key_info);
+      break;
+    }
+    case PrimitiveMode::kFull: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> full_mac =
+          NewChunkedCmac(tv.key);
+      ASSERT_THAT(full_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(
+          std::make_unique<StrictMock<MockChunkedMac>>(), *std::move(full_mac),
+          key_info);
+      break;
+    }
+    case PrimitiveMode::kOnlyFull: {
+      absl::StatusOr<std::unique_ptr<ChunkedMac>> full_mac =
+          NewChunkedCmac(tv.key);
+      ASSERT_THAT(full_mac, IsOk());
+      mac_set_builder.AddPrimaryPrimitive(
+          /*primitive=*/nullptr, *std::move(full_mac), key_info);
+      break;
+    }
+  }
+
+  absl::StatusOr<PrimitiveSet<ChunkedMac>> mac_set =
+      std::move(mac_set_builder).Build();
+  ASSERT_THAT(mac_set, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      ChunkedMacWrapper().Wrap(
+          std::make_unique<PrimitiveSet<ChunkedMac>>(*std::move(mac_set)));
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(tv.message), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(tv.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> ver =
+      (*chunked_mac)->CreateVerification(tv.tag);
+  ASSERT_THAT(ver, IsOk());
+  ASSERT_THAT((*ver)->Update(tv.message), IsOk());
+  EXPECT_THAT((*ver)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_msg_ver =
+      (*chunked_mac)->CreateVerification(tv.tag);
+  ASSERT_THAT(bad_msg_ver, IsOk());
+  ASSERT_THAT((*bad_msg_ver)->Update(tv.message + "x"), IsOk());
+  EXPECT_THAT((*bad_msg_ver)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ChunkedMacSetWrapperCmacTests, ChunkedMacSetWrapperCmacTest,
+    Combine(Values(PrimitiveMode::kLegacy, PrimitiveMode::kFull,
+                   PrimitiveMode::kOnlyFull),
+            ValuesIn(AesCmacTestVectors())),
+    [](const TestParamInfo<std::tuple<PrimitiveMode, TinkAesCmacTestVector>>&
+           info) {
+      return absl::StrCat(PrimitiveModeName(std::get<0>(info.param)), "_",
+                          std::get<1>(info.param).test_name);
+    });
 
 }  // namespace
 }  // namespace internal

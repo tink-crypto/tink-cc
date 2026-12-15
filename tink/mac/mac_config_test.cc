@@ -26,6 +26,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "tink/chunked_mac.h"
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
@@ -48,6 +49,7 @@
 #include "tink/mac/internal/aes_cmac_test_vectors.h"
 #include "tink/mac/internal/hmac_test_vectors.h"
 #include "tink/mac/mac_key_templates.h"
+#include "tink/mac/subtle/create_hmac_chunked_mac.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/registry.h"
@@ -64,6 +66,7 @@ namespace tink {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::test::DummyMac;
 using ::google::crypto::tink::HashType;
@@ -73,7 +76,21 @@ using ::google::crypto::tink::KeyTemplate;
 using ::google::crypto::tink::OutputPrefixType;
 using ::google::crypto::tink::internal::KeyDataTP;
 using ::google::crypto::tink::internal::OutputPrefixTypeTP;
+using ::testing::Eq;
 using ::testing::Values;
+
+class AlwaysFailingChunkedMac : public ChunkedMac {
+ public:
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> CreateComputation()
+      const override {
+    return absl::InternalError("AlwaysFailingChunkedMac");
+  }
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> CreateVerification(
+      absl::string_view tag) const override {
+    return absl::InternalError("AlwaysFailingChunkedMac");
+  }
+};
 
 class MacConfigTest : public ::testing::Test {
  protected:
@@ -152,6 +169,80 @@ TEST_F(MacConfigTest, MacWrappersRegistered) {
       DummyMac("dummy").VerifyMac(mac_result.value(), "verified text").ok());
   EXPECT_FALSE(
       DummyMac("dummy").VerifyMac(mac_result.value(), "faked text").ok());
+}
+
+TEST_F(MacConfigTest, ChunkedMacWrappersRegisteredWithFullPrimitives) {
+  if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test is skipped if kOnlyUseFips is set, but BoringCrypto "
+                    "is not available.";
+  }
+
+  ASSERT_THAT(MacConfig::Register(), IsOk());
+
+  const internal::HmacTestVector& tink_vector = internal::GetHmacTestVector(
+      /*key_size_in_bytes=*/40, HmacParameters::HashType::kSha256,
+      HmacParameters::Variant::kTink);
+  KeysetInfo::KeyInfo tink_key_info;
+  tink_key_info.set_status(KeyStatusType::ENABLED);
+  tink_key_info.set_key_id(*tink_vector.key.GetIdRequirement());
+  tink_key_info.set_output_prefix_type(OutputPrefixType::TINK);
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> full_tink_chunked_mac =
+      subtle::CreateHmacChunkedMac(tink_vector.key);
+  ASSERT_THAT(full_tink_chunked_mac, IsOk());
+
+  const internal::HmacTestVector& legacy_vector = internal::GetHmacTestVector(
+      /*key_size_in_bytes=*/32, HmacParameters::HashType::kSha1,
+      HmacParameters::Variant::kLegacy);
+  KeysetInfo::KeyInfo legacy_key_info;
+  legacy_key_info.set_status(KeyStatusType::ENABLED);
+  legacy_key_info.set_key_id(*legacy_vector.key.GetIdRequirement());
+  legacy_key_info.set_output_prefix_type(OutputPrefixType::LEGACY);
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> full_legacy_chunked_mac =
+      subtle::CreateHmacChunkedMac(legacy_vector.key);
+  ASSERT_THAT(full_legacy_chunked_mac, IsOk());
+
+  internal::PrimitiveSet<ChunkedMac>::Builder mac_set_builder;
+  mac_set_builder.AddPrimitive(std::make_unique<AlwaysFailingChunkedMac>(),
+                               *std::move(full_legacy_chunked_mac),
+                               legacy_key_info);
+  mac_set_builder.AddPrimaryPrimitive(
+      std::make_unique<AlwaysFailingChunkedMac>(),
+      *std::move(full_tink_chunked_mac), tink_key_info);
+  absl::StatusOr<internal::PrimitiveSet<ChunkedMac>> primitive_set =
+      std::move(mac_set_builder).Build();
+  ASSERT_THAT(primitive_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> registry_wrapped =
+      Registry::Wrap(std::make_unique<internal::PrimitiveSet<ChunkedMac>>(
+          *std::move(primitive_set)));
+  ASSERT_THAT(registry_wrapped, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*registry_wrapped)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(tink_vector.message), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(tink_vector.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> tink_verification =
+      (*registry_wrapped)->CreateVerification(tink_vector.tag);
+  ASSERT_THAT(tink_verification, IsOk());
+  ASSERT_THAT((*tink_verification)->Update(tink_vector.message), IsOk());
+  EXPECT_THAT((*tink_verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> legacy_verification =
+      (*registry_wrapped)->CreateVerification(legacy_vector.tag);
+  ASSERT_THAT(legacy_verification, IsOk());
+  ASSERT_THAT((*legacy_verification)->Update(legacy_vector.message), IsOk());
+  EXPECT_THAT((*legacy_verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*registry_wrapped)->CreateVerification(tink_vector.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update("faked text"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
 }
 
 TEST_F(MacConfigTest, AesCmacProtoParamsSerializationRegistered) {

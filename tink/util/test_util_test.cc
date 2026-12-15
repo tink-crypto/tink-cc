@@ -71,6 +71,27 @@ TEST(DummyTests, Aead) {
               Eq("5:3:dummybarfoo"));
 }
 
+TEST(DummyTests, Mac) {
+  absl::StatusOr<std::string> tag = DummyMac("dummy").ComputeMac("foo");
+  ASSERT_THAT(tag, IsOk());
+  EXPECT_THAT(DummyMac("dummy").VerifyMac(*tag, "foo"), IsOk());
+  EXPECT_THAT(DummyMac("dummy").VerifyMac(*tag, "bar"), Not(IsOk()));
+
+  absl::StatusOr<std::string> prefixed_tag =
+      DummyMac("dummy", "prefix_", "suffix").ComputeMac("foo");
+  ASSERT_THAT(prefixed_tag, IsOk());
+  EXPECT_THAT(DummyMac("dummy", "prefix_", "suffix")
+                  .VerifyMac(*prefixed_tag, "foo"),
+              IsOk());
+  EXPECT_THAT(DummyMac("dummy").VerifyMac(
+                  prefixed_tag->substr(absl::string_view("prefix_").size()),
+                  "foosuffix"),
+              IsOk());
+  EXPECT_THAT(DummyMac("dummy", "other_", "suffix")
+                  .VerifyMac(*prefixed_tag, "foo"),
+              Not(IsOk()));
+}
+
 TEST(DummyTests, AeadCord) {
   absl::Cord plaintext;
   plaintext.Append("foo");

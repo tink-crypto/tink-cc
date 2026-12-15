@@ -590,23 +590,34 @@ class DummyPublicKeyVerify : public PublicKeyVerify {
 // as a parameter of the constructor.
 class DummyMac : public Mac {
  public:
-  explicit DummyMac(const std::string& mac_name)
-      : dummy_aead_(absl::StrCat("DummyMac:", mac_name)) {}
+  explicit DummyMac(absl::string_view mac_name,
+                    absl::string_view output_prefix = "",
+                    absl::string_view message_suffix = "")
+      : dummy_aead_(absl::StrCat("DummyMac:", mac_name), output_prefix),
+        message_suffix_(message_suffix) {}
 
   // Computes a dummy MAC, which is concatenation of provided 'data'
   // with the name of this DummyMac.
   absl::StatusOr<std::string> ComputeMac(
       absl::string_view data) const override {
+    if (!message_suffix_.empty()) {
+      return dummy_aead_.Encrypt("", absl::StrCat(data, message_suffix_));
+    }
     return dummy_aead_.Encrypt("", data);
   }
 
   absl::Status VerifyMac(absl::string_view mac,
                          absl::string_view data) const override {
+    if (!message_suffix_.empty()) {
+      return dummy_aead_.Decrypt(mac, absl::StrCat(data, message_suffix_))
+          .status();
+    }
     return dummy_aead_.Decrypt(mac, data).status();
   }
 
  private:
   DummyAead dummy_aead_;
+  std::string message_suffix_;
 };
 
 // A dummy implementation of KeysetWriter-interface.

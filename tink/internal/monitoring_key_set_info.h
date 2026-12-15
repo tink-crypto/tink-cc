@@ -16,10 +16,12 @@
 #ifndef TINK_INTERNAL_MONITORING_KEY_SET_INFO_H_
 #define TINK_INTERNAL_MONITORING_KEY_SET_INFO_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "absl/base/attributes.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/string_view.h"
 #include "tink/internal/key_status_util.h"
@@ -31,50 +33,41 @@ namespace crypto::tink::internal {
 // purpose of monitoring operations involving cryptographic keys.
 class MonitoringKeySetInfo {
  public:
-  // Description about each entry of the KeySet.
-  class Entry {
+  // Non-owning view of a KeySet entry.
+  // When returned from `GetEntry()`, must not outlive the
+  // `MonitoringKeySetInfo` it was obtained from.
+  class EntryView {
    public:
-    // Constructs a new KeySet entry with a given `status`, `key_id`,
-    // `key_type`, and `key_prefix`.
-    Entry(KeyStatus status, uint32_t key_id, absl::string_view key_type,
-          absl::string_view key_prefix)
+    EntryView(KeyStatus status, uint32_t key_id, absl::string_view key_type,
+              absl::string_view key_prefix)
         : status_(status),
           key_id_(key_id),
           key_type_(key_type),
           key_prefix_(key_prefix) {}
-    Entry(const Entry& other) = default;
-    Entry& operator=(const Entry& other) = default;
-    Entry(Entry&& other) = default;
-    Entry& operator=(Entry&& other) = default;
 
     // Returns the status of this entry.
     std::string GetStatus() const { return internal::ToKeyStatusName(status_); }
     // Returns the ID of the entry within the keyset.
     uint32_t GetKeyId() const { return key_id_; }
     // Returns the key type.
-    std::string GetKeyType() const { return key_type_; }
+    absl::string_view GetKeyType() const { return key_type_; }
     // Returns the key prefix.
-    std::string GetKeyPrefix() const { return key_prefix_; }
+    absl::string_view GetKeyPrefix() const { return key_prefix_; }
 
    private:
-    // Status of this entry.
+    friend class MonitoringKeySetInfo;
+
     KeyStatus status_;
-    // Identifies a key within a keyset.
     uint32_t key_id_;
-    // This field stores the key type.
-    std::string key_type_;
-    // Stores the key output prefix.
-    std::string key_prefix_;
+    absl::string_view key_type_;
+    absl::string_view key_prefix_;
   };
 
   // Constructs a MonitoringKeySetInfo object with the given
   // `keyset_annotations`, `keyset_entries` and primary key ID `primary_key_id`.
   MonitoringKeySetInfo(
       const absl::flat_hash_map<std::string, std::string>& keyset_annotations,
-      const std::vector<Entry>& keyset_entries, uint32_t primary_key_id)
-      : keyset_annotations_(keyset_annotations),
-        keyset_entries_(keyset_entries),
-        primary_key_id_(primary_key_id) {}
+      const std::vector<EntryView>& keyset_entries, uint32_t primary_key_id);
 
   MonitoringKeySetInfo(MonitoringKeySetInfo&& other) = default;
   MonitoringKeySetInfo& operator=(MonitoringKeySetInfo&& other) = default;
@@ -85,15 +78,31 @@ class MonitoringKeySetInfo {
   const absl::flat_hash_map<std::string, std::string>& GetAnnotations() const {
     return keyset_annotations_;
   }
-  // Returns a const reference to the array of entries for this keyset.
-  const std::vector<Entry>& GetEntries() const { return keyset_entries_; }
+  // Returns the number of entries in this keyset.
+  size_t NumEntries() const { return keyset_entries_.size(); }
+  // Returns a non-owning view of the entry at `index`.
+  EntryView GetEntry(size_t index) const ABSL_ATTRIBUTE_LIFETIME_BOUND;
   // Returns the ID of the primary key in this keyset.
   uint32_t GetPrimaryKeyId() const { return primary_key_id_; }
 
  private:
+  struct CompactEntry {
+    uint32_t key_id;
+    uint16_t key_type_index;
+    uint8_t key_prefix_index;
+    uint8_t status;
+  };
+  static_assert(sizeof(CompactEntry) == 8);
+
+  // Interns `value` in `interned_strings_` and returns its index.
+  size_t InternString(absl::string_view value);
+
   // Annotations of this keyset in the form 'key' -> 'value'.
   absl::flat_hash_map<std::string, std::string> keyset_annotations_;
-  std::vector<Entry> keyset_entries_;
+  // Deduplicated key type and output prefix strings referenced by
+  // `keyset_entries_`.
+  std::vector<std::string> interned_strings_;
+  std::vector<CompactEntry> keyset_entries_;
   uint32_t primary_key_id_;
 };
 

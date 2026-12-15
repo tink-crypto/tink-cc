@@ -1771,11 +1771,14 @@ cc_library(
 
 cc_library(
     name = "monitoring_key_set_info",
+    srcs = ["monitoring_key_set_info.cc"],
     hdrs = ["monitoring_key_set_info.h"],
     deps = [
         ":key_status_util",
         "//tink:key_status",
+        "@abseil-cpp//absl/base:core_headers",
         "@abseil-cpp//absl/container:flat_hash_map",
+        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/strings:string_view",
     ],
 )

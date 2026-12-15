@@ -51,17 +51,17 @@ MonitoringKeySetInfoFromPrimitiveSet(const PrimitiveSet<P>& primitive_set) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "The primary keys must not be null");
   }
-  std::vector<MonitoringKeySetInfo::Entry> keyset_info_entries = {};
+  std::vector<MonitoringKeySetInfo::EntryView> keyset_info_entries;
+  keyset_info_entries.reserve(primitive_set_entries.size());
   for (const auto& entry : primitive_set_entries) {
     absl::StatusOr<KeyStatus> key_status =
         FromKeyStatusType(entry->get_status());
     if (!key_status.ok()) return key_status.status();
 
-    auto keyset_info_entry = MonitoringKeySetInfo::Entry(
+    keyset_info_entries.emplace_back(
         *key_status, entry->get_key_id(),
         absl::StripPrefix(entry->get_key_type_url(), kKeyTypePrefix),
         OutputPrefixType_Name(entry->get_output_prefix_type()));
-    keyset_info_entries.push_back(keyset_info_entry);
   }
   MonitoringKeySetInfo keyset_info(primitive_set.get_annotations(),
                                    keyset_info_entries,

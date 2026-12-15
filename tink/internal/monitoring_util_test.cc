@@ -17,6 +17,7 @@
 
 #include <stdint.h>
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
@@ -143,15 +144,18 @@ TEST(MonitoringUtilTest, MonitoringKeySetInfoFromPrimitiveSetValid) {
   EXPECT_EQ(monitoring_keyset_info->GetPrimaryKeyId(), 1);
   EXPECT_THAT(monitoring_keyset_info->GetAnnotations(),
               UnorderedElementsAreArray(kAnnotations));
-  const std::vector<MonitoringKeySetInfo::Entry> &monitoring_entries =
-      monitoring_keyset_info->GetEntries();
+  std::vector<MonitoringKeySetInfo::EntryView> monitoring_entries;
+  monitoring_entries.reserve(monitoring_keyset_info->NumEntries());
+  for (size_t i = 0; i < monitoring_keyset_info->NumEntries(); ++i) {
+    monitoring_entries.push_back(monitoring_keyset_info->GetEntry(i));
+  }
   EXPECT_THAT(
       monitoring_entries,
       UnorderedElementsAre(
-          MonitoringKeySetInfoEntryEq(MonitoringKeySetInfo::Entry(
+          MonitoringKeySetInfoEntryEq(MonitoringKeySetInfo::EntryView(
               KeyStatus::kEnabled,
               /*key_id=*/1, "tink.SomePrimitiveInstance", "TINK")),
-          MonitoringKeySetInfoEntryEq(MonitoringKeySetInfo::Entry(
+          MonitoringKeySetInfoEntryEq(MonitoringKeySetInfo::EntryView(
               KeyStatus::kEnabled,
               /*key_id=*/2, "tink.SomeOtherPrimitiveInstance", "TINK"))));
 }

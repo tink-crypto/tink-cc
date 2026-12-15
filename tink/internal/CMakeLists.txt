@@ -1782,10 +1782,13 @@ tink_cc_library(
 tink_cc_library(
   NAME monitoring_key_set_info
   SRCS
+    monitoring_key_set_info.cc
     monitoring_key_set_info.h
   DEPS
     tink::internal::key_status_util
+    absl::core_headers
     absl::flat_hash_map
+    absl::absl_check
     absl::string_view
     tink::core::key_status
 )

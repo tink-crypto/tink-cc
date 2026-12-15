@@ -34,6 +34,7 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -189,6 +190,24 @@ TEST_P(StreamingAead2026SerializationTest, SerializationRegistry) {
   }
 }
 
+TEST_P(StreamingAead2026SerializationTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddStreamingAead2026(config), IsOk());
+
+  const Key& key = *GetParam().streamingaead_key;
+  absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialized_key =
+      MutableSerializationRegistry::GlobalInstance()
+          .SerializeKey<ProtoKeySerialization>(key,
+                                               InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_key, IsOk());
+  absl::StatusOr<std::unique_ptr<Key>> parsed_key =
+      MutableSerializationRegistry::GlobalInstance().ParseKey(
+          **serialized_key, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(parsed_key, IsOk());
+  EXPECT_EQ(**parsed_key, key);
+}
+
 struct NamedStreamingAeadTestVector {
   std::string test_name;
   StreamingAeadTestVector vector;
@@ -221,6 +240,64 @@ TEST_P(StreamingAead2026KeyGenTest, CreateKey) {
   ASSERT_THAT(key, IsOk());
   EXPECT_EQ((*key)->GetParameters(), params);
   EXPECT_EQ((*key)->GetIdRequirement(), std::nullopt);
+}
+
+using StreamingAead2026PrimitiveGetterTest =
+    testing::TestWithParam<NamedStreamingAeadTestVector>;
+
+INSTANTIATE_TEST_SUITE_P(
+    StreamingAead2026PrimitiveGetterTestSuite,
+    StreamingAead2026PrimitiveGetterTest,
+    testing::Values(
+        NamedStreamingAeadTestVector{
+            "AesCtrHmacStreaming",
+            GetAesCtrHmacStreamingTestVector(/*key_size_in_bytes=*/16)},
+        NamedStreamingAeadTestVector{
+            "AesGcmHkdfStreaming",
+            GetAesGcmHkdfStreamingTestVector(/*key_size_in_bytes=*/16)}),
+    [](const testing::TestParamInfo<NamedStreamingAeadTestVector>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(StreamingAead2026PrimitiveGetterTest, GetPrimitiveFromKey) {
+  Configuration config;
+  ASSERT_THAT(AddStreamingAead2026(config), IsOk());
+
+  const StreamingAeadTestVector& vector = GetParam().vector;
+  absl::StatusOr<std::unique_ptr<StreamingAead>> saead =
+      ConfigurationImpl::GetPrimitiveFromKey<StreamingAead>(
+          config, *vector.streamingaead_key);
+  ASSERT_THAT(saead, IsOk());
+
+  auto vector_in_stream = std::make_unique<util::IstreamInputStream>(
+      std::make_unique<std::stringstream>(vector.ciphertext));
+  absl::StatusOr<std::unique_ptr<InputStream>> vector_decrypt =
+      (*saead)->NewDecryptingStream(std::move(vector_in_stream),
+                                    vector.associated_data);
+  ASSERT_THAT(vector_decrypt, IsOk());
+  std::string got;
+  ASSERT_THAT(ReadFromStream(vector_decrypt->get(), &got), IsOk());
+  EXPECT_EQ(got, vector.plaintext);
+
+  auto ciphertext = std::make_unique<std::stringstream>();
+  std::stringbuf* const ciphertext_buf = ciphertext->rdbuf();
+  auto ciphertext_out_stream =
+      std::make_unique<util::OstreamOutputStream>(std::move(ciphertext));
+  absl::StatusOr<std::unique_ptr<OutputStream>> encrypt =
+      (*saead)->NewEncryptingStream(std::move(ciphertext_out_stream),
+                                    vector.associated_data);
+  ASSERT_THAT(encrypt, IsOk());
+  ASSERT_THAT(WriteToStream(encrypt->get(), vector.plaintext), IsOk());
+
+  auto ciphertext_in_stream = std::make_unique<util::IstreamInputStream>(
+      std::make_unique<std::stringstream>(ciphertext_buf->str()));
+  absl::StatusOr<std::unique_ptr<InputStream>> decrypt =
+      (*saead)->NewDecryptingStream(std::move(ciphertext_in_stream),
+                                    vector.associated_data);
+  ASSERT_THAT(decrypt, IsOk());
+  got.clear();
+  ASSERT_THAT(ReadFromStream(decrypt->get(), &got), IsOk());
+  EXPECT_EQ(got, vector.plaintext);
 }
 
 }  // namespace

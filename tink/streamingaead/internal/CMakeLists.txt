@@ -145,11 +145,18 @@ tink_cc_library(
     absl::status
     absl::status_macros
     tink::core::configuration
+    tink::core::streaming_aead
     tink::internal::configuration_impl
     tink::internal::serialization_registry
+    tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_key_manager
+    tink::streamingaead::aes_ctr_hmac_streaming_proto_serialization
+    tink::streamingaead::aes_gcm_hkdf_streaming_key
     tink::streamingaead::aes_gcm_hkdf_streaming_key_manager
+    tink::streamingaead::aes_gcm_hkdf_streaming_proto_serialization
     tink::streamingaead::streaming_aead_wrapper
+    tink::streamingaead::subtle::create_aes_ctr_hmac_streaming_aead
+    tink::streamingaead::subtle::create_aes_gcm_hkdf_streaming_aead
     tink::util::status
 )
 
@@ -177,6 +184,7 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization

@@ -108,14 +108,8 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
             id_requirement = proto_key.key_id();
           }
           absl::StatusOr<internal::ProtoKeySerialization> full_serialization =
-              internal::ProtoKeySerialization::Create(
-                  proto_key.key_data().type_url(),
-                  RestrictedData(
-                      proto_key.key_data().value(),
-                      internal::GetInsecureSecretKeyAccessInternal()),
-                  static_cast<google::crypto::tink::internal::KeyDataTP::
-                                  KeyMaterialTypeTP>(
-                      proto_key.key_data().key_material_type()),
+              CreateProtoKeySerialization(
+                  proto_key.key_data(),
                   static_cast<
                       google::crypto::tink::internal::OutputPrefixTypeTP>(
                       proto_key.output_prefix_type()),
@@ -152,14 +146,8 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
         case PrimitiveMode::kLegacyOnly: {
           // Build the legacy (raw) primitive.
           absl::StatusOr<internal::ProtoKeySerialization> serialization =
-              internal::ProtoKeySerialization::Create(
-                  proto_key.key_data().type_url(),
-                  RestrictedData(
-                      proto_key.key_data().value(),
-                      internal::GetInsecureSecretKeyAccessInternal()),
-                  static_cast<google::crypto::tink::internal::KeyDataTP::
-                                  KeyMaterialTypeTP>(
-                      proto_key.key_data().key_material_type()),
+              CreateProtoKeySerialization(
+                  proto_key.key_data(),
                   google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
                   /*id_requirement=*/std::nullopt);
           if (!serialization.ok()) {
@@ -213,6 +201,21 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
   }
 
  private:
+  static absl::StatusOr<internal::ProtoKeySerialization>
+  CreateProtoKeySerialization(
+      const google::crypto::tink::KeyData& key_data,
+      google::crypto::tink::internal::OutputPrefixTypeTP output_prefix_type,
+      std::optional<int> id_requirement) {
+    return internal::ProtoKeySerialization::Create(
+        key_data.type_url(),
+        RestrictedData(key_data.value(),
+                       internal::GetInsecureSecretKeyAccessInternal()),
+        static_cast<
+            google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP>(
+            key_data.key_material_type()),
+        output_prefix_type, id_requirement);
+  }
+
   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
       const google::crypto::tink::KeyData& key_data) const>
       primitive_getter_;

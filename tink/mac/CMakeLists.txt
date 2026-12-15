@@ -9,7 +9,7 @@ tink_cc_library(
     mac_wrapper.cc
     mac_wrapper.h
   DEPS
-    absl::memory
+    absl::core_headers
     absl::status
     absl::statusor
     absl::strings
@@ -23,6 +23,7 @@ tink_cc_library(
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util
+    tink::mac::internal::full_mac_adapter
     tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto
@@ -291,23 +292,31 @@ tink_cc_test(
     mac_wrapper_test.cc
   DEPS
     tink::mac::failing_mac
+    tink::mac::hmac_key
+    tink::mac::hmac_parameters
     tink::mac::mac_wrapper
     GTest::gmock
     absl::flat_hash_map
-    absl::memory
+    absl::absl_check
     absl::status
     absl::status_matchers
+    absl::statusor
     absl::strings
     tink::core::crypto_format
+    tink::core::insecure_secret_key_access_testonly
     tink::core::mac
+    tink::core::partial_key_access
     tink::core::registry
+    tink::core::restricted_data
+    tink::internal::fips_utils
     tink::internal::monitoring
     tink::internal::monitoring_client_mocks
     tink::internal::primitive_set
     tink::internal::registry_impl
-    tink::util::status
-    tink::util::statusor
-    tink::util::test_matchers
+    tink::mac::internal::hmac_test_vectors
+    tink::mac::subtle::create_hmac_mac
+    tink::subtle::common_enums
+    tink::subtle::hmac_boringssl
     tink::util::test_util
     tink::proto::tink_cc_proto
 )

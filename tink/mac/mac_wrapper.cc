@@ -17,12 +17,13 @@
 #include "tink/mac/mac_wrapper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
-#include "absl/memory/memory.h"
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
-#include "absl/strings/str_cat.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
@@ -33,8 +34,7 @@
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
 #include "tink/mac.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
+#include "tink/mac/internal/full_mac_adapter.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -91,6 +91,29 @@ absl::Status Validate(internal::PrimitiveSet<Mac>* mac_set) {
   return absl::OkStatus();
 }
 
+// Returns the full primitive for `mac_entry`, constructing a `FullMacAdapter`
+// in `full_mac_storage` if needed. The returned reference may refer to
+// `mac_entry` or `full_mac_storage`, which must both outlive it.
+const Mac& GetFullPrimitive(
+    const internal::PrimitiveSet<Mac>::Entry<Mac>& mac_entry
+        ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullMacAdapter>& full_mac_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  if (mac_entry.has_full_primitive()) {
+    return mac_entry.get_full_primitive();
+  }
+  if (mac_entry.get_identifier().empty()) {
+    return mac_entry.get_primitive();
+  }
+  std::string message_suffix =
+      mac_entry.get_output_prefix_type() == OutputPrefixType::LEGACY
+          ? std::string(1, CryptoFormat::kLegacyStartByte)
+          : "";
+  return full_mac_storage.emplace(&mac_entry.get_primitive(),
+                                  mac_entry.get_identifier(),
+                                  std::move(message_suffix));
+}
+
 absl::StatusOr<std::string> MacSetWrapper::ComputeMac(
     absl::string_view data) const {
   // BoringSSL expects a non-null pointer for data,
@@ -129,18 +152,11 @@ absl::Status MacSetWrapper::VerifyMac(absl::string_view mac_value,
         mac_value.substr(0, CryptoFormat::kNonRawPrefixSize);
     auto primitives_result = mac_set_->get_primitives(key_id);
     if (primitives_result.ok()) {
-      absl::string_view raw_mac_value =
-          mac_value.substr(CryptoFormat::kNonRawPrefixSize);
-      for (auto& mac_entry : *(primitives_result.value())) {
-        std::string legacy_data;
-        absl::string_view view_on_data_or_legacy_data = data;
-        if (mac_entry->get_output_prefix_type() == OutputPrefixType::LEGACY) {
-          legacy_data = absl::StrCat(data, std::string("\x00", 1));
-          view_on_data_or_legacy_data = legacy_data;
-        }
-        Mac& mac = mac_entry->get_primitive();
-        absl::Status status =
-            mac.VerifyMac(raw_mac_value, view_on_data_or_legacy_data);
+      for (const auto& mac_entry : *(primitives_result.value())) {
+        std::optional<internal::FullMacAdapter> full_mac_storage;
+        const Mac& verify_primitive =
+            GetFullPrimitive(*mac_entry, full_mac_storage);
+        absl::Status status = verify_primitive.VerifyMac(mac_value, data);
         if (status.ok()) {
           if (monitoring_verify_client_ != nullptr) {
             monitoring_verify_client_->Log(mac_entry->get_key_id(),
@@ -155,9 +171,11 @@ absl::Status MacSetWrapper::VerifyMac(absl::string_view mac_value,
   // No matching key succeeded with verification, try all RAW keys.
   auto raw_primitives_result = mac_set_->get_raw_primitives();
   if (raw_primitives_result.ok()) {
-    for (auto& mac_entry : *(raw_primitives_result.value())) {
-      Mac& mac = mac_entry->get_primitive();
-      absl::Status status = mac.VerifyMac(mac_value, data);
+    for (const auto& mac_entry : *(raw_primitives_result.value())) {
+      std::optional<internal::FullMacAdapter> full_mac_storage;
+      const Mac& verify_primitive =
+          GetFullPrimitive(*mac_entry, full_mac_storage);
+      absl::Status status = verify_primitive.VerifyMac(mac_value, data);
       if (status.ok()) {
         if (monitoring_verify_client_ != nullptr) {
           monitoring_verify_client_->Log(mac_entry->get_key_id(), data.size());

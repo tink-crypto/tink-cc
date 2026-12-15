@@ -708,8 +708,8 @@ tink_cc_test(
     absl::strings
     benchmark::benchmark_main
     tink::core::mac
+    tink::core::secret_data
     tink::internal::fips_utils
-    tink::util::secret_data
     tink::util::test_util
 )
 

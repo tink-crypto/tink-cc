@@ -33,9 +33,9 @@
 #include "absl/strings/string_view.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/mac.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/random.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -57,12 +57,14 @@ class HmacBoringSslTest : public ::testing::Test {
   bool HmacVerifyHex(HashType hash, uint32_t tag_size,
                      const std::string &key_hex, const std::string &tag_hex,
                      const std::string &data_hex) {
-    SecretData key =
-        util::SecretDataFromStringView(test::HexDecodeOrDie(key_hex));
+    SecretData key(test::HexDecodeOrDie(key_hex));
     std::string tag = test::HexDecodeOrDie(tag_hex);
     std::string data = test::HexDecodeOrDie(data_hex);
     auto hmac_result = HmacBoringSsl::New(hash, tag_size, key);
     EXPECT_THAT(hmac_result, IsOk());
+    if (!hmac_result.ok()) {
+      return false;
+    }
     auto hmac = std::move(hmac_result.value());
     auto result = hmac->VerifyMac(tag, data);
     return result.ok();
@@ -75,16 +77,15 @@ TEST_F(HmacBoringSslTest, testBasic) {
         << "Test should not run in FIPS mode when BoringCrypto is unavailable.";
   }
 
-  SecretData key = util::SecretDataFromStringView(
-      test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
+  SecretData key(test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
   size_t tag_size = 16;
   auto hmac_result = HmacBoringSsl::New(HashType::SHA1, tag_size, key);
-  EXPECT_THAT(hmac_result, IsOk());
+  ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   { // Test with some example data.
     std::string data = "Some data to test.";
     auto res = hmac->ComputeMac(data);
-    EXPECT_THAT(res, IsOk());
+    ASSERT_THAT(res, IsOk());
     std::string tag = res.value();
     EXPECT_EQ(tag_size, tag.size());
     EXPECT_EQ(tag, test::HexDecodeOrDie("9ccdca5b7fffb690df396e4ac49b9cd4"));
@@ -94,7 +95,7 @@ TEST_F(HmacBoringSslTest, testBasic) {
   { // Test with empty example data.
     absl::string_view data;
     auto res = hmac->ComputeMac(data);
-    EXPECT_THAT(res, IsOk());
+    ASSERT_THAT(res, IsOk());
     std::string tag = res.value();
     EXPECT_EQ(tag_size, tag.size());
     EXPECT_EQ(tag, test::HexDecodeOrDie("5433122f77bcf8a4d9b874b4149823ef"));
@@ -109,13 +110,14 @@ TEST_F(HmacBoringSslTest, testModification) {
         << "Test should not run in FIPS mode when BoringCrypto is unavailable.";
   }
 
-  SecretData key = util::SecretDataFromStringView(
-      test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
+  SecretData key(test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
   auto hmac_result = HmacBoringSsl::New(HashType::SHA1, 16, key);
-  EXPECT_THAT(hmac_result, IsOk());
+  ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   std::string data = "Some data to test";
-  std::string tag = hmac->ComputeMac(data).value();
+  absl::StatusOr<std::string> tag_result = hmac->ComputeMac(data);
+  ASSERT_THAT(tag_result, IsOk());
+  std::string tag = std::move(tag_result.value());
   auto status = hmac->VerifyMac(tag, data);
   EXPECT_THAT(status, IsOk());
   size_t bits = tag.size() * 8;
@@ -134,13 +136,14 @@ TEST_F(HmacBoringSslTest, testTruncation) {
         << "Test should not run in FIPS mode when BoringCrypto is unavailable.";
   }
 
-  SecretData key = util::SecretDataFromStringView(
-      test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
+  SecretData key(test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
   auto hmac_result = HmacBoringSsl::New(HashType::SHA1, 20, key);
-  EXPECT_THAT(hmac_result, IsOk());
+  ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   std::string data = "Some data to test";
-  std::string tag = hmac->ComputeMac(data).value();
+  absl::StatusOr<std::string> tag_result = hmac->ComputeMac(data);
+  ASSERT_THAT(tag_result, IsOk());
+  std::string tag = std::move(tag_result.value());
   auto status = hmac->VerifyMac(tag, data);
   EXPECT_THAT(status, IsOk());
   for (size_t i = 0; i < tag.size(); i++) {
@@ -176,9 +179,9 @@ TEST_F(HmacBoringSslTest, TestFipsFailWithoutBoringCrypto) {
         << "Test assumes kOnlyUseFips but BoringCrypto is unavailable.";
   }
 
-  SecretData key128 = util::SecretDataFromStringView(
+  SecretData key128(
       test::HexDecodeOrDie("000102030405060708090a0b0c0d0e0f"));
-  SecretData key256 = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key256(test::HexDecodeOrDie(
       "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f"));
 
   EXPECT_THAT(subtle::HmacBoringSsl::New(HashType::SHA1, 16, key128).status(),

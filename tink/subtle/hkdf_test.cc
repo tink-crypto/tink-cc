@@ -17,6 +17,7 @@
 #include "tink/subtle/hkdf.h"
 
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -151,6 +152,34 @@ TEST_F(HkdfTest, ComputeEciesHkdfSecretData) {
     EXPECT_EQ(
         test::HexEncode(util::SecretDataAsStringView(hkdf_or.value())),
         test.out_key_hex);
+  }
+}
+
+TEST_F(HkdfTest, ExcessiveOutputLengthFailsWithoutLargeAllocation) {
+  TestVector test = test_vector[0];
+  std::string ikm = test::HexDecodeOrDie(test.ikm_hex);
+  std::string salt = test::HexDecodeOrDie(test.salt_hex);
+  std::string info = test::HexDecodeOrDie(test.info_hex);
+
+  // Exact RFC 5869 Section 2.3 boundary (255 * HashLen) must still succeed.
+  constexpr size_t kMaxSha256Len = 255 * 32;
+  auto max_str =
+      Hkdf::ComputeHkdf(test.hash_type, ikm, salt, info, kMaxSha256Len);
+  ASSERT_THAT(max_str, IsOk());
+  EXPECT_EQ(max_str->size(), kMaxSha256Len);
+
+  // Oversized out_len must fail before attempting to allocate out_len bytes.
+  for (size_t bad_len :
+       {kMaxSha256Len + 1, std::numeric_limits<size_t>::max() / 2,
+        std::numeric_limits<size_t>::max()}) {
+    auto str_res = Hkdf::ComputeHkdf(test.hash_type, ikm, salt, info, bad_len);
+    EXPECT_THAT(str_res, Not(IsOk()));
+    EXPECT_EQ(str_res.status().message(), "HKDF failed");
+
+    auto secret_res = Hkdf::ComputeHkdf(
+        test.hash_type, SecretData(ikm), salt, info, bad_len);
+    EXPECT_THAT(secret_res, Not(IsOk()));
+    EXPECT_EQ(secret_res.status().message(), "HKDF failed");
   }
 }
 

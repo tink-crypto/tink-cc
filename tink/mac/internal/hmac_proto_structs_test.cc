@@ -23,7 +23,7 @@
 #include "absl/strings/str_cat.h"
 #include "tink/internal/common_proto_enums.h"
 #include "tink/internal/testing/field_with_number.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "proto/common.tinkpb.h"
 #include "proto/hmac.tinkpb.h"
 
@@ -59,7 +59,7 @@ TEST(ProtoHmacMessagesTest, SerializeHmacParamsTP) {
   params.set_tag_size(16);
 
   auto serialized_hmac_params = params.SerializeAsSecretData();
-  EXPECT_THAT(util::SecretDataAsStringView(serialized_hmac_params),
+  EXPECT_THAT(serialized_hmac_params.AsStringView(),
               Eq(absl::StrCat(proto_testing::FieldWithNumber(1).IsVarint(3),
                               proto_testing::FieldWithNumber(2).IsVarint(16))));
 }
@@ -103,7 +103,7 @@ TEST(ProtoHmacMessagesTest, SerializeHmacKeyFormatTP) {
                    proto_testing::FieldWithNumber(2).IsVarint(32),  // key_size
                    proto_testing::FieldWithNumber(3).IsVarint(1)    // version
       );
-  EXPECT_THAT(util::SecretDataAsStringView(serialized_hmac_format),
+  EXPECT_THAT(serialized_hmac_format.AsStringView(),
               Eq(expected_serialized_hmac_format));
 }
 
@@ -122,7 +122,7 @@ TEST(ProtoHmacMessagesTest, ParseHmacKeyTP) {
   EXPECT_THAT(key.params().hash(),
               Eq(google::crypto::tink::internal::HashTypeTP::kSha256));
   EXPECT_THAT(key.params().tag_size(), Eq(16));
-  EXPECT_THAT(util::SecretDataAsStringView(key.key_value()),
+  EXPECT_THAT(key.key_value().AsStringView(),
               Eq("01234567890123456789012345678901"));
   EXPECT_THAT(key.version(), Eq(1));
 }
@@ -137,8 +137,7 @@ TEST(ProtoHmacMessagesTest, SerializeHmacKeyTP) {
   key.mutable_params()->set_hash(
       google::crypto::tink::internal::HashTypeTP::kSha256);
   key.mutable_params()->set_tag_size(16);
-  key.set_key_value(
-      util::SecretDataFromStringView("01234567890123456789012345678901"));
+  key.set_key_value(SecretData("01234567890123456789012345678901"));
   key.set_version(1);
 
   auto serialized_hmac_key = key.SerializeAsSecretData();
@@ -150,7 +149,7 @@ TEST(ProtoHmacMessagesTest, SerializeHmacKeyTP) {
                    proto_testing::FieldWithNumber(3).IsString(
                        "01234567890123456789012345678901")  // key_value
       );
-  EXPECT_THAT(util::SecretDataAsStringView(serialized_hmac_key),
+  EXPECT_THAT(serialized_hmac_key.AsStringView(),
               Eq(expected_serialized_hmac_key));
 }
 

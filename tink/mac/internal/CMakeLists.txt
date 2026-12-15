@@ -381,9 +381,9 @@ tink_cc_test(
     tink::mac::internal::hmac_proto_structs
     GTest::gmock
     absl::strings
+    tink::core::secret_data
     tink::internal::common_proto_enums
     tink::internal::testing::field_with_number
-    tink::util::secret_data
     tink::proto::common_cc_tinkpb
     tink::proto::hmac_cc_tinkpb
 )

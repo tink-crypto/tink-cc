@@ -78,15 +78,16 @@ absl::Status Validate(internal::PrimitiveSet<Mac>* mac_set) {
     return absl::Status(absl::StatusCode::kInternal,
                         "mac_set must be non-NULL");
   }
+  for (const auto* entry : mac_set->get_all()) {
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "mac_set contains an entry without a primitive or full_primitive");
+    }
+  }
   if (mac_set->get_primary() == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "mac_set has no primary");
-  }
-  for (const auto* entry : mac_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "mac_set contains an entry without a primitive");
-    }
   }
   return absl::OkStatus();
 }
@@ -120,14 +121,12 @@ absl::StatusOr<std::string> MacSetWrapper::ComputeMac(
   // regardless of whether the size is 0.
   data = internal::EnsureStringNonNull(data);
 
-  auto primary = mac_set_->get_primary();
-  std::string local_data;
-  if (primary->get_output_prefix_type() == OutputPrefixType::LEGACY) {
-    local_data = std::string(data);
-    local_data.push_back(CryptoFormat::kLegacyStartByte);
-    data = local_data;
-  }
-  auto compute_mac_result = primary->get_primitive().ComputeMac(data);
+  const internal::PrimitiveSet<Mac>::Entry<Mac>* primary =
+      mac_set_->get_primary();
+  std::optional<internal::FullMacAdapter> full_mac_storage;
+  const Mac& compute_primitive = GetFullPrimitive(*primary, full_mac_storage);
+  absl::StatusOr<std::string> compute_mac_result =
+      compute_primitive.ComputeMac(data);
   if (!compute_mac_result.ok()) {
     if (monitoring_compute_client_ != nullptr) {
       monitoring_compute_client_->LogFailure();
@@ -135,11 +134,9 @@ absl::StatusOr<std::string> MacSetWrapper::ComputeMac(
     return compute_mac_result.status();
   }
   if (monitoring_compute_client_ != nullptr) {
-    monitoring_compute_client_->Log(mac_set_->get_primary()->get_key_id(),
-                                    data.size());
+    monitoring_compute_client_->Log(primary->get_key_id(), data.size());
   }
-  const std::string& key_id = primary->get_identifier();
-  return key_id + compute_mac_result.value();
+  return compute_mac_result;
 }
 
 absl::Status MacSetWrapper::VerifyMac(absl::string_view mac_value,

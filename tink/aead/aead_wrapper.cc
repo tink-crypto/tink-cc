@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
@@ -92,17 +93,22 @@ class AeadSetWrapper : public Aead {
   std::unique_ptr<internal::MonitoringClient> monitoring_decryption_client_;
 };
 
+// Returns the full primitive for `aead_entry`, constructing a `FullAeadAdapter`
+// in `full_aead_storage` if needed. The returned reference may refer to
+// `aead_entry` or `full_aead_storage`, which must both outlive it.
 const Aead& GetFullPrimitive(
-    const internal::PrimitiveSet<Aead>::Entry<Aead>& aead_entry,
-    std::optional<internal::FullAeadAdapter>* full_aead_storage) {
+    const internal::PrimitiveSet<Aead>::Entry<Aead>& aead_entry
+        ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullAeadAdapter>& full_aead_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
   if (aead_entry.has_full_primitive()) {
     return aead_entry.get_full_primitive();
   }
   if (aead_entry.get_identifier().empty()) {
     return aead_entry.get_primitive();
   }
-  return full_aead_storage->emplace(&aead_entry.get_primitive(),
-                                    aead_entry.get_identifier());
+  return full_aead_storage.emplace(&aead_entry.get_primitive(),
+                                   aead_entry.get_identifier());
 }
 
 absl::StatusOr<std::string> AeadSetWrapper::Encrypt(
@@ -112,8 +118,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Encrypt(
       aead_set_->get_primary();
 
   std::optional<internal::FullAeadAdapter> full_aead_storage;
-  const Aead& encrypt_primitive =
-      GetFullPrimitive(*primary, &full_aead_storage);
+  const Aead& encrypt_primitive = GetFullPrimitive(*primary, full_aead_storage);
   absl::StatusOr<std::string> ciphertext =
       encrypt_primitive.Encrypt(plaintext, associated_data);
   if (!ciphertext.ok()) {
@@ -144,7 +149,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
                aead_entry : **primitives) {
         std::optional<internal::FullAeadAdapter> full_aead_storage;
         const Aead& decrypt_primitive =
-            GetFullPrimitive(*aead_entry, &full_aead_storage);
+            GetFullPrimitive(*aead_entry, full_aead_storage);
         absl::StatusOr<std::string> plaintext =
             decrypt_primitive.Decrypt(ciphertext, associated_data);
         if (plaintext.ok()) {
@@ -166,7 +171,7 @@ absl::StatusOr<std::string> AeadSetWrapper::Decrypt(
              aead_entry : **raw_primitives) {
       std::optional<internal::FullAeadAdapter> full_aead_storage;
       const Aead& decrypt_primitive =
-          GetFullPrimitive(*aead_entry, &full_aead_storage);
+          GetFullPrimitive(*aead_entry, full_aead_storage);
       absl::StatusOr<std::string> plaintext =
           decrypt_primitive.Decrypt(ciphertext, associated_data);
       if (plaintext.ok()) {

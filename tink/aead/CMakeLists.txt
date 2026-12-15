@@ -9,6 +9,7 @@ tink_cc_library(
     aead_wrapper.cc
     aead_wrapper.h
   DEPS
+    absl::core_headers
     absl::status
     absl::statusor
     absl::string_view

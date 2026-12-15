@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 
+#include "absl/base/attributes.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -91,18 +92,23 @@ class  DeterministicAeadSetWrapper : public DeterministicAead {
   std::unique_ptr<internal::MonitoringClient> monitoring_decryption_client_;
 };
 
+// Returns the full primitive for `daead_entry`, constructing a
+// `FullDeterministicAeadAdapter` in `full_daead_storage` if needed. The
+// returned reference may refer to `daead_entry` or `full_daead_storage`, which
+// must both outlive it.
 const DeterministicAead& GetFullPrimitive(
     const internal::PrimitiveSet<DeterministicAead>::Entry<DeterministicAead>&
-        daead_entry,
-    std::optional<internal::FullDeterministicAeadAdapter>* full_daead_storage) {
+        daead_entry ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullDeterministicAeadAdapter>& full_daead_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
   if (daead_entry.has_full_primitive()) {
     return daead_entry.get_full_primitive();
   }
   if (daead_entry.get_identifier().empty()) {
     return daead_entry.get_primitive();
   }
-  return full_daead_storage->emplace(&daead_entry.get_primitive(),
-                                     daead_entry.get_identifier());
+  return full_daead_storage.emplace(&daead_entry.get_primitive(),
+                                    daead_entry.get_identifier());
 }
 
 absl::StatusOr<std::string>
@@ -116,7 +122,7 @@ DeterministicAeadSetWrapper::EncryptDeterministically(
   auto* primary = daead_set_->get_primary();
   std::optional<internal::FullDeterministicAeadAdapter> full_daead_storage;
   const DeterministicAead& encrypt_primitive =
-      GetFullPrimitive(*primary, &full_daead_storage);
+      GetFullPrimitive(*primary, full_daead_storage);
 
   absl::StatusOr<std::string> encrypt_result =
       encrypt_primitive.EncryptDeterministically(plaintext, associated_data);
@@ -148,7 +154,7 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
         std::optional<internal::FullDeterministicAeadAdapter>
             full_daead_storage;
         const DeterministicAead& decrypt_primitive =
-            GetFullPrimitive(*daead_entry, &full_daead_storage);
+            GetFullPrimitive(*daead_entry, full_daead_storage);
 
         auto decrypt_result = decrypt_primitive.DecryptDeterministically(
             ciphertext, associated_data);
@@ -169,7 +175,7 @@ DeterministicAeadSetWrapper::DecryptDeterministically(
     for (const auto& daead_entry : *(raw_primitives_result.value())) {
       std::optional<internal::FullDeterministicAeadAdapter> full_daead_storage;
       const DeterministicAead& decrypt_primitive =
-          GetFullPrimitive(*daead_entry, &full_daead_storage);
+          GetFullPrimitive(*daead_entry, full_daead_storage);
       auto decrypt_result = decrypt_primitive.DecryptDeterministically(
           ciphertext, associated_data);
       if (decrypt_result.ok()) {

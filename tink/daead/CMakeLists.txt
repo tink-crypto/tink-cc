@@ -37,6 +37,7 @@ tink_cc_library(
     deterministic_aead_wrapper.cc
     deterministic_aead_wrapper.h
   DEPS
+    absl::core_headers
     absl::memory
     absl::status
     absl::statusor

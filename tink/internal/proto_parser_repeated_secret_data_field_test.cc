@@ -30,7 +30,6 @@
 #include "tink/internal/proto_parser_state.h"
 #include "tink/internal/proto_parsing_helpers.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -40,8 +39,6 @@ namespace proto_parsing {
 
 using ::crypto::tink::test::HexDecodeOrDie;
 using ::crypto::tink::test::HexEncode;
-using ::crypto::tink::util::SecretDataAsStringView;
-using ::crypto::tink::util::SecretDataFromStringView;
 using ::testing::Eq;
 using ::testing::IsEmpty;
 using ::testing::IsFalse;
@@ -75,7 +72,7 @@ TEST(RepeatedSecretDataField, ConsumeOneElementWorks) {
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
   ASSERT_THAT(field.value(), SizeIs(1));
-  EXPECT_THAT(SecretDataAsStringView(field.value()[0]), Eq("1234567890"));
+  EXPECT_THAT(field.value()[0].AsStringView(), Eq("1234567890"));
 
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(12));
   EXPECT_THAT(crc_to_maintain,
@@ -105,8 +102,8 @@ TEST(RepeatedSecretDataField, ConsumeMultipleElementsWorks) {
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(13));
 
   ASSERT_THAT(field.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(field.value()[0]), Eq("one"));
-  EXPECT_THAT(SecretDataAsStringView(field.value()[1]), Eq("twotwo"));
+  EXPECT_THAT(field.value()[0].AsStringView(), Eq("one"));
+  EXPECT_THAT(field.value()[1].AsStringView(), Eq("twotwo"));
 
   std::string buffer(13, '\0');
   SerializationState serialization_state(absl::MakeSpan(buffer));
@@ -179,8 +176,8 @@ TEST(RepeatedSecretDataField, SerializeMultipleSecretDatasWorks) {
   RepeatedSecretDataField field(1);
   std::string text1 = "one";
   std::string text2 = "twotwo";
-  field.value().push_back(SecretDataFromStringView(text1));
-  field.value().push_back(SecretDataFromStringView(text2));
+  field.value().push_back(SecretData(text1));
+  field.value().push_back(SecretData(text2));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
   SerializationState state = SerializationState(absl::MakeSpan(buffer));
@@ -219,8 +216,8 @@ TEST(RepeatedSecretDataField, SerializeTooSmallBuffer) {
   RepeatedSecretDataField field(1);
   std::string text1 = "one";
   std::string text2 = "twotwo";
-  field.value().push_back(SecretDataFromStringView(text1));
-  field.value().push_back(SecretDataFromStringView(text2));
+  field.value().push_back(SecretData(text1));
+  field.value().push_back(SecretData(text2));
 
   // Needs 13 bytes for serialization.
   std::string buffer = "123456789012";
@@ -233,8 +230,8 @@ TEST(RepeatedSecretDataField, SerializeTooSmallBuffer2) {
   RepeatedSecretDataField field(1);
   std::string text1 = "one";
   std::string text2 = "twotwo";
-  field.value().push_back(SecretDataFromStringView(text1));
-  field.value().push_back(SecretDataFromStringView(text2));
+  field.value().push_back(SecretData(text1));
+  field.value().push_back(SecretData(text2));
 
   std::string buffer = "0";
   absl::crc32c_t crc{};
@@ -246,8 +243,8 @@ TEST(RepeatedSecretDataField, SerializeTooSmallBuffer3) {
   RepeatedSecretDataField field(1);
   std::string text1 = "one";
   std::string text2 = "twotwo";
-  field.value().push_back(SecretDataFromStringView(text1));
-  field.value().push_back(SecretDataFromStringView(text2));
+  field.value().push_back(SecretData(text1));
+  field.value().push_back(SecretData(text2));
 
   std::string buffer = "";
   absl::crc32c_t crc{};
@@ -260,7 +257,7 @@ TEST(RepeatedSecretDataField, SerializeTooSmallBuffer3) {
 TEST(RepeatedSecretDataField, SerializeExtendsExistingCrc) {
   RepeatedSecretDataField field(1);
   std::string text = "this is some text";
-  field.value().push_back(SecretDataFromStringView(text));
+  field.value().push_back(SecretData(text));
 
   std::string buffer = "BUFFERBUFFERBUFFERBUFFER";
   absl::crc32c_t crc = absl::ComputeCrc32c("existing");
@@ -289,14 +286,14 @@ TEST(RepeatedSecretDataField, GetWireTypeReturnsCorrectValue) {
 
 TEST(RepeatedSecretDataField, CopyConstructor) {
   RepeatedSecretDataField original(1);
-  original.value().push_back(SecretDataFromStringView("secret1"));
-  original.value().push_back(SecretDataFromStringView("secret2"));
+  original.value().push_back(SecretData("secret1"));
+  original.value().push_back(SecretData("secret2"));
 
   RepeatedSecretDataField copied = original;
 
   EXPECT_THAT(copied.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[0]), Eq("secret1"));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[1]), Eq("secret2"));
+  EXPECT_THAT(copied.value()[0].AsStringView(), Eq("secret1"));
+  EXPECT_THAT(copied.value()[1].AsStringView(), Eq("secret2"));
   EXPECT_THAT(copied.GetSerializedSizeIncludingTag(),
               Eq(original.GetSerializedSizeIncludingTag()));
 
@@ -310,20 +307,20 @@ TEST(RepeatedSecretDataField, CopyConstructor) {
   // Modify original and check copied is unchanged.
   original.Clear();
   EXPECT_THAT(copied.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[0]), Eq("secret1"));
+  EXPECT_THAT(copied.value()[0].AsStringView(), Eq("secret1"));
 }
 
 TEST(RepeatedSecretDataField, CopyAssignment) {
   RepeatedSecretDataField original(1);
-  original.value().push_back(SecretDataFromStringView("secret1"));
-  original.value().push_back(SecretDataFromStringView("secret2"));
+  original.value().push_back(SecretData("secret1"));
+  original.value().push_back(SecretData("secret2"));
 
   RepeatedSecretDataField copied(2);
   copied = original;
 
   EXPECT_THAT(copied.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[0]), Eq("secret1"));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[1]), Eq("secret2"));
+  EXPECT_THAT(copied.value()[0].AsStringView(), Eq("secret1"));
+  EXPECT_THAT(copied.value()[1].AsStringView(), Eq("secret2"));
   EXPECT_THAT(copied.GetSerializedSizeIncludingTag(),
               Eq(original.GetSerializedSizeIncludingTag()));
 
@@ -337,20 +334,20 @@ TEST(RepeatedSecretDataField, CopyAssignment) {
   // Modify original and check copied is unchanged.
   original.Clear();
   EXPECT_THAT(copied.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(copied.value()[0]), Eq("secret1"));
+  EXPECT_THAT(copied.value()[0].AsStringView(), Eq("secret1"));
 }
 
 TEST(RepeatedSecretDataField, MoveConstructor) {
   RepeatedSecretDataField original(1);
-  original.value().push_back(SecretDataFromStringView("secret1"));
-  original.value().push_back(SecretDataFromStringView("secret2"));
+  original.value().push_back(SecretData("secret1"));
+  original.value().push_back(SecretData("secret2"));
   size_t original_size = original.GetSerializedSizeIncludingTag();
 
   RepeatedSecretDataField moved = std::move(original);
 
   EXPECT_THAT(moved.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(moved.value()[0]), Eq("secret1"));
-  EXPECT_THAT(SecretDataAsStringView(moved.value()[1]), Eq("secret2"));
+  EXPECT_THAT(moved.value()[0].AsStringView(), Eq("secret1"));
+  EXPECT_THAT(moved.value()[1].AsStringView(), Eq("secret2"));
   EXPECT_THAT(moved.GetSerializedSizeIncludingTag(), Eq(original_size));
 
   std::string buffer(moved.GetSerializedSizeIncludingTag(), '\0');
@@ -363,17 +360,17 @@ TEST(RepeatedSecretDataField, MoveConstructor) {
 
 TEST(RepeatedSecretDataField, MoveAssignment) {
   RepeatedSecretDataField original(1);
-  original.value().push_back(SecretDataFromStringView("secret1"));
-  original.value().push_back(SecretDataFromStringView("secret2"));
+  original.value().push_back(SecretData("secret1"));
+  original.value().push_back(SecretData("secret2"));
   size_t original_size = original.GetSerializedSizeIncludingTag();
 
   RepeatedSecretDataField moved(2);
-  moved.value().push_back(SecretDataFromStringView("something_else"));
+  moved.value().push_back(SecretData("something_else"));
   moved = std::move(original);
 
   EXPECT_THAT(moved.value(), SizeIs(2));
-  EXPECT_THAT(SecretDataAsStringView(moved.value()[0]), Eq("secret1"));
-  EXPECT_THAT(SecretDataAsStringView(moved.value()[1]), Eq("secret2"));
+  EXPECT_THAT(moved.value()[0].AsStringView(), Eq("secret1"));
+  EXPECT_THAT(moved.value()[1].AsStringView(), Eq("secret2"));
   EXPECT_THAT(moved.GetSerializedSizeIncludingTag(), Eq(original_size));
 
   std::string buffer(moved.GetSerializedSizeIncludingTag(), '\0');
@@ -395,74 +392,74 @@ TEST(RepeatedSecretDataField, Accessors) {
   // add_values() returning SecretData*
   SecretData* added1 = field.add_values();
   ASSERT_NE(added1, nullptr);
-  *added1 = SecretDataFromStringView("secret1");
+  *added1 = SecretData("secret1");
   EXPECT_THAT(field.values_size(), Eq(1));
-  EXPECT_THAT(SecretDataAsStringView(field.values(0)), Eq("secret1"));
+  EXPECT_THAT(field.values(0).AsStringView(), Eq("secret1"));
 
   // add_values(absl::string_view)
   field.add_values(absl::string_view("secret2"));
   EXPECT_THAT(field.values_size(), Eq(2));
-  EXPECT_THAT(SecretDataAsStringView(field.values(1)), Eq("secret2"));
+  EXPECT_THAT(field.values(1).AsStringView(), Eq("secret2"));
 
   // add_values(SecretData) with lvalue
-  SecretData lvalue_secret = SecretDataFromStringView("secret3");
+  SecretData lvalue_secret("secret3");
   field.add_values(lvalue_secret);
   EXPECT_THAT(field.values_size(), Eq(3));
-  EXPECT_THAT(SecretDataAsStringView(field.values(2)), Eq("secret3"));
+  EXPECT_THAT(field.values(2).AsStringView(), Eq("secret3"));
 
   // add_values(SecretData) with rvalue
-  field.add_values(SecretDataFromStringView("secret4"));
+  field.add_values(SecretData("secret4"));
   EXPECT_THAT(field.values_size(), Eq(4));
-  EXPECT_THAT(SecretDataAsStringView(field.values(3)), Eq("secret4"));
+  EXPECT_THAT(field.values(3).AsStringView(), Eq("secret4"));
 
   // values() const vector ref
   const std::vector<SecretData>& vals = field.values();
   ASSERT_THAT(vals, SizeIs(4));
-  EXPECT_THAT(SecretDataAsStringView(vals[0]), Eq("secret1"));
-  EXPECT_THAT(SecretDataAsStringView(vals[1]), Eq("secret2"));
-  EXPECT_THAT(SecretDataAsStringView(vals[2]), Eq("secret3"));
-  EXPECT_THAT(SecretDataAsStringView(vals[3]), Eq("secret4"));
+  EXPECT_THAT(vals[0].AsStringView(), Eq("secret1"));
+  EXPECT_THAT(vals[1].AsStringView(), Eq("secret2"));
+  EXPECT_THAT(vals[2].AsStringView(), Eq("secret3"));
+  EXPECT_THAT(vals[3].AsStringView(), Eq("secret4"));
 
   // value() const ref
   const std::vector<SecretData>& legacy_vals = field.value();
   ASSERT_THAT(legacy_vals, SizeIs(4));
-  EXPECT_THAT(SecretDataAsStringView(legacy_vals[0]), Eq("secret1"));
+  EXPECT_THAT(legacy_vals[0].AsStringView(), Eq("secret1"));
 
   // mutable_values() vector pointer
   std::vector<SecretData>* mutable_vals = field.mutable_values();
   ASSERT_NE(mutable_vals, nullptr);
-  mutable_vals->push_back(SecretDataFromStringView("secret5"));
+  mutable_vals->push_back(SecretData("secret5"));
   EXPECT_THAT(field.values_size(), Eq(5));
-  EXPECT_THAT(SecretDataAsStringView(field.values(4)), Eq("secret5"));
+  EXPECT_THAT(field.values(4).AsStringView(), Eq("secret5"));
 
   // mutable_values(index) SecretData pointer
   SecretData* mutable_elem = field.mutable_values(1);
   ASSERT_NE(mutable_elem, nullptr);
-  *mutable_elem = SecretDataFromStringView("updated_secret2");
-  EXPECT_THAT(SecretDataAsStringView(field.values(1)), Eq("updated_secret2"));
+  *mutable_elem = SecretData("updated_secret2");
+  EXPECT_THAT(field.values(1).AsStringView(), Eq("updated_secret2"));
 
   // set_value(index, absl::string_view)
   field.set_value(0, absl::string_view("updated_secret1"));
-  EXPECT_THAT(SecretDataAsStringView(field.values(0)), Eq("updated_secret1"));
+  EXPECT_THAT(field.values(0).AsStringView(), Eq("updated_secret1"));
 
   // set_value(index, SecretData) with lvalue
-  SecretData lvalue_updated = SecretDataFromStringView("updated_secret3");
+  SecretData lvalue_updated("updated_secret3");
   field.set_value(2, lvalue_updated);
-  EXPECT_THAT(SecretDataAsStringView(field.values(2)), Eq("updated_secret3"));
+  EXPECT_THAT(field.values(2).AsStringView(), Eq("updated_secret3"));
 
   // set_value(index, SecretData) with rvalue
-  field.set_value(3, SecretDataFromStringView("updated_secret4"));
-  EXPECT_THAT(SecretDataAsStringView(field.values(3)), Eq("updated_secret4"));
+  field.set_value(3, SecretData("updated_secret4"));
+  EXPECT_THAT(field.values(3).AsStringView(), Eq("updated_secret4"));
 
   // value() non-const ref
   field.value().pop_back();
   EXPECT_THAT(field.values_size(), Eq(4));
 
   // Verify all updated values
-  EXPECT_THAT(SecretDataAsStringView(field.values(0)), Eq("updated_secret1"));
-  EXPECT_THAT(SecretDataAsStringView(field.values(1)), Eq("updated_secret2"));
-  EXPECT_THAT(SecretDataAsStringView(field.values(2)), Eq("updated_secret3"));
-  EXPECT_THAT(SecretDataAsStringView(field.values(3)), Eq("updated_secret4"));
+  EXPECT_THAT(field.values(0).AsStringView(), Eq("updated_secret1"));
+  EXPECT_THAT(field.values(1).AsStringView(), Eq("updated_secret2"));
+  EXPECT_THAT(field.values(2).AsStringView(), Eq("updated_secret3"));
+  EXPECT_THAT(field.values(3).AsStringView(), Eq("updated_secret4"));
 
   // Clear via mutable_values
   field.mutable_values()->clear();

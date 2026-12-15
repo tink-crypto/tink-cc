@@ -2012,7 +2012,6 @@ cc_test(
         ":proto_parser_secret_data_field",
         ":proto_parser_state",
         "//tink:secret_data",
-        "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/crc:crc32c",

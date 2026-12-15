@@ -27,7 +27,6 @@
 #include "tink/internal/proto_parser_options.h"
 #include "tink/internal/proto_parser_state.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -37,8 +36,6 @@ namespace internal {
 namespace proto_parsing {
 
 using ::crypto::tink::test::HexDecodeOrDie;
-using ::crypto::tink::util::SecretDataAsStringView;
-using ::crypto::tink::util::SecretDataFromStringView;
 using ::testing::Eq;
 using ::testing::IsEmpty;
 using ::testing::IsFalse;
@@ -52,7 +49,7 @@ absl::crc32c_t GetCrc32c(const SecretData& secret_data) {
 TEST(SecretDataField, ClearkExplicit) {
   SecretDataField field(1, ProtoFieldOptions::kExplicit);
   EXPECT_FALSE(field.has_value());
-  *field.mutable_value() = SecretDataFromStringView("hello");
+  *field.mutable_value() = SecretData("hello");
   EXPECT_TRUE(field.has_value());
   field.Clear();
   EXPECT_FALSE(field.has_value());
@@ -63,7 +60,7 @@ TEST(SecretDataField, ClearkExplicit) {
 TEST(SecretDataField, ClearkAlwaysPresent) {
   SecretDataField field(1, ProtoFieldOptions::kAlwaysPresent);
   EXPECT_TRUE(field.has_value());
-  *field.mutable_value() = SecretDataFromStringView("hello");
+  *field.mutable_value() = SecretData("hello");
   EXPECT_TRUE(field.has_value());
   field.Clear();
   EXPECT_TRUE(field.has_value());
@@ -73,7 +70,7 @@ TEST(SecretDataField, ClearkAlwaysPresent) {
 TEST(SecretDataField, ClearkImplicit) {
   SecretDataField field(1, ProtoFieldOptions::kImplicit);
   EXPECT_TRUE(field.has_value());
-  *field.mutable_value() = SecretDataFromStringView("hello");
+  *field.mutable_value() = SecretData("hello");
   EXPECT_TRUE(field.has_value());
   field.Clear();
   EXPECT_TRUE(field.has_value());
@@ -82,7 +79,7 @@ TEST(SecretDataField, ClearkImplicit) {
 
 TEST(SecretDataField, ConsumeIntoMemberWithCrcSuccessCases) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
 
   std::string bytes =
       absl::StrCat(/* 10 bytes */ HexDecodeOrDie("0a"), "1234567890XYZ");
@@ -91,7 +88,7 @@ TEST(SecretDataField, ConsumeIntoMemberWithCrcSuccessCases) {
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
 
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq("1234567890"));
+  EXPECT_THAT(field.value().AsStringView(), Eq("1234567890"));
   EXPECT_THAT(GetCrc32c(field.value()),
               Eq(absl::ComputeCrc32c("1234567890")));
   EXPECT_THAT(parsing_state.RemainingData(), Eq("XYZ"));
@@ -100,7 +97,7 @@ TEST(SecretDataField, ConsumeIntoMemberWithCrcSuccessCases) {
 
 TEST(SecretDataField, ConsumeIntoMemberWithoutCrc) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
 
   std::string bytes =
       absl::StrCat(/* 10 bytes */ HexDecodeOrDie("0a"), "1234567890XYZ");
@@ -108,7 +105,7 @@ TEST(SecretDataField, ConsumeIntoMemberWithoutCrc) {
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
 
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq("1234567890"));
+  EXPECT_THAT(field.value().AsStringView(), Eq("1234567890"));
   EXPECT_THAT(GetCrc32c(field.value()),
               Eq(absl::ComputeCrc32c("1234567890")));
   EXPECT_THAT(parsing_state.RemainingData(), Eq("XYZ"));
@@ -116,20 +113,20 @@ TEST(SecretDataField, ConsumeIntoMemberWithoutCrc) {
 
 TEST(SecretDataField, ConsumeIntoMemberWithoutCrcEmptyString) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
 
   std::string bytes = absl::StrCat(/* 0 bytes */ HexDecodeOrDie("00"), "abcde");
   ParsingState parsing_state = ParsingState(bytes);
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
 
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(parsing_state.RemainingData(), Eq("abcde"));
 }
 
 TEST(SecretDataField, ConsumeIntoMemberWithCrcEmptyString) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
 
   std::string bytes = absl::StrCat(/* 0 bytes */ HexDecodeOrDie("00"), "abcde");
   absl::crc32c_t crc_to_maintain = absl::crc32c_t{};
@@ -137,7 +134,7 @@ TEST(SecretDataField, ConsumeIntoMemberWithCrcEmptyString) {
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
 
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(GetCrc32c(field.value()), Eq(absl::crc32c_t{0}));
   EXPECT_THAT(parsing_state.RemainingData(), Eq("abcde"));
   EXPECT_THAT(crc_to_maintain, absl::ComputeCrc32c(HexDecodeOrDie("00")));
@@ -146,7 +143,7 @@ TEST(SecretDataField, ConsumeIntoMemberWithCrcEmptyString) {
 // Tests that if the CRC is already populated, the field will just extend this.
 TEST(SecretDataField, ExistingCRCIsExtendedWhenParsing) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
 
   std::string bytes =
       absl::StrCat(/* 10 bytes */ HexDecodeOrDie("0a"), "1234567890XYZ");
@@ -155,7 +152,7 @@ TEST(SecretDataField, ExistingCRCIsExtendedWhenParsing) {
 
   EXPECT_THAT(field.ConsumeIntoMember(parsing_state), IsTrue());
 
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq("1234567890"));
+  EXPECT_THAT(field.value().AsStringView(), Eq("1234567890"));
   EXPECT_THAT(GetCrc32c(field.value()),
               Eq(absl::ComputeCrc32c("1234567890")));
   EXPECT_THAT(parsing_state.RemainingData(), Eq("XYZ"));
@@ -167,7 +164,7 @@ TEST(SecretDataField, ExistingCRCIsExtendedWhenParsing) {
 TEST(SecretDataField, SerializeEmptyWithoutCrcIfNotSetkExplicit) {
   SecretDataField field(1);
   EXPECT_FALSE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(0));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -179,7 +176,7 @@ TEST(SecretDataField, SerializeEmptyWithoutCrcIfNotSetkExplicit) {
 TEST(SecretDataField, SerializeEmptyWithoutCrcIfNotSetkAlwaysPresent) {
   SecretDataField field(1, ProtoFieldOptions::kAlwaysPresent);
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(2));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -191,9 +188,9 @@ TEST(SecretDataField, SerializeEmptyWithoutCrcIfNotSetkAlwaysPresent) {
 
 TEST(SecretDataField, SerializeEmptyWithoutCrcIfSetkExplicit) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(2));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -205,9 +202,9 @@ TEST(SecretDataField, SerializeEmptyWithoutCrcIfSetkExplicit) {
 
 TEST(SecretDataField, SerializeEmptyWithoutCrcIfSetkImplicit) {
   SecretDataField field(1, ProtoFieldOptions::kImplicit);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(0));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -219,7 +216,7 @@ TEST(SecretDataField, SerializeEmptyWithoutCrcIfSetkImplicit) {
 TEST(SecretDataField, SerializeEmptyWithCrcIfNotSetkExplicit) {
   SecretDataField field(1, ProtoFieldOptions::kExplicit);
   EXPECT_FALSE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(0));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -233,7 +230,7 @@ TEST(SecretDataField, SerializeEmptyWithCrcIfNotSetkExplicit) {
 TEST(SecretDataField, SerializeEmptyWithCrcIfNotSetkImplicit) {
   SecretDataField field(1, ProtoFieldOptions::kImplicit);
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(0));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -246,9 +243,9 @@ TEST(SecretDataField, SerializeEmptyWithCrcIfNotSetkImplicit) {
 
 TEST(SecretDataField, SerializeEmptyWithCrcIfSetkAlwaysPresent) {
   SecretDataField field(1, ProtoFieldOptions::kAlwaysPresent);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(2));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -262,9 +259,9 @@ TEST(SecretDataField, SerializeEmptyWithCrcIfSetkAlwaysPresent) {
 
 TEST(SecretDataField, SerializeEmptyWithCrcIfSetkExplicit) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
   EXPECT_TRUE(field.has_value());
-  EXPECT_THAT(SecretDataAsStringView(field.value()), Eq(""));
+  EXPECT_THAT(field.value().AsStringView(), Eq(""));
   EXPECT_THAT(field.GetSerializedSizeIncludingTag(), Eq(2));
 
   std::string buffer = "BUFFERBUFFERBUFFER";
@@ -278,7 +275,7 @@ TEST(SecretDataField, SerializeEmptyWithCrcIfSetkExplicit) {
 
 TEST(SecretDataField, SerializeEmptyWithoutCrcAlwaysSerialize) {
   SecretDataField field(1, ProtoFieldOptions::kAlwaysPresent);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
 
   std::string buffer = "BUFFERBUFFERBUFFER";
   SerializationState state = SerializationState(absl::MakeSpan(buffer));
@@ -289,7 +286,7 @@ TEST(SecretDataField, SerializeEmptyWithoutCrcAlwaysSerialize) {
 
 TEST(SecretDataField, SerializeEmptyWithCrcAlwaysSerialize) {
   SecretDataField field(1, ProtoFieldOptions::kAlwaysPresent);
-  *field.mutable_value() = SecretDataFromStringView("");
+  *field.mutable_value() = SecretData("");
 
   std::string buffer = "BUFFERBUFFERBUFFER";
   absl::crc32c_t crc{};
@@ -303,7 +300,7 @@ TEST(SecretDataField, SerializeEmptyWithCrcAlwaysSerialize) {
 TEST(SecretDataField, SerializeNonEmptyWithCrc) {
   SecretDataField field(1);
   std::string text = "this is some text";
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   std::string buffer = "BUFFERBUFFERBUFFERBUFFER";
   absl::crc32c_t crc{};
@@ -322,7 +319,7 @@ TEST(SecretDataField, SerializeNonEmptyWithCrc) {
 TEST(SecretDataField, SerializeNonEmptyWithoutCrc) {
   SecretDataField field(1);
   std::string text = "this is some text";
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   std::string buffer = "BUFFERBUFFERBUFFERBUFFER";
   SerializationState state = SerializationState(absl::MakeSpan(buffer));
@@ -360,7 +357,7 @@ TEST(SecretDataField, CrcIsComputedFromCrc) {
 TEST(SecretDataField, SerializeTooSmallBuffer) {
   SecretDataField field(1);
   std::string text = "this is some text";
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   std::string buffer = "BUFFERBUFFERBUFFE";
   absl::crc32c_t crc{};
@@ -372,7 +369,7 @@ TEST(SecretDataField, SerializeTooSmallBuffer) {
 TEST(SecretDataField, SerializeMuchTooSmallBuffer) {
   SecretDataField field(1);
   std::string text = "this is some text";
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   std::string buffer = "";
   absl::crc32c_t crc{};
@@ -385,7 +382,7 @@ TEST(SecretDataField, SerializeMuchTooSmallBuffer) {
 TEST(SecretDataField, ExistingCrcIsExtended) {
   SecretDataField field(1);
   std::string text = "this is some text";
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   std::string buffer = "BUFFERBUFFERBUFFERBUFFER";
   absl::crc32c_t crc = absl::ComputeCrc32c("existing");
@@ -403,7 +400,7 @@ TEST(SecretDataField, ExistingCrcIsExtended) {
 
 TEST(SecretDataField, ConsumeIntoMemberFailsWithNotEnoughDataForLength) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
   // Varint indicates more data, but there is none.
   std::string bytes = HexDecodeOrDie("81");
   ParsingState parsing_state = ParsingState(bytes);
@@ -413,7 +410,7 @@ TEST(SecretDataField, ConsumeIntoMemberFailsWithNotEnoughDataForLength) {
 
 TEST(SecretDataField, ConsumeIntoMemberFailsWithNotEnoughDataForContent) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
   // 10 bytes length specified, but only 9 bytes available.
   std::string bytes =
       absl::StrCat(/* 10 bytes */ HexDecodeOrDie("0a"), "123456789");
@@ -424,7 +421,7 @@ TEST(SecretDataField, ConsumeIntoMemberFailsWithNotEnoughDataForContent) {
 
 TEST(SecretDataField, ConsumeIntoMemberFailsWithMalformedVarint) {
   SecretDataField field(1);
-  *field.mutable_value() = SecretDataFromStringView("before");
+  *field.mutable_value() = SecretData("before");
   // Varint is too long.
   std::string bytes = HexDecodeOrDie("ffffffff8f");
   ParsingState parsing_state = ParsingState(bytes);
@@ -436,7 +433,7 @@ TEST(SecretDataField, SerializeTooSmallBufferForSizeVarint) {
   SecretDataField field(1);
   // Size 128 requires 2 bytes for the varint encoding of the size.
   std::string text(128, 'a');
-  *field.mutable_value() = SecretDataFromStringView(text);
+  *field.mutable_value() = SecretData(text);
 
   // Buffer is big enough for tag (1 byte) but not full size varint (2 bytes).
   std::string buffer = "BU";
@@ -446,33 +443,30 @@ TEST(SecretDataField, SerializeTooSmallBufferForSizeVarint) {
 
 TEST(SecretDataField, CopyAndMove) {
   SecretDataField field(123);
-  *field.mutable_value() = SecretDataFromStringView("some secret data");
+  *field.mutable_value() = SecretData("some secret data");
 
   // Test copy constructor
   SecretDataField field_copy(field);
   EXPECT_THAT(field_copy.FieldNumber(), Eq(123));
-  EXPECT_THAT(SecretDataAsStringView(field_copy.value()),
-              Eq("some secret data"));
+  EXPECT_THAT(field_copy.value().AsStringView(), Eq("some secret data"));
 
   // Test copy assignment
   SecretDataField field_assign(456);
   field_assign = field;
   EXPECT_THAT(field_assign.FieldNumber(), Eq(123));
-  EXPECT_THAT(SecretDataAsStringView(field_assign.value()),
-              Eq("some secret data"));
+  EXPECT_THAT(field_assign.value().AsStringView(), Eq("some secret data"));
 
   // Test move constructor
   SecretDataField field_move_construct(std::move(field));
   EXPECT_THAT(field_move_construct.FieldNumber(), Eq(123));
-  EXPECT_THAT(SecretDataAsStringView(field_move_construct.value()),
+  EXPECT_THAT(field_move_construct.value().AsStringView(),
               Eq("some secret data"));
 
   // Test move assignment
   SecretDataField field_move_assign(789);
   field_move_assign = std::move(field_copy);
   EXPECT_THAT(field_move_assign.FieldNumber(), Eq(123));
-  EXPECT_THAT(SecretDataAsStringView(field_move_assign.value()),
-              Eq("some secret data"));
+  EXPECT_THAT(field_move_assign.value().AsStringView(), Eq("some secret data"));
 }
 
 }  // namespace proto_parsing

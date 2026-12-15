@@ -2010,7 +2010,6 @@ tink_cc_test(
     absl::string_view
     absl::span
     tink::core::secret_data
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

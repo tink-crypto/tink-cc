@@ -240,7 +240,6 @@ tink_cc_test(
     tink::internal::testing::wycheproof_util
     tink::subtle::common_enums
     tink::subtle::random
-    tink::util::secret_data
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util

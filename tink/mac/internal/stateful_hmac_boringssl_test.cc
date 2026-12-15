@@ -38,7 +38,6 @@
 #include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/random.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -53,8 +52,6 @@ using ::absl_testing::StatusIs;
 using ::crypto::tink::subtle::HashType;
 using ::crypto::tink::test::HexDecodeOrDie;
 using ::crypto::tink::test::HexEncode;
-using ::crypto::tink::util::SecretDataAsStringView;
-using ::crypto::tink::util::SecretDataFromStringView;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::SizeIs;
@@ -160,21 +157,21 @@ TEST_P(StatefulHmacBoringSslTest, OnlyEmptyMessages) {
   absl::StatusOr<std::unique_ptr<StatefulMac>> hmac_result =
       StatefulHmacBoringSsl::New(
           test_vector.hash_type, test_vector.tag_size,
-          util::SecretDataFromStringView(HexDecodeOrDie(test_vector.hex_key)));
+          SecretData(HexDecodeOrDie(test_vector.hex_key)));
   ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   absl::StatusOr<SecretData> tag = hmac->FinalizeAsSecretData();
   ASSERT_THAT(tag, IsOk());
 
   EXPECT_THAT(*tag, SizeIs(test_vector.tag_size));
-  EXPECT_THAT(HexEncode(SecretDataAsStringView(*tag)), Eq(test_vector.hex_tag));
+  EXPECT_THAT(HexEncode(tag->AsStringView()), Eq(test_vector.hex_tag));
 }
 
 TEST_P(StatefulHmacBoringSslTest, SingleUpdate) {
   TestVector test_vector = GetParam();
   auto hmac_result = StatefulHmacBoringSsl::New(
       test_vector.hash_type, test_vector.tag_size,
-      util::SecretDataFromStringView(HexDecodeOrDie(test_vector.hex_key)));
+      SecretData(HexDecodeOrDie(test_vector.hex_key)));
   ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   ASSERT_THAT(hmac->Update(test_vector.message), IsOk());
@@ -182,14 +179,14 @@ TEST_P(StatefulHmacBoringSslTest, SingleUpdate) {
   ASSERT_THAT(tag, IsOk());
 
   EXPECT_THAT(*tag, SizeIs(test_vector.tag_size));
-  EXPECT_THAT(HexEncode(SecretDataAsStringView(*tag)), Eq(test_vector.hex_tag));
+  EXPECT_THAT(HexEncode(tag->AsStringView()), Eq(test_vector.hex_tag));
 }
 
 TEST_P(StatefulHmacBoringSslTest, MultipleUpdates) {
   TestVector test_vector = GetParam();
   auto hmac_result = StatefulHmacBoringSsl::New(
       test_vector.hash_type, test_vector.tag_size,
-      util::SecretDataFromStringView(HexDecodeOrDie(test_vector.hex_key)));
+      SecretData(HexDecodeOrDie(test_vector.hex_key)));
   ASSERT_THAT(hmac_result, IsOk());
   auto hmac = std::move(hmac_result.value());
   absl::string_view remaining_message = test_vector.message;
@@ -208,14 +205,14 @@ TEST_P(StatefulHmacBoringSslTest, MultipleUpdates) {
   ASSERT_THAT(tag, IsOk());
 
   EXPECT_THAT(*tag, SizeIs(test_vector.tag_size));
-  EXPECT_THAT(HexEncode(SecretDataAsStringView(*tag)), Eq(test_vector.hex_tag));
+  EXPECT_THAT(HexEncode(tag->AsStringView()), Eq(test_vector.hex_tag));
 }
 
 TEST_P(StatefulHmacBoringSslTest, MultipleUpdatesObjectFromFactory) {
   TestVector test_vector = GetParam();
   auto factory = std::make_unique<StatefulHmacBoringSslFactory>(
       test_vector.hash_type, test_vector.tag_size,
-      util::SecretDataFromStringView(HexDecodeOrDie(test_vector.hex_key)));
+      SecretData(HexDecodeOrDie(test_vector.hex_key)));
   absl::StatusOr<std::unique_ptr<StatefulMac>> hmac = factory->Create();
   ASSERT_THAT(hmac, IsOk());
   absl::string_view remaining_message = test_vector.message;
@@ -231,7 +228,7 @@ TEST_P(StatefulHmacBoringSslTest, MultipleUpdatesObjectFromFactory) {
   ASSERT_THAT(tag, IsOk());
 
   EXPECT_THAT(*tag, SizeIs(test_vector.tag_size));
-  EXPECT_THAT(HexEncode(SecretDataAsStringView(*tag)), Eq(test_vector.hex_tag));
+  EXPECT_THAT(HexEncode(tag->AsStringView()), Eq(test_vector.hex_tag));
 }
 
 INSTANTIATE_TEST_SUITE_P(StatefulHmacBoringSslTest, StatefulHmacBoringSslTest,
@@ -247,7 +244,7 @@ TEST(StatefulHmacBoringSslTest, InvalidKeySizes) {
     std::string key(keysize, 'x');
     auto hmac_result =
         StatefulHmacBoringSsl::New(subtle::HashType::SHA256, tag_size,
-                                   util::SecretDataFromStringView(key));
+                                   SecretData(key));
     if (keysize >= 16) {
       EXPECT_THAT(hmac_result, IsOk());
     } else {
@@ -271,7 +268,7 @@ class StatefulHmacBoringSslTestVectorTest
     std::string msg = test::HexDecodeOrDie(msg_hex);
     auto create_result =
         StatefulHmacBoringSsl::New(subtle::HashType::SHA1, tag.size(),
-                                   util::SecretDataFromStringView(key));
+                                   SecretData(key));
     ASSERT_THAT(create_result, IsOk());
     auto hmac = std::move(create_result.value());
 
@@ -281,7 +278,7 @@ class StatefulHmacBoringSslTestVectorTest
     absl::StatusOr<SecretData> finalize_result = hmac->FinalizeAsSecretData();
     ASSERT_THAT(finalize_result, IsOk());
 
-    EXPECT_EQ(SecretDataAsStringView(*finalize_result), tag);
+    EXPECT_EQ(finalize_result->AsStringView(), tag);
   }
 };
 
@@ -303,8 +300,12 @@ bool WycheproofTest(const google::protobuf::Struct &parsed_input,
       std::string expected = test_fields.at("result").string_value();
 
       auto create_result = StatefulHmacBoringSsl::New(
-          hash_type, tag.length(), SecretDataFromStringView(key));
-      EXPECT_THAT(create_result, IsOk());
+          hash_type, tag.length(), SecretData(key));
+      EXPECT_THAT(create_result, IsOk()) << "tcId: " << id;
+      if (!create_result.ok()) {
+        errors++;
+        continue;
+      }
       auto hmac = std::move(create_result.value());
 
       auto update_result = hmac->Update(msg);
@@ -312,7 +313,7 @@ bool WycheproofTest(const google::protobuf::Struct &parsed_input,
 
       absl::StatusOr<SecretData> finalize_result = hmac->FinalizeAsSecretData();
       ABSL_CHECK_OK(finalize_result.status());
-      bool success = SecretDataAsStringView(*finalize_result) == tag;
+      bool success = finalize_result->AsStringView() == tag;
       if (success) {
         // std::string result_tag = result.value();
         if (expected == "invalid") {
@@ -324,7 +325,7 @@ bool WycheproofTest(const google::protobuf::Struct &parsed_input,
           ADD_FAILURE() << "Could not create tag for test with tcId:" << id
                         << " tag_size:" << tag.length()
                         << " key_size:" << key.length() << " error:"
-                        << SecretDataAsStringView(*finalize_result);
+                        << finalize_result->AsStringView();
           errors++;
         }
       }

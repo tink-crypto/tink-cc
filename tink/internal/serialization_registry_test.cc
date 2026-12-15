@@ -92,7 +92,7 @@ TEST(MutableSerializationRegistryTest, ParseParametersWithLegacyFallback) {
 
   // Parse parameters with registered parameters parser.
   absl::StatusOr<std::unique_ptr<Parameters>> id_params =
-      registry.ParseParameters(IdParamsSerialization());
+      registry.ParseParametersWithLegacyFallback(IdParamsSerialization());
   ASSERT_THAT(id_params, IsOk());
   EXPECT_THAT((*id_params)->HasIdRequirement(), IsTrue());
   EXPECT_THAT(GetTypeIndex(**id_params), GetStaticTypeIndex<IdParams>());
@@ -110,6 +110,82 @@ TEST(MutableSerializationRegistryTest, ParseParametersWithLegacyFallback) {
       registry.ParseParametersWithLegacyFallback(*serialization);
   ASSERT_THAT(proto_parameters, IsOk());
   EXPECT_THAT((*proto_parameters)->HasIdRequirement(), IsTrue());
+}
+
+TEST(SerializationRegistryTest, ParseParametersPropagatesParserError) {
+  SerializationRegistry registry;
+  ParametersParserImpl<NoIdSerialization, NoIdParams> parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&) -> absl::StatusOr<NoIdParams> {
+        return absl::Status(absl::StatusCode::kInvalidArgument,
+                            "parameters parsing failed");
+      });
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  EXPECT_THAT(registry.ParseParameters(NoIdSerialization()),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       "parameters parsing failed"));
+}
+
+TEST(SerializationRegistryTest, ParseParametersPropagatesParserNotFound) {
+  SerializationRegistry registry;
+  ParametersParserImpl<NoIdSerialization, NoIdParams> parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&) -> absl::StatusOr<NoIdParams> {
+        return absl::NotFoundError("nested parameters parser missing");
+      });
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  EXPECT_THAT(registry.ParseParameters(NoIdSerialization()),
+              StatusIs(absl::StatusCode::kNotFound,
+                       "nested parameters parser missing"));
+}
+
+TEST(SerializationRegistryTest, ParseParametersReturnsNull) {
+  class NullParametersParser : public ParametersParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Parameters>> ParseParameters(
+        const Serialization&) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return kNoIdTypeUrl; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<NoIdSerialization>(kNoIdTypeUrl);
+    }
+  };
+
+  SerializationRegistry registry;
+  NullParametersParser parser;
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  EXPECT_THAT(registry.ParseParameters(NoIdSerialization()),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
+}
+
+TEST(SerializationRegistryTest, ParseParametersWithLegacyFallbackReturnsNull) {
+  class NullParametersParser : public ParametersParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Parameters>> ParseParameters(
+        const Serialization&) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return "type_url"; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<ProtoParametersSerialization>("type_url");
+    }
+  };
+
+  SerializationRegistry registry;
+  NullParametersParser parser;
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  absl::StatusOr<ProtoParametersSerialization> serialization =
+      ProtoParametersSerialization::Create(
+          "type_url", OutputPrefixTypeTP::kTink, "serialized_proto");
+  ASSERT_THAT(serialization, IsOk());
+
+  EXPECT_THAT(registry.ParseParametersWithLegacyFallback(*serialization),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
 TEST(SerializationRegistryTest, ParseParametersWithoutRegistration) {
@@ -312,6 +388,92 @@ TEST(SerializationRegistryTest, ParseKeyNoSecretAccess) {
       registry.ParseKey(NoIdSerialization(), std::nullopt);
   ASSERT_THAT(no_id_public_key, IsOk());
   EXPECT_THAT(GetTypeIndex(**no_id_public_key), GetStaticTypeIndex<NoIdKey>());
+}
+
+TEST(SerializationRegistryTest, ParseKeyPropagatesParserError) {
+  SerializationRegistry registry;
+  KeyParserImpl<NoIdSerialization, NoIdKey> parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&,
+          absl::optional<SecretKeyAccessToken>) -> absl::StatusOr<NoIdKey> {
+        return absl::Status(absl::StatusCode::kInvalidArgument,
+                            "key parsing failed");
+      });
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  EXPECT_THAT(
+      registry.ParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      StatusIs(absl::StatusCode::kInvalidArgument, "key parsing failed"));
+}
+
+TEST(SerializationRegistryTest, ParseKeyPropagatesParserNotFound) {
+  SerializationRegistry registry;
+  KeyParserImpl<NoIdSerialization, NoIdKey> parser(
+      kNoIdTypeUrl,
+      +[](const NoIdSerialization&,
+          absl::optional<SecretKeyAccessToken>) -> absl::StatusOr<NoIdKey> {
+        return absl::NotFoundError("nested key parser missing");
+      });
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  EXPECT_THAT(
+      registry.ParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      StatusIs(absl::StatusCode::kNotFound, "nested key parser missing"));
+}
+
+TEST(SerializationRegistryTest, ParseKeyReturnsNull) {
+  class NullKeyParser : public KeyParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Key>> ParseKey(
+        const Serialization&,
+        absl::optional<SecretKeyAccessToken>) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return kNoIdTypeUrl; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<NoIdSerialization>(kNoIdTypeUrl);
+    }
+  };
+
+  SerializationRegistry registry;
+  NullKeyParser parser;
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  EXPECT_THAT(
+      registry.ParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
+}
+
+TEST(SerializationRegistryTest, ParseKeyWithLegacyFallbackReturnsNull) {
+  class NullKeyParser : public KeyParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Key>> ParseKey(
+        const Serialization&,
+        absl::optional<SecretKeyAccessToken>) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return "type_url"; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<ProtoKeySerialization>("type_url");
+    }
+  };
+
+  SerializationRegistry registry;
+  NullKeyParser parser;
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  RestrictedData serialized_key =
+      RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create("type_url", serialized_key,
+                                    KeyMaterialTypeTP::kSymmetric,
+                                    OutputPrefixTypeTP::kTink,
+                                    /*id_requirement=*/456);
+  ASSERT_THAT(serialization, IsOk());
+
+  EXPECT_THAT(registry.ParseKeyWithLegacyFallback(
+                  *serialization, InsecureSecretKeyAccess::Get()),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
 TEST(SerializationRegistryTest, ParseKeyWithoutRegistration) {
@@ -939,6 +1101,26 @@ TEST(SerializationRegistryTest, TryParseParametersPropagatesParserNotFound) {
                        HasSubstr("nested parameters parser missing")));
 }
 
+TEST(SerializationRegistryTest,
+     ParseParametersWithLegacyFallbackPropagatesParserNotFound) {
+  SerializationRegistry registry;
+  ParametersParserImpl<ProtoParametersSerialization, NoIdParams> parser(
+      "type_url",
+      +[](const ProtoParametersSerialization&) -> absl::StatusOr<NoIdParams> {
+        return absl::NotFoundError("nested parameters parser missing");
+      });
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  absl::StatusOr<ProtoParametersSerialization> serialization =
+      ProtoParametersSerialization::Create(
+          "type_url", OutputPrefixTypeTP::kTink, "serialized_proto");
+  ASSERT_THAT(serialization, IsOk());
+
+  EXPECT_THAT(registry.ParseParametersWithLegacyFallback(*serialization),
+              StatusIs(absl::StatusCode::kNotFound,
+                       HasSubstr("nested parameters parser missing")));
+}
+
 TEST(SerializationRegistryTest, TrySerializeParameters) {
   SerializationRegistry registry;
   EXPECT_THAT(registry.TrySerializeParameters<NoIdSerialization>(NoIdParams()),
@@ -1104,6 +1286,32 @@ TEST(SerializationRegistryTest, TryParseKeyPropagatesParserNotFound) {
       registry.TryParseKey(*serialization, InsecureSecretKeyAccess::Get()),
       StatusIs(absl::StatusCode::kNotFound,
                HasSubstr("nested key parser missing")));
+}
+
+TEST(SerializationRegistryTest,
+     ParseKeyWithLegacyFallbackPropagatesParserNotFound) {
+  SerializationRegistry registry;
+  KeyParserImpl<ProtoKeySerialization, NoIdKey> parser(
+      "type_url",
+      +[](const ProtoKeySerialization&,
+          absl::optional<SecretKeyAccessToken>) -> absl::StatusOr<NoIdKey> {
+        return absl::NotFoundError("nested key parser missing");
+      });
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  RestrictedData serialized_key =
+      RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create("type_url", serialized_key,
+                                    KeyMaterialTypeTP::kSymmetric,
+                                    OutputPrefixTypeTP::kTink,
+                                    /*id_requirement=*/456);
+  ASSERT_THAT(serialization, IsOk());
+
+  EXPECT_THAT(registry.ParseKeyWithLegacyFallback(
+                  *serialization, InsecureSecretKeyAccess::Get()),
+              StatusIs(absl::StatusCode::kNotFound,
+                       HasSubstr("nested key parser missing")));
 }
 
 TEST(SerializationRegistryTest, TrySerializeKey) {

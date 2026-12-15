@@ -21,7 +21,6 @@
 #include <utility>
 
 #include "absl/container/flat_hash_map.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -37,13 +36,10 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
-#include "tink/internal/serializer_index.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -114,24 +110,23 @@ SerializationRegistry::TryParseParameters(
 absl::StatusOr<std::unique_ptr<Parameters>>
 SerializationRegistry::ParseParameters(
     const Serialization& serialization) const {
-  ParserIndex index = ParserIndex::Create(serialization);
-  auto it = parameters_parsers_.find(index);
-  if (it == parameters_parsers_.end()) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Parameters> parameters,
+                        TryParseParameters(serialization));
+  if (parameters == nullptr) {
     return absl::Status(
         absl::StatusCode::kNotFound,
         absl::StrFormat("No parameters parser found for parameters type %s",
                         GetTypeIndex(serialization).name()));
   }
-
-  return it->second->ParseParameters(serialization);
+  return parameters;
 }
 
 absl::StatusOr<std::unique_ptr<Parameters>>
 SerializationRegistry::ParseParametersWithLegacyFallback(
     const Serialization& serialization) const {
-  absl::StatusOr<std::unique_ptr<Parameters>> parameters =
-      ParseParameters(serialization);
-  if (parameters.status().code() == absl::StatusCode::kNotFound) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Parameters> parameters,
+                        TryParseParameters(serialization));
+  if (parameters == nullptr) {
     const ProtoParametersSerialization* proto_serialization =
         DynamicCast<const ProtoParametersSerialization*>(&serialization);
     if (proto_serialization == nullptr) {
@@ -139,10 +134,7 @@ SerializationRegistry::ParseParametersWithLegacyFallback(
           absl::StatusCode::kInternal,
           "Failed to convert serialization to ProtoParametersSerialization.");
     }
-    return {std::make_unique<LegacyProtoParameters>(*proto_serialization)};
-  }
-  if (!parameters.ok()) {
-    return parameters.status();
+    return std::make_unique<LegacyProtoParameters>(*proto_serialization);
   }
   return parameters;
 }
@@ -169,23 +161,23 @@ absl::StatusOr<std::unique_ptr<Key>> SerializationRegistry::TryParseKey(
 absl::StatusOr<std::unique_ptr<Key>> SerializationRegistry::ParseKey(
     const Serialization& serialization,
     absl::optional<SecretKeyAccessToken> token) const {
-  ParserIndex index = ParserIndex::Create(serialization);
-  auto it = key_parsers_.find(index);
-  if (it == key_parsers_.end()) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Key> key,
+                        TryParseKey(serialization, token));
+  if (key == nullptr) {
     return absl::Status(
         absl::StatusCode::kNotFound,
         absl::StrFormat("No key parser found for serialization type %s",
                         GetTypeIndex(serialization).name()));
   }
-
-  return it->second->ParseKey(serialization, token);
+  return key;
 }
 
 absl::StatusOr<std::unique_ptr<Key>>
 SerializationRegistry::ParseKeyWithLegacyFallback(
     const Serialization& serialization, SecretKeyAccessToken token) const {
-  absl::StatusOr<std::unique_ptr<Key>> key = ParseKey(serialization, token);
-  if (key.status().code() == absl::StatusCode::kNotFound) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Key> key,
+                        TryParseKey(serialization, token));
+  if (key == nullptr) {
     const ProtoKeySerialization* proto_serialization =
         DynamicCast<const ProtoKeySerialization*>(&serialization);
     if (proto_serialization == nullptr) {
@@ -193,15 +185,10 @@ SerializationRegistry::ParseKeyWithLegacyFallback(
           absl::StatusCode::kInternal,
           "Failed to convert serialization to ProtoKeySerialization.");
     }
-    absl::StatusOr<LegacyProtoKey> proto_key =
-        internal::LegacyProtoKey::Create(*proto_serialization, token);
-    if (!proto_key.ok()) {
-      return proto_key.status();
-    }
-    return {std::make_unique<LegacyProtoKey>(std::move(*proto_key))};
-  }
-  if (!key.ok()) {
-    return key.status();
+    ABSL_ASSIGN_OR_RETURN(
+        LegacyProtoKey proto_key,
+        internal::LegacyProtoKey::Create(*proto_serialization, token));
+    return std::make_unique<LegacyProtoKey>(std::move(proto_key));
   }
   return key;
 }

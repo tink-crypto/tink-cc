@@ -79,7 +79,7 @@ class MutableSerializationRegistry {
       const Serialization& serialization) ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
   // Similar to `ParseParameters` but falls back to legacy proto parameters
-  // serialization if the corresponding parameters parser is not found.
+  // serialization if no parameters parser is registered.
   absl::StatusOr<std::unique_ptr<Parameters>> ParseParametersWithLegacyFallback(
       const Serialization& serialization) ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
@@ -117,7 +117,7 @@ class MutableSerializationRegistry {
       ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
   // Similar to `ParseKey` but falls back to legacy proto key serialization if
-  // the corresponding key parser is not found.
+  // no key parser is registered.
   absl::StatusOr<std::unique_ptr<Key>> ParseKeyWithLegacyFallback(
       const Serialization& serialization, SecretKeyAccessToken token)
       ABSL_LOCKS_EXCLUDED(registry_mutex_);

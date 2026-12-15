@@ -1005,7 +1005,6 @@ tink_cc_library(
     tink::internal::serialization
     tink::internal::serializer_index
     absl::flat_hash_map
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor

@@ -1348,6 +1348,8 @@ tink_cc_library(
     tink::internal::serialization_registry
     absl::core_headers
     absl::status
+    absl::status_macros
+    absl::statusor
     absl::strings
     absl::string_view
     absl::optional

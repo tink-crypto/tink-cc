@@ -61,6 +61,8 @@ using AesGcmKeyProto = ::google::crypto::tink::AesGcmKey;
 using ::google::crypto::tink::AesGcmKeyFormat;
 using ::google::crypto::tink::KeyData;
 using ::testing::Eq;
+using ::testing::HasSubstr;
+using ::testing::IsNull;
 using ::testing::NotNull;
 using ::testing::Pointee;
 using ::testing::TestParamInfo;
@@ -247,6 +249,104 @@ TEST(KeyGenConfigurationImplTest, CreateKeyWithMissingKeyCreatorFails) {
       StatusIs(absl::StatusCode::kUnimplemented));
 }
 
+TEST(KeyGenConfigurationImplTest, TryCreateKey) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  CreateTestOnlyKey, config),
+              IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Key>> generic_key =
+      KeyGenConfigurationImpl::TryCreateKey(
+          *params, /*id_requirement=*/0x02030400, config);
+  ASSERT_THAT(generic_key, IsOkAndHolds(NotNull()));
+  const TestOnlySymmetricKey* key =
+      DynamicCast<const TestOnlySymmetricKey*>(generic_key->get());
+
+  ASSERT_THAT(key, NotNull());
+  EXPECT_THAT(key->GetIdRequirement(), Eq(0x02030400));
+  EXPECT_THAT(key->GetOutputPrefix(),
+              Eq(std::string("\x01\x02\x03\x04\x00", 5)));
+  EXPECT_THAT(key->GetParameters(), Eq(*params));
+  EXPECT_THAT(key->GetKeyBytes(GetPartialKeyAccess()).size(),
+              Eq(kTestOnlyKeySizeInBytes));
+}
+
+TEST(KeyGenConfigurationImplTest,
+     TryCreateKeyWithMissingKeyCreatorReturnsNullptr) {
+  KeyGenConfiguration config;
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              IsOkAndHolds(IsNull()));
+}
+
+TEST(KeyGenConfigurationImplTest,
+     TryCreateKeyPropagatesUnimplementedFromRegisteredCreator) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(
+      KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&,
+             std::optional<int>) -> absl::StatusOr<std::unique_ptr<Key>> {
+            return absl::UnimplementedError("creator unimplemented");
+          },
+          config),
+      IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              StatusIs(absl::StatusCode::kUnimplemented,
+                       HasSubstr("creator unimplemented")));
+}
+
+TEST(KeyGenConfigurationImplTest,
+     TryCreateKeyRejectsNullptrFromRegisteredCreator) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(
+      KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&, std::optional<int>)
+              -> absl::StatusOr<std::unique_ptr<Key>> { return nullptr; },
+          config),
+      IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
+}
+
+TEST(KeyGenConfigurationImplTest,
+     CreateKeyRejectsNullptrFromRegisteredCreator) {
+  KeyGenConfiguration config;
+  ASSERT_THAT(
+      KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&, std::optional<int>)
+              -> absl::StatusOr<std::unique_ptr<Key>> { return nullptr; },
+          config),
+      IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::CreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
+}
+
 struct MismatchedIdRequirementTestCase {
   std::string test_name;
   TestOnlyParameters::Variant variant;
@@ -294,6 +394,44 @@ TEST_P(KeyGenConfigurationImplMismatchedIdTest,
               StatusIs(absl::StatusCode::kUnimplemented));
 }
 
+TEST_P(KeyGenConfigurationImplMismatchedIdTest,
+       TryCreateKeyFailsWithoutInvokingCreator) {
+  const MismatchedIdRequirementTestCase& test_case = GetParam();
+  bool creator_called = false;
+  KeyGenConfiguration config;
+  ASSERT_THAT(KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+                  [&creator_called](const TestOnlyParameters& params,
+                                    std::optional<int> id_requirement)
+                      -> absl::StatusOr<std::unique_ptr<Key>> {
+                    creator_called = true;
+                    return CreateTestOnlyKey(params, id_requirement);
+                  },
+                  config),
+              IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(test_case.variant);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, test_case.id_requirement, config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_FALSE(creator_called);
+}
+
+TEST_P(KeyGenConfigurationImplMismatchedIdTest,
+       TryCreateKeyWithMissingKeyCreatorReturnsNullptr) {
+  const MismatchedIdRequirementTestCase& test_case = GetParam();
+  KeyGenConfiguration config;
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(test_case.variant);
+  ASSERT_THAT(params, IsOk());
+
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, test_case.id_requirement, config),
+              IsOkAndHolds(IsNull()));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     MismatchedIdRequirement, KeyGenConfigurationImplMismatchedIdTest,
     Values(MismatchedIdRequirementTestCase{"IdRequiredWithNullopt",
@@ -337,6 +475,15 @@ TEST(KeyGenConfigurationImplTest, GlobalRegistryMode) {
   EXPECT_THAT(
       KeyGenConfigurationImpl::GetSerializationRegistry(const_config).status(),
       StatusIs(absl::StatusCode::kFailedPrecondition));
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  EXPECT_THAT(KeyGenConfigurationImpl::TryCreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              StatusIs(absl::StatusCode::kFailedPrecondition));
+  EXPECT_THAT(KeyGenConfigurationImpl::CreateKey(
+                  *params, /*id_requirement=*/0x02030400, config),
+              StatusIs(absl::StatusCode::kFailedPrecondition));
 
   EXPECT_THAT(KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config).status(),
               StatusIs(absl::StatusCode::kNotFound));

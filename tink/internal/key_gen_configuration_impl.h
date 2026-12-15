@@ -18,11 +18,14 @@
 #define TINK_INTERNAL_KEY_GEN_CONFIGURATION_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <typeindex>
 #include <utility>
 
 #include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
@@ -123,26 +126,60 @@ class KeyGenConfigurationImpl {
     return &config.serialization_registry_;
   }
 
-  // Creates a new key from `parameters` using `config`'s `key_creator_fn_map_`.
-  // Only works for key types added to `config` via `AddKeyCreator`. Returns
-  // `kInvalidArgument` if `id_requirement.has_value()` does not match
-  // `parameters.HasIdRequirement()`.
-  static absl::StatusOr<std::unique_ptr<crypto::tink::Key>> CreateKey(
+  // Creates a new non-null key from `parameters` using `config`'s
+  // `key_creator_fn_map_`, or returns `nullptr` if no key creator is
+  // registered for `parameters`. Only works for key types added to `config`
+  // via `AddKeyCreator`. Returns `kFailedPrecondition` if `config` is in
+  // global registry mode, `kInvalidArgument` if a key creator is registered
+  // and `id_requirement.has_value()` does not match
+  // `parameters.HasIdRequirement()`, or `kInternal` if the registered key
+  // creator returns `nullptr`.
+  static absl::StatusOr<std::unique_ptr<crypto::tink::Key>> TryCreateKey(
       const crypto::tink::Parameters& parameters,
-      absl::optional<int> id_requirement,
+      std::optional<int> id_requirement,
       const crypto::tink::KeyGenConfiguration& config) {
+    if (config.global_registry_mode_) {
+      return absl::Status(absl::StatusCode::kFailedPrecondition,
+                          kKeyGenConfigurationImplErr);
+    }
     auto it = config.key_creator_fn_map_.find(GetTypeIndex(parameters));
     if (it == config.key_creator_fn_map_.end()) {
-      return absl::Status(absl::StatusCode::kUnimplemented,
-                          absl::StrCat("Key creator not found for ",
-                                       GetTypeIndex(parameters).name()));
+      return nullptr;
     }
     if (parameters.HasIdRequirement() != id_requirement.has_value()) {
       return absl::InvalidArgumentError(
           "ID requirement must be set if and only if parameters require an "
           "ID.");
     }
-    return it->second(parameters, id_requirement);
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<crypto::tink::Key> key,
+                          it->second(parameters, id_requirement));
+    if (key == nullptr) {
+      return absl::InternalError(absl::StrCat("Key creator for ",
+                                              GetTypeIndex(parameters).name(),
+                                              " returned nullptr."));
+    }
+    return key;
+  }
+
+  // Creates a new non-null key from `parameters` using `config`'s
+  // `key_creator_fn_map_`. Only works for key types added to `config` via
+  // `AddKeyCreator`. Returns `kFailedPrecondition` if `config` is in global
+  // registry mode, `kUnimplemented` if no key creator is registered,
+  // `kInvalidArgument` if `id_requirement.has_value()` does not match
+  // `parameters.HasIdRequirement()`, or `kInternal` if the registered key
+  // creator returns `nullptr`.
+  static absl::StatusOr<std::unique_ptr<crypto::tink::Key>> CreateKey(
+      const crypto::tink::Parameters& parameters,
+      std::optional<int> id_requirement,
+      const crypto::tink::KeyGenConfiguration& config) {
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<crypto::tink::Key> key,
+                          TryCreateKey(parameters, id_requirement, config));
+    if (key == nullptr) {
+      return absl::Status(absl::StatusCode::kUnimplemented,
+                          absl::StrCat("Key creator not found for ",
+                                       GetTypeIndex(parameters).name()));
+    }
+    return key;
   }
 
   // `config` can be set to global registry mode only if empty.

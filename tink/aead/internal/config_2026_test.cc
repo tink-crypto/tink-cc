@@ -21,6 +21,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/cord.h"
@@ -50,6 +51,7 @@
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
@@ -59,6 +61,7 @@
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
@@ -72,6 +75,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::StartsWith;
 using ::testing::TestWithParam;
@@ -304,6 +308,78 @@ TEST_P(Aead2026SerializationTest, GetPrimitiveFromKey) {
   EXPECT_THAT(*ciphertext, StartsWith(vector.aead_key->GetOutputPrefix()));
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, vector.associated_data),
               IsOkAndHolds(vector.plaintext));
+}
+
+using CordAead2026PrimitiveGetterTest = TestWithParam<NamedAeadTestVector>;
+
+INSTANTIATE_TEST_SUITE_P(
+    CordAead2026PrimitiveGetterTestSuite, CordAead2026PrimitiveGetterTest,
+    Values(NamedAeadTestVector{"AesGcm", GetAesGcmTestVector(
+                                             /*key_size_in_bytes=*/16,
+                                             AesGcmParameters::Variant::kTink)},
+           NamedAeadTestVector{"AesGcmSiv",
+                               GetAesGcmSivTestVector(
+                                   /*key_size_in_bytes=*/16,
+                                   AesGcmSivParameters::Variant::kTink)},
+           NamedAeadTestVector{"XAesGcm",
+                               GetXAesGcmTestVector(
+                                   /*salt_size_in_bytes=*/12,
+                                   XAesGcmParameters::Variant::kTink)}),
+    [](const testing::TestParamInfo<NamedAeadTestVector>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(CordAead2026PrimitiveGetterTest, GetPrimitiveFromKey) {
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+
+  const AeadTestVector& vector = GetParam().vector;
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      ConfigurationImpl::GetPrimitiveFromKey<CordAead>(config,
+                                                       *vector.aead_key);
+  ASSERT_THAT(aead, IsOk());
+
+  EXPECT_THAT((*aead)->Decrypt(absl::Cord(vector.ciphertext),
+                               absl::Cord(vector.associated_data)),
+              IsOkAndHolds(vector.plaintext));
+  absl::StatusOr<absl::Cord> ciphertext = (*aead)->Encrypt(
+      absl::Cord(vector.plaintext), absl::Cord(vector.associated_data));
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_TRUE(ciphertext->StartsWith(vector.aead_key->GetOutputPrefix()));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, absl::Cord(vector.associated_data)),
+              IsOkAndHolds(vector.plaintext));
+}
+
+TEST(Aead2026Test,
+     GetAesGcmCordAeadPrimitiveFromKeySucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+  const AeadTestVector& vector = GetAesGcmTestVector(
+      /*key_size_in_bytes=*/16, AesGcmParameters::Variant::kTink);
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<CordAead>(
+                  config, *vector.aead_key),
+              IsOk());
+}
+
+TEST(Aead2026Test,
+     GetAesGcmCordAeadPrimitiveFromKeyFailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+  const AeadTestVector& vector = GetAesGcmTestVector(
+      /*key_size_in_bytes=*/16, AesGcmParameters::Variant::kTink);
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<CordAead>(
+                  config, *vector.aead_key),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

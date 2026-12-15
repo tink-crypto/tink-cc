@@ -20,6 +20,7 @@
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
+#include "absl/status/statusor.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
@@ -34,6 +35,7 @@
 #include "tink/aead/aes_gcm_siv_key.h"
 #include "tink/aead/aes_gcm_siv_key_manager.h"
 #include "tink/aead/aes_gcm_siv_proto_serialization.h"
+#include "tink/aead/cord_aead.h"
 #include "tink/aead/cord_aead_wrapper.h"
 #include "tink/aead/internal/aes_ctr_hmac_aead_proto_serialization_impl.h"
 #include "tink/aead/internal/aes_eax_proto_serialization_impl.h"
@@ -44,8 +46,11 @@
 #include "tink/aead/subtle/create_aes_ctr_hmac_aead.h"
 #include "tink/aead/subtle/create_aes_eax_aead.h"
 #include "tink/aead/subtle/create_aes_gcm_aead.h"
+#include "tink/aead/subtle/create_aes_gcm_cord_aead.h"
 #include "tink/aead/subtle/create_aes_gcm_siv_aead.h"
+#include "tink/aead/subtle/create_aes_gcm_siv_cord_aead.h"
 #include "tink/aead/subtle/create_x_aes_gcm_aead.h"
+#include "tink/aead/subtle/create_x_aes_gcm_cord_aead.h"
 #include "tink/aead/subtle/create_xchacha20_poly1305_aead.h"
 #include "tink/aead/x_aes_gcm_key.h"
 #include "tink/aead/x_aes_gcm_key_manager.h"
@@ -55,12 +60,25 @@
 #include "tink/aead/xchacha20_poly1305_proto_serialization.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
+namespace {
+
+// Matches AesGcmKeyManager::FipsStatus(), since CordAesGcmBoringSsl::New does
+// not check FIPS compatibility directly.
+absl::StatusOr<std::unique_ptr<CordAead>> CreateAesGcmCordAeadPrimitive(
+    const AesGcmKey& key) {
+  ABSL_RETURN_IF_ERROR(
+      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
+  return subtle::CreateAesGcmCordAead(key);
+}
+
+}  // namespace
 
 absl::Status AddAead2026(Configuration& config) {
   ABSL_ASSIGN_OR_RETURN(SerializationRegistry * serialization_registry,
@@ -125,6 +143,9 @@ absl::Status AddAead2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
+  ABSL_RETURN_IF_ERROR(
+      (ConfigurationImpl::AddPrimitiveGetter<CordAead, AesGcmKey>(
+          CreateAesGcmCordAeadPrimitive, config)));
   status = ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesGcmSivKeyManager>(), config);
   if (!status.ok()) {
@@ -135,6 +156,9 @@ absl::Status AddAead2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
+  ABSL_RETURN_IF_ERROR(
+      (ConfigurationImpl::AddPrimitiveGetter<CordAead, AesGcmSivKey>(
+          subtle::CreateAesGcmSivCordAead, config)));
   status =
       ConfigurationImpl::AddKeyTypeManager(CreateXAesGcmKeyManager(), config);
   if (!status.ok()) {
@@ -145,6 +169,9 @@ absl::Status AddAead2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
+  ABSL_RETURN_IF_ERROR(
+      (ConfigurationImpl::AddPrimitiveGetter<CordAead, XAesGcmKey>(
+          subtle::CreateXAesGcmCordAead, config)));
   status = ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<XChaCha20Poly1305KeyManager>(), config);
   if (!status.ok()) {

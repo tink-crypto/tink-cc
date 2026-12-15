@@ -17,20 +17,21 @@
 #include "tink/mac/internal/chunked_mac_wrapper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "absl/memory/memory.h"
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/chunked_mac.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/internal/util.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
+#include "tink/mac/internal/full_chunked_mac_adapter.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -73,41 +74,10 @@ absl::StatusOr<std::string> ChunkedMacComputationSetWrapper::ComputeMac() {
   return absl::StrCat(tag_prefix_, *raw_tag);
 }
 
-class ChunkedMacVerificationWithPrefixType : public ChunkedMacVerification {
- public:
-  explicit ChunkedMacVerificationWithPrefixType(
-      std::unique_ptr<ChunkedMacVerification> verification,
-      OutputPrefixType output_prefix_type)
-      : verification_(std::move(verification)),
-        output_prefix_type_(output_prefix_type) {}
-
-  absl::Status Update(absl::string_view data) override;
-
-  absl::Status VerifyMac() override;
-
- private:
-  const std::unique_ptr<ChunkedMacVerification> verification_;
-  const OutputPrefixType output_prefix_type_;
-};
-
-absl::Status ChunkedMacVerificationWithPrefixType::Update(
-    absl::string_view data) {
-  return verification_->Update(data);
-}
-
-absl::Status ChunkedMacVerificationWithPrefixType::VerifyMac() {
-  if (output_prefix_type_ == OutputPrefixType::LEGACY) {
-    absl::Status append_status = verification_->Update(std::string("\x00", 1));
-    if (!append_status.ok()) return append_status;
-  }
-  return verification_->VerifyMac();
-}
-
 class ChunkedMacVerificationSetWrapper : public ChunkedMacVerification {
  public:
   explicit ChunkedMacVerificationSetWrapper(
-      std::unique_ptr<
-          std::vector<std::unique_ptr<ChunkedMacVerificationWithPrefixType>>>
+      std::unique_ptr<std::vector<std::unique_ptr<ChunkedMacVerification>>>
           verifications)
       : verifications_(std::move(verifications)) {}
 
@@ -116,8 +86,7 @@ class ChunkedMacVerificationSetWrapper : public ChunkedMacVerification {
   absl::Status VerifyMac() override;
 
  private:
-  const std::unique_ptr<
-      std::vector<std::unique_ptr<ChunkedMacVerificationWithPrefixType>>>
+  const std::unique_ptr<std::vector<std::unique_ptr<ChunkedMacVerification>>>
       verifications_;
 };
 
@@ -181,6 +150,30 @@ absl::Status Validate(PrimitiveSet<ChunkedMac>* mac_set) {
   return absl::OkStatus();
 }
 
+// Returns the full primitive for `mac_entry`, constructing a
+// `FullChunkedMacAdapter` in `full_mac_storage` if needed. The returned
+// reference may refer to `mac_entry` or `full_mac_storage`, which must both
+// outlive it.
+const ChunkedMac& GetFullPrimitive(
+    const PrimitiveSet<ChunkedMac>::Entry<ChunkedMac>& mac_entry
+        ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<FullChunkedMacAdapter>& full_mac_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  if (mac_entry.has_full_primitive()) {
+    return mac_entry.get_full_primitive();
+  }
+  if (mac_entry.get_identifier().empty()) {
+    return mac_entry.get_primitive();
+  }
+  std::string message_suffix =
+      mac_entry.get_output_prefix_type() == OutputPrefixType::LEGACY
+          ? std::string(1, CryptoFormat::kLegacyStartByte)
+          : "";
+  return full_mac_storage.emplace(&mac_entry.get_primitive(),
+                                  mac_entry.get_identifier(),
+                                  std::move(message_suffix));
+}
+
 absl::StatusOr<std::unique_ptr<ChunkedMacComputation>>
 ChunkedMacSetWrapper::CreateComputation() const {
   const PrimitiveSet<ChunkedMac>::Entry<ChunkedMac>* primary =
@@ -197,41 +190,38 @@ absl::StatusOr<std::unique_ptr<ChunkedMacVerification>>
 ChunkedMacSetWrapper::CreateVerification(absl::string_view tag) const {
   tag = internal::EnsureStringNonNull(tag);
 
-  auto verifications = std::make_unique<
-      std::vector<std::unique_ptr<ChunkedMacVerificationWithPrefixType>>>();
+  auto verifications =
+      std::make_unique<std::vector<std::unique_ptr<ChunkedMacVerification>>>();
 
-  // Create verifications for all non-RAW keys with matching identifiers by
-  // removing prefix.
+  // Create verifications for all non-RAW keys with matching identifiers.
   if (tag.length() > CryptoFormat::kNonRawPrefixSize) {
     absl::string_view key_id = tag.substr(0, CryptoFormat::kNonRawPrefixSize);
     auto primitives_result = mac_set_->get_primitives(key_id);
     if (primitives_result.ok()) {
-      absl::string_view raw_tag = tag.substr(CryptoFormat::kNonRawPrefixSize);
-      for (auto& mac_entry : *(primitives_result.value())) {
+      for (const auto& mac_entry : *(primitives_result.value())) {
+        std::optional<FullChunkedMacAdapter> full_mac_storage;
+        const ChunkedMac& verify_primitive =
+            GetFullPrimitive(*mac_entry, full_mac_storage);
         absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
-            mac_entry->get_primitive().CreateVerification(raw_tag);
+            verify_primitive.CreateVerification(tag);
         if (verification.ok()) {
-          auto verification_with_prefix =
-              std::make_unique<ChunkedMacVerificationWithPrefixType>(
-                  *std::move(verification),
-                  mac_entry->get_output_prefix_type());
-          verifications->push_back(std::move(verification_with_prefix));
+          verifications->push_back(*std::move(verification));
         }
       }
     }
   }
 
-  // Create verifications for all RAW keys by including prefix.
+  // Create verifications for all RAW keys.
   auto raw_primitives_result = mac_set_->get_raw_primitives();
   if (raw_primitives_result.ok()) {
-    for (auto& mac_entry : *(raw_primitives_result.value())) {
+    for (const auto& mac_entry : *(raw_primitives_result.value())) {
+      std::optional<FullChunkedMacAdapter> full_mac_storage;
+      const ChunkedMac& verify_primitive =
+          GetFullPrimitive(*mac_entry, full_mac_storage);
       absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
-          mac_entry->get_primitive().CreateVerification(tag);
+          verify_primitive.CreateVerification(tag);
       if (verification.ok()) {
-        auto verification_with_prefix =
-            std::make_unique<ChunkedMacVerificationWithPrefixType>(
-                *std::move(verification), mac_entry->get_output_prefix_type());
-        verifications->push_back(std::move(verification_with_prefix));
+        verifications->push_back(*std::move(verification));
       }
     }
   }

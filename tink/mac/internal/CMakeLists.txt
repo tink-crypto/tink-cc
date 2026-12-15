@@ -40,7 +40,8 @@ tink_cc_library(
     chunked_mac_wrapper.cc
     chunked_mac_wrapper.h
   DEPS
-    absl::memory
+    tink::mac::internal::full_chunked_mac_adapter
+    absl::core_headers
     absl::status
     absl::statusor
     absl::strings
@@ -49,7 +50,6 @@ tink_cc_library(
     tink::core::primitive_wrapper
     tink::internal::primitive_set
     tink::internal::util
-    tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto
 )
@@ -181,20 +181,34 @@ tink_cc_test(
   SRCS
     chunked_mac_wrapper_test.cc
   DEPS
+    tink::mac::internal::aes_cmac_test_vectors
     tink::mac::internal::chunked_mac_impl
     tink::mac::internal::chunked_mac_wrapper
+    tink::mac::internal::hmac_test_vectors
     tink::mac::internal::stateful_mac
     GTest::gmock
-    absl::memory
+    absl::absl_check
     absl::status
     absl::status_matchers
     absl::statusor
     absl::strings
+    absl::string_view
     tink::core::chunked_mac
+    tink::core::crypto_format
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::core::secret_data
+    tink::internal::fips_utils
     tink::internal::primitive_set
+    tink::mac::aes_cmac_key
+    tink::mac::aes_cmac_parameters
+    tink::mac::hmac_key
+    tink::mac::hmac_parameters
     tink::util::secret_data
-    tink::util::test_matchers
+    tink::proto::aes_cmac_cc_proto
+    tink::proto::common_cc_proto
+    tink::proto::hmac_cc_proto
     tink::proto::tink_cc_proto
 )
 

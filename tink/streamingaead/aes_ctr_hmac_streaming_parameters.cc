@@ -101,16 +101,6 @@ AesCtrHmacStreamingParameters::Builder::Build() {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Key size must be at least the derived key size.");
   }
-  // CiphertextSegmentSize > DerivedKeySize + HmacTagSize + len(Header)
-  // https://developers.google.com/tink/streaming-aead/aes_ctr_hmac_streaming#splitting_the_message
-  int min_segment_size = *derived_key_size_in_bytes_ + *tag_size_in_bytes_ + 9;
-  if (*segment_size_in_bytes_ < min_segment_size) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        absl::StrCat("Ciphertext segment size must be at least ",
-                     min_segment_size, " bytes"));
-  }
-
   if (*tag_size_in_bytes_ < 10) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Tag size is too small.");
@@ -135,6 +125,16 @@ AesCtrHmacStreamingParameters::Builder::Build() {
         absl::StatusCode::kInvalidArgument,
         absl::StrCat("Tag size is too big for given ", *hmac_hash_type_,
                      " , got ", *tag_size_in_bytes_, " bytes."));
+  }
+
+  // CiphertextSegmentSize > DerivedKeySize + HmacTagSize + len(Header)
+  // https://developers.google.com/tink/streaming-aead/aes_ctr_hmac_streaming#splitting_the_message
+  int min_segment_size = *derived_key_size_in_bytes_ + *tag_size_in_bytes_ + 9;
+  if (*segment_size_in_bytes_ < min_segment_size) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrCat("Ciphertext segment size must be at least ",
+                     min_segment_size, " bytes"));
   }
 
   return AesCtrHmacStreamingParameters(

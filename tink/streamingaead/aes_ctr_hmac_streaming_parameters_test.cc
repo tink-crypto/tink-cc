@@ -16,6 +16,7 @@
 
 #include "tink/streamingaead/aes_ctr_hmac_streaming_parameters.h"
 
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -736,6 +737,21 @@ TEST(AesCtrHmacStreamingParametersTest, DynamicCastAndTypeIndex) {
   EXPECT_THAT(DynamicCast<const AesCtrHmacStreamingParameters*>(
                   streaming_aead_parameters),
               Eq(&*parameters));
+}
+
+TEST(AesCtrHmacStreamingParametersTest, BuildWithTagSizeNearIntMaxFails) {
+  EXPECT_THAT(
+      AesCtrHmacStreamingParameters::Builder()
+          .SetKeySizeInBytes(19)
+          .SetDerivedKeySizeInBytes(16)
+          .SetHkdfHashType(AesCtrHmacStreamingParameters::HashType::kSha256)
+          .SetHmacHashType(AesCtrHmacStreamingParameters::HashType::kSha256)
+          .SetHmacTagSizeInBytes(std::numeric_limits<int>::max())
+          .SetCiphertextSegmentSizeInBytes(1024)
+          .Build()
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               HasSubstr("Tag size is too big")));
 }
 
 }  // namespace

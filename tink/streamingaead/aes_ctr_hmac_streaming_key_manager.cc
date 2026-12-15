@@ -86,6 +86,7 @@ absl::Status ValidateParams(const AesCtrHmacStreamingParams& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "hmac_params.tag_size too big");
   }
+  ABSL_RETURN_IF_ERROR(ValidateAesKeySize(params.derived_key_size()));
   int header_size = 1 + params.derived_key_size() + kNoncePrefixSizeInBytes;
   if (params.ciphertext_segment_size() <=
       header_size + params.hmac_params().tag_size()) {
@@ -96,7 +97,7 @@ absl::Status ValidateParams(const AesCtrHmacStreamingParams& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_segment_size too big");
   }
-  return ValidateAesKeySize(params.derived_key_size());
+  return absl::OkStatus();
 }
 
 }  // namespace

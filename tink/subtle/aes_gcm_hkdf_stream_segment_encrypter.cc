@@ -56,10 +56,11 @@ absl::Status Validate(const AesGcmHkdfStreamSegmentEncrypter::Params& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_offset must be non-negative");
   }
-  int header_size = 1 + params.salt.size() +
-                    AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes;
+  int64_t header_size =
+      1 + static_cast<int64_t>(params.salt.size()) +
+      AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes;
   if (params.ciphertext_segment_size <=
-      params.ciphertext_offset + header_size +
+      static_cast<int64_t>(params.ciphertext_offset) + header_size +
           AesGcmHkdfStreamSegmentEncrypter::kTagSizeInBytes) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_segment_size too small");

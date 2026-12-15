@@ -34,8 +34,8 @@
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/config/tink_fips.h"
 #include "tink/rtti.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -71,8 +71,7 @@ TEST(XChacha20Poly1305BoringSslTest, EncryptDecrypt) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  SecretData key =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256Hex));
+  SecretData key(test::HexDecodeOrDie(kKey256Hex));
   absl::StatusOr<std::unique_ptr<Aead>> aead =
       XChacha20Poly1305BoringSsl::New(key);
   ASSERT_THAT(aead, IsOk());
@@ -112,7 +111,7 @@ TEST(XChacha20Poly1305BoringSslTest, SimpleDecrypt) {
   std::string tag = test::HexDecodeOrDie("c0875924c1c7987947deafd8780acf49");
   std::string associated_data =
       test::HexDecodeOrDie("50515253c0c1c2c3c4c5c6c7");
-  SecretData key = util::SecretDataFromStringView(test::HexDecodeOrDie(
+  SecretData key(test::HexDecodeOrDie(
       "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"));
 
   absl::StatusOr<std::unique_ptr<Aead>> aead =
@@ -130,8 +129,7 @@ TEST(XChacha20Poly1305BoringSslTest, DecryptFailsIfCiphertextTooSmall) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";
   }
 
-  SecretData key =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256Hex));
+  SecretData key(test::HexDecodeOrDie(kKey256Hex));
   absl::StatusOr<std::unique_ptr<Aead>> aead =
       XChacha20Poly1305BoringSsl::New(key);
   ASSERT_THAT(aead, IsOk());
@@ -162,8 +160,7 @@ TEST(XChacha20Poly1305BoringSslTest, FailisOnFipsOnlyMode) {
     GTEST_SKIP() << "Only ran in in FIPS-only mode";
   }
 
-  SecretData key256 =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256Hex));
+  SecretData key256(test::HexDecodeOrDie(kKey256Hex));
 
   EXPECT_THAT(XChacha20Poly1305BoringSsl::New(key256).status(),
               StatusIs(absl::StatusCode::kInternal));
@@ -282,7 +279,7 @@ class XChacha20Poly1305BoringSslWycheproofTest
 
 TEST_P(XChacha20Poly1305BoringSslWycheproofTest, Decrypt) {
   internal::WycheproofTestVector test_vector = GetParam();
-  SecretData key = util::SecretDataFromStringView(test_vector.key);
+  SecretData key(test_vector.key);
   absl::StatusOr<std::unique_ptr<Aead>> cipher =
       XChacha20Poly1305BoringSsl::New(key);
   ASSERT_THAT(cipher, IsOk());

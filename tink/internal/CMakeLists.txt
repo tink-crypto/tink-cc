@@ -2082,7 +2082,7 @@ tink_cc_test(
     tink::internal::tink_proto_struct_conversions
     tink::internal::tink_proto_structs
     GTest::gmock
-    tink::util::secret_data
+    tink::core::secret_data
     tink::proto::tink_cc_proto
 )
 

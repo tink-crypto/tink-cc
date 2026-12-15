@@ -19,7 +19,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "tink/internal/tink_proto_structs.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -101,7 +101,7 @@ TEST(ToKeyDataTPTest, Works) {
   google::crypto::tink::internal::KeyDataTP key_data_tp = ToKeyDataTP(key_data);
 
   EXPECT_THAT(key_data_tp.type_url(), Eq("type_url"));
-  EXPECT_THAT(util::SecretDataAsStringView(key_data_tp.value()), Eq("value"));
+  EXPECT_THAT(key_data_tp.value().AsStringView(), Eq("value"));
   EXPECT_THAT(key_data_tp.key_material_type(),
               Eq(google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
                      kSymmetric));
@@ -116,7 +116,7 @@ TEST(ToKeyDataTPTest, WorksWithAsymmetric) {
   google::crypto::tink::internal::KeyDataTP key_data_tp = ToKeyDataTP(key_data);
 
   EXPECT_THAT(key_data_tp.type_url(), Eq("type_url_asymmetric"));
-  EXPECT_THAT(util::SecretDataAsStringView(key_data_tp.value()),
+  EXPECT_THAT(key_data_tp.value().AsStringView(),
               Eq("value_asymmetric"));
   EXPECT_THAT(key_data_tp.key_material_type(),
               Eq(google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
@@ -126,7 +126,7 @@ TEST(ToKeyDataTPTest, WorksWithAsymmetric) {
 TEST(FromKeyDataTPTest, Works) {
   google::crypto::tink::internal::KeyDataTP key_data_tp;
   key_data_tp.set_type_url("type_url");
-  key_data_tp.set_value(util::SecretDataFromStringView("value"));
+  key_data_tp.set_value(SecretData("value"));
   key_data_tp.set_key_material_type(
       google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::kSymmetric);
 
@@ -162,7 +162,7 @@ TEST(ToKeyTPTest, Works) {
   google::crypto::tink::internal::KeysetTP::KeyTP key_tp = ToKeyTP(key);
 
   EXPECT_THAT(key_tp.key_data().type_url(), Eq("type_url"));
-  EXPECT_THAT(util::SecretDataAsStringView(key_tp.key_data().value()),
+  EXPECT_THAT(key_tp.key_data().value().AsStringView(),
               Eq("value"));
   EXPECT_THAT(key_tp.key_data().key_material_type(),
               Eq(google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
@@ -177,7 +177,7 @@ TEST(ToKeyTPTest, Works) {
 TEST(ToProtoKeyTest, Works) {
   google::crypto::tink::internal::KeysetTP::KeyTP key_tp;
   key_tp.mutable_key_data()->set_type_url("type_url");
-  key_tp.mutable_key_data()->set_value(util::SecretDataFromStringView("value"));
+  key_tp.mutable_key_data()->set_value(SecretData("value"));
   key_tp.mutable_key_data()->set_key_material_type(
       google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::kSymmetric);
   key_tp.set_status(google::crypto::tink::internal::KeyStatusTypeTP::kEnabled);

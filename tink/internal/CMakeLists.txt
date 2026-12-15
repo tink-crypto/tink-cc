@@ -124,6 +124,7 @@ tink_cc_library(
     absl::any_invocable
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::synchronization
@@ -1028,6 +1029,7 @@ tink_cc_test(
     tink::internal::key_serializer
     tink::internal::parameters_parser
     tink::internal::parameters_serializer
+    tink::internal::parser_index
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization

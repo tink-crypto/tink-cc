@@ -67,7 +67,7 @@ absl::Status MutableSerializationRegistry::RegisterKeySerializer(
   return registry_.RegisterKeySerializer(serializer);
 }
 
-absl::StatusOr<std::optional<std::unique_ptr<Parameters>>>
+absl::StatusOr<std::unique_ptr<Parameters>>
 MutableSerializationRegistry::TryParseParameters(
     const Serialization& serialization) {
   absl::ReaderMutexLock lock(registry_mutex_);
@@ -88,8 +88,7 @@ MutableSerializationRegistry::ParseParametersWithLegacyFallback(
   return registry_.ParseParametersWithLegacyFallback(serialization);
 }
 
-absl::StatusOr<std::optional<std::unique_ptr<Key>>>
-MutableSerializationRegistry::TryParseKey(
+absl::StatusOr<std::unique_ptr<Key>> MutableSerializationRegistry::TryParseKey(
     const Serialization& serialization,
     std::optional<SecretKeyAccessToken> token) {
   absl::ReaderMutexLock lock(registry_mutex_);

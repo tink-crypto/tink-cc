@@ -30,7 +30,9 @@
 #include "absl/functional/any_invocable.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 #include "tink/core/key_type_manager.h"
@@ -98,10 +100,11 @@ class RegistryImpl {
   absl::Status RegisterPrimitiveWrapper(PrimitiveWrapper<P, Q>* wrapper)
       ABSL_LOCKS_EXCLUDED(maps_mutex_);
 
-  // Like `GetPrimitive`, but returns `std::nullopt` if no manager is registered
-  // for `key_data.type_url()`.
+  // Like `GetPrimitive`, returning a non-null primitive when a manager is
+  // registered for `key_data.type_url()`, `nullptr` if none is registered, or
+  // `kInternal` if the registered manager returns `nullptr`.
   template <class P>
-  absl::StatusOr<std::optional<std::unique_ptr<P>>> TryGetPrimitive(
+  absl::StatusOr<std::unique_ptr<P>> TryGetPrimitive(
       const google::crypto::tink::KeyData& key_data) const
       ABSL_LOCKS_EXCLUDED(maps_mutex_);
 
@@ -286,14 +289,20 @@ absl::StatusOr<const KeyManager<P>*> RegistryImpl::get_key_manager(
 }
 
 template <class P>
-absl::StatusOr<std::optional<std::unique_ptr<P>>> RegistryImpl::TryGetPrimitive(
+absl::StatusOr<std::unique_ptr<P>> RegistryImpl::TryGetPrimitive(
     const google::crypto::tink::KeyData& key_data) const {
   const crypto::tink::internal::KeyTypeInfoStore::Info* info =
       try_get_key_type_info(key_data.type_url());
   if (info == nullptr) {
-    return std::nullopt;
+    return nullptr;
   }
-  return info->GetPrimitive<P>(key_data);
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<P> primitive,
+                        info->GetPrimitive<P>(key_data));
+  if (primitive == nullptr) {
+    return absl::InternalError(absl::StrCat(
+        "Key manager for type '", key_data.type_url(), "' returned nullptr."));
+  }
+  return primitive;
 }
 
 template <class P>

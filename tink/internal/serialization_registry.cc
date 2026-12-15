@@ -23,6 +23,7 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/types/optional.h"
@@ -90,16 +91,24 @@ absl::Status SerializationRegistry::RegisterKeySerializer(
   return absl::OkStatus();
 }
 
-absl::StatusOr<std::optional<std::unique_ptr<Parameters>>>
+absl::StatusOr<std::unique_ptr<Parameters>>
 SerializationRegistry::TryParseParameters(
     const Serialization& serialization) const {
   ParserIndex index = ParserIndex::Create(serialization);
   auto it = parameters_parsers_.find(index);
   if (it == parameters_parsers_.end()) {
-    return std::nullopt;
+    return nullptr;
   }
 
-  return it->second->ParseParameters(serialization);
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Parameters> parameters,
+                        it->second->ParseParameters(serialization));
+  if (parameters == nullptr) {
+    return absl::InternalError(
+        absl::StrFormat("Registered parameters parser for serialization type "
+                        "%s returned nullptr.",
+                        GetTypeIndex(serialization).name()));
+  }
+  return parameters;
 }
 
 absl::StatusOr<std::unique_ptr<Parameters>>
@@ -138,17 +147,23 @@ SerializationRegistry::ParseParametersWithLegacyFallback(
   return parameters;
 }
 
-absl::StatusOr<std::optional<std::unique_ptr<Key>>>
-SerializationRegistry::TryParseKey(
+absl::StatusOr<std::unique_ptr<Key>> SerializationRegistry::TryParseKey(
     const Serialization& serialization,
     std::optional<SecretKeyAccessToken> token) const {
   ParserIndex index = ParserIndex::Create(serialization);
   auto it = key_parsers_.find(index);
   if (it == key_parsers_.end()) {
-    return std::nullopt;
+    return nullptr;
   }
 
-  return it->second->ParseKey(serialization, token);
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<Key> key,
+                        it->second->ParseKey(serialization, token));
+  if (key == nullptr) {
+    return absl::InternalError(absl::StrFormat(
+        "Registered key parser for serialization type %s returned nullptr.",
+        GetTypeIndex(serialization).name()));
+  }
+  return key;
 }
 
 absl::StatusOr<std::unique_ptr<Key>> SerializationRegistry::ParseKey(

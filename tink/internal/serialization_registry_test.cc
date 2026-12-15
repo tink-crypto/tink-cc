@@ -33,6 +33,7 @@
 #include "tink/internal/key_serializer.h"
 #include "tink/internal/parameters_parser.h"
 #include "tink/internal/parameters_serializer.h"
+#include "tink/internal/parser_index.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -57,9 +58,9 @@ using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsFalse;
+using ::testing::IsNull;
 using ::testing::IsTrue;
 using ::testing::NotNull;
-using ::testing::Optional;
 
 TEST(SerializationRegistryTest, ParseParameters) {
   SerializationRegistry registry;
@@ -886,16 +887,37 @@ TEST(SerializationRegistryTest,
 TEST(SerializationRegistryTest, TryParseParameters) {
   SerializationRegistry registry;
   EXPECT_THAT(registry.TryParseParameters(NoIdSerialization()),
-              IsOkAndHolds(Eq(std::nullopt)));
+              IsOkAndHolds(IsNull()));
 
   ParametersParserImpl<NoIdSerialization, NoIdParams> parser(kNoIdTypeUrl,
                                                              ParseNoIdParams);
   ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<Parameters>>> params =
+  absl::StatusOr<std::unique_ptr<Parameters>> params =
       registry.TryParseParameters(NoIdSerialization());
-  ASSERT_THAT(params, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT(GetTypeIndex(***params), GetStaticTypeIndex<NoIdParams>());
+  ASSERT_THAT(params, IsOkAndHolds(NotNull()));
+  EXPECT_THAT(GetTypeIndex(**params), GetStaticTypeIndex<NoIdParams>());
+}
+
+TEST(SerializationRegistryTest, TryParseParametersReturnsNull) {
+  class NullParametersParser : public ParametersParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Parameters>> ParseParameters(
+        const Serialization&) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return kNoIdTypeUrl; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<NoIdSerialization>(kNoIdTypeUrl);
+    }
+  };
+
+  SerializationRegistry registry;
+  NullParametersParser parser;
+  ASSERT_THAT(registry.RegisterParametersParser(&parser), IsOk());
+
+  EXPECT_THAT(registry.TryParseParameters(NoIdSerialization()),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
 TEST(SerializationRegistryTest, TryParseParametersPropagatesParserNotFound) {
@@ -920,17 +942,16 @@ TEST(SerializationRegistryTest, TryParseParametersPropagatesParserNotFound) {
 TEST(SerializationRegistryTest, TrySerializeParameters) {
   SerializationRegistry registry;
   EXPECT_THAT(registry.TrySerializeParameters<NoIdSerialization>(NoIdParams()),
-              IsOkAndHolds(Eq(std::nullopt)));
+              IsOkAndHolds(IsNull()));
 
   ParametersSerializerImpl<NoIdParams, NoIdSerialization> serializer(
       kNoIdTypeUrl, SerializeNoIdParams);
   ASSERT_THAT(registry.RegisterParametersSerializer(&serializer), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<NoIdSerialization>>>
-      serialization =
-          registry.TrySerializeParameters<NoIdSerialization>(NoIdParams());
-  ASSERT_THAT(serialization, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT((**serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
+  absl::StatusOr<std::unique_ptr<NoIdSerialization>> serialization =
+      registry.TrySerializeParameters<NoIdSerialization>(NoIdParams());
+  ASSERT_THAT(serialization, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
 }
 
 TEST(SerializationRegistryTest, TrySerializeParametersReturnsWrongType) {
@@ -994,15 +1015,15 @@ TEST(SerializationRegistryTest, TryParseKey) {
   SerializationRegistry registry;
   EXPECT_THAT(
       registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
-      IsOkAndHolds(Eq(std::nullopt)));
+      IsOkAndHolds(IsNull()));
 
   KeyParserImpl<NoIdSerialization, NoIdKey> parser(kNoIdTypeUrl, ParseNoIdKey);
   ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<Key>>> key =
+  absl::StatusOr<std::unique_ptr<Key>> key =
       registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get());
-  ASSERT_THAT(key, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT(GetTypeIndex(***key), GetStaticTypeIndex<NoIdKey>());
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT(GetTypeIndex(**key), GetStaticTypeIndex<NoIdKey>());
 }
 
 TEST(SerializationRegistryTest, TryParseKeyNoSecretAccess) {
@@ -1010,10 +1031,10 @@ TEST(SerializationRegistryTest, TryParseKeyNoSecretAccess) {
   KeyParserImpl<NoIdSerialization, NoIdKey> parser(kNoIdTypeUrl, ParseNoIdKey);
   ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<Key>>> key =
+  absl::StatusOr<std::unique_ptr<Key>> key =
       registry.TryParseKey(NoIdSerialization(), std::nullopt);
-  ASSERT_THAT(key, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT(GetTypeIndex(***key), GetStaticTypeIndex<NoIdKey>());
+  ASSERT_THAT(key, IsOkAndHolds(NotNull()));
+  EXPECT_THAT(GetTypeIndex(**key), GetStaticTypeIndex<NoIdKey>());
 }
 
 TEST(SerializationRegistryTest, TryParseKeyForwardsSecretAccessToken) {
@@ -1032,9 +1053,32 @@ TEST(SerializationRegistryTest, TryParseKeyForwardsSecretAccessToken) {
 
   EXPECT_THAT(
       registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
-      IsOkAndHolds(Optional(NotNull())));
+      IsOkAndHolds(NotNull()));
   EXPECT_THAT(registry.TryParseKey(NoIdSerialization(), std::nullopt),
               StatusIs(absl::StatusCode::kPermissionDenied));
+}
+
+TEST(SerializationRegistryTest, TryParseKeyReturnsNull) {
+  class NullKeyParser : public KeyParser {
+   public:
+    absl::StatusOr<std::unique_ptr<Key>> ParseKey(
+        const Serialization&,
+        absl::optional<SecretKeyAccessToken>) const override {
+      return nullptr;
+    }
+    absl::string_view ObjectIdentifier() const override { return kNoIdTypeUrl; }
+    ParserIndex Index() const override {
+      return ParserIndex::Create<NoIdSerialization>(kNoIdTypeUrl);
+    }
+  };
+
+  SerializationRegistry registry;
+  NullKeyParser parser;
+  ASSERT_THAT(registry.RegisterKeyParser(&parser), IsOk());
+
+  EXPECT_THAT(
+      registry.TryParseKey(NoIdSerialization(), InsecureSecretKeyAccess::Get()),
+      StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
 TEST(SerializationRegistryTest, TryParseKeyPropagatesParserNotFound) {
@@ -1066,16 +1110,16 @@ TEST(SerializationRegistryTest, TrySerializeKey) {
   SerializationRegistry registry;
   EXPECT_THAT(registry.TrySerializeKey<NoIdSerialization>(
                   NoIdKey(), InsecureSecretKeyAccess::Get()),
-              IsOkAndHolds(Eq(std::nullopt)));
+              IsOkAndHolds(IsNull()));
 
   KeySerializerImpl<NoIdKey, NoIdSerialization> serializer(SerializeNoIdKey);
   ASSERT_THAT(registry.RegisterKeySerializer(&serializer), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<NoIdSerialization>>>
-      serialization = registry.TrySerializeKey<NoIdSerialization>(
+  absl::StatusOr<std::unique_ptr<NoIdSerialization>> serialization =
+      registry.TrySerializeKey<NoIdSerialization>(
           NoIdKey(), InsecureSecretKeyAccess::Get());
-  ASSERT_THAT(serialization, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT((**serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
+  ASSERT_THAT(serialization, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
 }
 
 TEST(SerializationRegistryTest, TrySerializeKeyReturnsWrongType) {
@@ -1131,11 +1175,10 @@ TEST(SerializationRegistryTest, TrySerializeKeyNoSecretAccess) {
   KeySerializerImpl<NoIdKey, NoIdSerialization> serializer(SerializeNoIdKey);
   ASSERT_THAT(registry.RegisterKeySerializer(&serializer), IsOk());
 
-  absl::StatusOr<std::optional<std::unique_ptr<NoIdSerialization>>>
-      serialization =
-          registry.TrySerializeKey<NoIdSerialization>(NoIdKey(), std::nullopt);
-  ASSERT_THAT(serialization, IsOkAndHolds(Optional(NotNull())));
-  EXPECT_THAT((**serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
+  absl::StatusOr<std::unique_ptr<NoIdSerialization>> serialization =
+      registry.TrySerializeKey<NoIdSerialization>(NoIdKey(), std::nullopt);
+  ASSERT_THAT(serialization, IsOkAndHolds(NotNull()));
+  EXPECT_THAT((*serialization)->ObjectIdentifier(), Eq(kNoIdTypeUrl));
 }
 
 TEST(SerializationRegistryTest, TrySerializeKeyForwardsSecretAccessToken) {
@@ -1152,7 +1195,7 @@ TEST(SerializationRegistryTest, TrySerializeKeyForwardsSecretAccessToken) {
 
   EXPECT_THAT(registry.TrySerializeKey<NoIdSerialization>(
                   NoIdKey(), InsecureSecretKeyAccess::Get()),
-              IsOkAndHolds(Optional(NotNull())));
+              IsOkAndHolds(NotNull()));
   EXPECT_THAT(
       registry.TrySerializeKey<NoIdSerialization>(NoIdKey(), std::nullopt),
       StatusIs(absl::StatusCode::kPermissionDenied));

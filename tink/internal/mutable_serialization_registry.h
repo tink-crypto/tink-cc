@@ -68,9 +68,10 @@ class MutableSerializationRegistry {
   absl::Status RegisterKeySerializer(KeySerializer* serializer)
       ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
-  // Parses `serialization` into a `Parameters` instance, or returns
-  // `std::nullopt` if no parameters parser is registered for `serialization`.
-  absl::StatusOr<std::optional<std::unique_ptr<Parameters>>> TryParseParameters(
+  // Parses `serialization` into a non-null `Parameters` instance, or returns
+  // `nullptr` if no parameters parser is registered for `serialization`.
+  // Returns `kInternal` if the registered parser returns `nullptr`.
+  absl::StatusOr<std::unique_ptr<Parameters>> TryParseParameters(
       const Serialization& serialization) ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
   // Parses `serialization` into a `Parameters` instance.
@@ -82,12 +83,13 @@ class MutableSerializationRegistry {
   absl::StatusOr<std::unique_ptr<Parameters>> ParseParametersWithLegacyFallback(
       const Serialization& serialization) ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
-  // Serializes `parameters` into a `SerializationT` instance, or returns
-  // `std::nullopt` if no parameters serializer is registered for `parameters`.
+  // Serializes `parameters` into a non-null `SerializationT` instance, or
+  // returns `nullptr` if no parameters serializer is registered for
+  // `parameters`. Returns `kInternal` if the registered serializer returns
+  // `nullptr` or the wrong type.
   template <typename SerializationT>
-  absl::StatusOr<std::optional<std::unique_ptr<SerializationT>>>
-  TrySerializeParameters(const Parameters& parameters)
-      ABSL_LOCKS_EXCLUDED(registry_mutex_) {
+  absl::StatusOr<std::unique_ptr<SerializationT>> TrySerializeParameters(
+      const Parameters& parameters) ABSL_LOCKS_EXCLUDED(registry_mutex_) {
     absl::ReaderMutexLock lock(registry_mutex_);
     return registry_.TrySerializeParameters<SerializationT>(parameters);
   }
@@ -100,9 +102,10 @@ class MutableSerializationRegistry {
     return registry_.SerializeParameters<SerializationT>(parameters);
   }
 
-  // Parses `serialization` into a `Key` instance, or returns `std::nullopt` if
-  // no key parser is registered for `serialization`.
-  absl::StatusOr<std::optional<std::unique_ptr<Key>>> TryParseKey(
+  // Parses `serialization` into a non-null `Key` instance, or returns `nullptr`
+  // if no key parser is registered for `serialization`. Returns `kInternal` if
+  // the registered parser returns `nullptr`.
+  absl::StatusOr<std::unique_ptr<Key>> TryParseKey(
       const Serialization& serialization,
       std::optional<SecretKeyAccessToken> token)
       ABSL_LOCKS_EXCLUDED(registry_mutex_);
@@ -119,11 +122,12 @@ class MutableSerializationRegistry {
       const Serialization& serialization, SecretKeyAccessToken token)
       ABSL_LOCKS_EXCLUDED(registry_mutex_);
 
-  // Serializes `key` into a `SerializationT` instance, or returns
-  // `std::nullopt` if no key serializer is registered for `key`.
+  // Serializes `key` into a non-null `SerializationT` instance, or returns
+  // `nullptr` if no key serializer is registered for `key`. Returns `kInternal`
+  // if the registered serializer returns `nullptr` or the wrong type.
   template <typename SerializationT>
-  absl::StatusOr<std::optional<std::unique_ptr<SerializationT>>>
-  TrySerializeKey(const Key& key, std::optional<SecretKeyAccessToken> token)
+  absl::StatusOr<std::unique_ptr<SerializationT>> TrySerializeKey(
+      const Key& key, std::optional<SecretKeyAccessToken> token)
       ABSL_LOCKS_EXCLUDED(registry_mutex_) {
     absl::ReaderMutexLock lock(registry_mutex_);
     return registry_.TrySerializeKey<SerializationT>(key, token);

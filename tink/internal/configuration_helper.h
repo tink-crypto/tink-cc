@@ -36,14 +36,14 @@ template <class P, class K>
 using PrimitiveGetterFn =
     absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const K&) const>;
 
-// Like `PrimitiveGetterFn`, but returns `std::nullopt` when no primitive
-// getter is registered for the given `(P, K)` pair rather than a `kNotFound`
-// status, so errors returned by a registered getter are never confused with a
-// missing registration.
+// Like `PrimitiveGetterFn`, but returns `nullptr` when no primitive getter is
+// registered for the given `(P, K)` pair rather than a `kNotFound` status, so
+// errors returned by a registered getter are never confused with a missing
+// registration. When a getter is registered, implementations must reject a
+// `nullptr` return value with `kInternal`.
 template <class P, class K>
 using TryPrimitiveGetterFn =
-    absl::AnyInvocable<absl::StatusOr<std::optional<std::unique_ptr<P>>>(
-        const K&) const>;
+    absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const K&) const>;
 
 // A type-erased form of `PrimitiveGetterFn`, with `void*` replacing
 // references/unique pointers to specific types.

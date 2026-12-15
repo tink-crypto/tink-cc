@@ -961,7 +961,6 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     GTest::gmock
     absl::status
     absl::status_matchers

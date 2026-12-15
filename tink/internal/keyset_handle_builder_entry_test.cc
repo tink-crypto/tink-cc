@@ -42,7 +42,6 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -65,14 +64,13 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::KeyData;
 using ::google::crypto::tink::Keyset;
 using ::google::crypto::tink::KeyStatusType;
 using ::google::crypto::tink::OutputPrefixType;
 using ::google::crypto::tink::TestOnlyKey;
 using ::google::crypto::tink::TestOnlyKeyFormat;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::IsFalse;
 using ::testing::IsTrue;
@@ -81,6 +79,9 @@ using ::testing::Test;
 using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 absl::StatusOr<LegacyProtoParameters> CreateLegacyProtoParameters(
     OutputPrefixType output_prefix_type = OutputPrefixType::TINK) {

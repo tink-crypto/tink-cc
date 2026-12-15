@@ -969,7 +969,6 @@ cc_test(
         ":proto_key_serialization",
         ":proto_parameters_serialization",
         ":serialization_registry",
-        ":tink_proto_structs",
         "//proto:test_only_key_cc_proto",
         "//proto:tink_cc_proto",
         "//proto:tink_cc_tinkpb",

@@ -18,12 +18,14 @@
 #define TINK_INTERNAL_CONFIGURATION_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <typeindex>
 #include <utility>
 
 #include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
@@ -163,9 +165,14 @@ class ConfigurationImpl {
                                                      /*new_key_allowed=*/true);
   }
 
+  // Looks up the primitive getter for `(P, type(key))` in `config` and invokes
+  // it. Returns `std::nullopt` if no getter is registered,
+  // `kFailedPrecondition` if `config` is in global registry mode, or the
+  // getter's status if the getter was registered and failed.
   template <class P>
-  static absl::StatusOr<std::unique_ptr<P>> GetPrimitiveFromKey(
-      const crypto::tink::Configuration& config, const Key& key) {
+  static absl::StatusOr<std::optional<std::unique_ptr<P>>>
+  TryGetPrimitiveFromKey(const crypto::tink::Configuration& config,
+                         const Key& key) {
     if (config.global_registry_mode_) {
       return absl::Status(absl::StatusCode::kFailedPrecondition,
                           kConfigurationImplErr);
@@ -174,20 +181,28 @@ class ConfigurationImpl {
         config.primitive_getter_fn_map_.find(std::tuple<TypeIndex, TypeIndex>(
             GetStaticTypeIndex<P>(), GetTypeIndex(key)));
     if (it == config.primitive_getter_fn_map_.end()) {
+      return std::nullopt;
+    }
+    const TypeErasedPrimitiveGetterFn& fn = it->second;
+    ABSL_ASSIGN_OR_RETURN(void* value, fn(reinterpret_cast<const void*>(&key)));
+    auto* p = reinterpret_cast<P*>(value);
+    // Restore the pointer ownership that was "released" when converting to a
+    // `void*`.
+    return std::unique_ptr<P>(p);
+  }
+
+  template <class P>
+  static absl::StatusOr<std::unique_ptr<P>> GetPrimitiveFromKey(
+      const crypto::tink::Configuration& config, const Key& key) {
+    ABSL_ASSIGN_OR_RETURN(std::optional<std::unique_ptr<P>> primitive,
+                          TryGetPrimitiveFromKey<P>(config, key));
+    if (!primitive.has_value()) {
       return absl::Status(
           absl::StatusCode::kNotFound,
           absl::StrCat("Primitive getter for (", GetStaticTypeIndex<P>().name(),
                        ",", GetTypeIndex(key).name(), ") not found."));
     }
-    const TypeErasedPrimitiveGetterFn& fn = it->second;
-    absl::StatusOr<void*> value = fn(reinterpret_cast<const void*>(&key));
-    if (!value.ok()) {
-      return value.status();
-    }
-    auto* p = reinterpret_cast<P*>(*value);
-    // Restore the pointer ownership that was "released" when converting to a
-    // `void*`.
-    return std::unique_ptr<P>(p);
+    return *std::move(primitive);
   }
 
   static absl::StatusOr<const crypto::tink::internal::KeyTypeInfoStore*>

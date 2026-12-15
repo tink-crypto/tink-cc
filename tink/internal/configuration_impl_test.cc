@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -80,6 +81,7 @@ using ::google::crypto::tink::RsaSsaPssParams;
 using ::google::crypto::tink::RsaSsaPssPrivateKey;
 using ::google::crypto::tink::RsaSsaPssPublicKey;
 using ::testing::Eq;
+using ::testing::HasSubstr;
 using ::testing::Pointee;
 
 class FakePrimitive {
@@ -918,6 +920,83 @@ TEST(ConfigurationImplFakeWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
         FakeFullPrimitiveWrapper().Wrap(std::move(primitive_set)).status(),
         StatusIs(absl::StatusCode::kInvalidArgument));
   }
+}
+
+absl::StatusOr<TestOnlySymmetricKey> CreateNoPrefixTestOnlySymmetricKey() {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kNoPrefix);
+  if (!params.ok()) {
+    return params.status();
+  }
+  return TestOnlySymmetricKey::Create(
+      *params,
+      RestrictedData("0123456789abcdef", InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
+TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyUnregisteredReturnsNullopt) {
+  absl::StatusOr<TestOnlySymmetricKey> key =
+      CreateNoPrefixTestOnlySymmetricKey();
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  EXPECT_THAT(
+      ConfigurationImpl::TryGetPrimitiveFromKey<FakePrimitive>(config, *key),
+      IsOkAndHolds(Eq(std::nullopt)));
+}
+
+TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyRegisteredReturnsPrimitive) {
+  absl::StatusOr<TestOnlySymmetricKey> key =
+      CreateNoPrefixTestOnlySymmetricKey();
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  [](const TestOnlySymmetricKey&) {
+                    return std::make_unique<FakePrimitive>("from key");
+                  },
+                  config)),
+              IsOk());
+
+  absl::StatusOr<std::optional<std::unique_ptr<FakePrimitive>>> primitive =
+      ConfigurationImpl::TryGetPrimitiveFromKey<FakePrimitive>(config, *key);
+  ASSERT_THAT(primitive, IsOk());
+  ASSERT_TRUE(primitive->has_value());
+  ASSERT_NE(**primitive, nullptr);
+  EXPECT_EQ((**primitive)->get(), "from key");
+}
+
+TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyPropagatesNotFound) {
+  absl::StatusOr<TestOnlySymmetricKey> key =
+      CreateNoPrefixTestOnlySymmetricKey();
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  [](const TestOnlySymmetricKey&)
+                      -> absl::StatusOr<std::unique_ptr<FakePrimitive>> {
+                    return absl::NotFoundError("dependency missing");
+                  },
+                  config)),
+              IsOk());
+
+  EXPECT_THAT(
+      ConfigurationImpl::TryGetPrimitiveFromKey<FakePrimitive>(config, *key),
+      StatusIs(absl::StatusCode::kNotFound, HasSubstr("dependency missing")));
+}
+
+TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyInGlobalRegistryModeFails) {
+  absl::StatusOr<TestOnlySymmetricKey> key =
+      CreateNoPrefixTestOnlySymmetricKey();
+  ASSERT_THAT(key, IsOk());
+
+  Configuration global_config;
+  ASSERT_THAT(ConfigurationImpl::SetGlobalRegistryMode(global_config), IsOk());
+  EXPECT_THAT(ConfigurationImpl::TryGetPrimitiveFromKey<FakePrimitive>(
+                  global_config, *key),
+              StatusIs(absl::StatusCode::kFailedPrecondition));
 }
 
 }  // namespace

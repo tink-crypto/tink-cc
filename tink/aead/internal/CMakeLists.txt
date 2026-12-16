@@ -1507,7 +1507,6 @@ tink_cc_library(
   DEPS
     tink::aead::internal::zero_copy_aead
     absl::absl_check
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -1554,6 +1553,8 @@ tink_cc_test(
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::aes_ctr_boringssl
     tink::subtle::common_enums
     tink::subtle::encrypt_then_authenticate

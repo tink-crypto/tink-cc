@@ -1530,7 +1530,6 @@ cc_library(
         "//tink/internal:util",
         "//tink/subtle:random",
         "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
@@ -1544,6 +1543,7 @@ cc_library(
 cc_test(
     name = "zero_copy_aes_ctr_hmac_boringssl_test",
     srcs = ["zero_copy_aes_ctr_hmac_boringssl_test.cc"],
+    tags = ["fips"],
     deps = [
         ":zero_copy_aead",
         ":zero_copy_aes_ctr_hmac_boringssl",
@@ -1558,6 +1558,8 @@ cc_test(
         "//tink/aead:aes_ctr_hmac_aead_parameters",
         "//tink/aead/internal/testing:aead_test_vector",
         "//tink/aead/internal/testing:aes_ctr_hmac_aead_test_vectors",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "//tink/subtle:aes_ctr_boringssl",
         "//tink/subtle:common_enums",
         "//tink/subtle:encrypt_then_authenticate",

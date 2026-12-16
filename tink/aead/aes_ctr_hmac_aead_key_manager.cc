@@ -136,7 +136,7 @@ AesCtrHmacAeadKeyManager::AeadFactory::Create(
   }
 
   absl::StatusOr<std::unique_ptr<internal::ZeroCopyAead>> zero_copy_aead =
-      internal::ZeroCopyAesCtrHmacBoringSsl::New(*aead_key);
+      internal::NewZeroCopyAesCtrHmacBoringSsl(*aead_key);
   if (!zero_copy_aead.ok()) {
     return zero_copy_aead.status();
   }

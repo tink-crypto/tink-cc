@@ -34,7 +34,7 @@ namespace subtle {
 absl::StatusOr<std::unique_ptr<Aead>> CreateAesCtrHmacAead(
     const AesCtrHmacAeadKey& key) {
   ABSL_ASSIGN_OR_RETURN(std::unique_ptr<internal::ZeroCopyAead> zero_copy_aead,
-                        internal::ZeroCopyAesCtrHmacBoringSsl::New(key));
+                        internal::NewZeroCopyAesCtrHmacBoringSsl(key));
   return std::make_unique<internal::AeadFromZeroCopy>(
       std::move(zero_copy_aead));
 }

@@ -25,7 +25,6 @@
 #include <utility>
 
 #include "absl/log/absl_check.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -89,72 +88,40 @@ absl::StatusOr<const EVP_MD*> EvpMdFromHashType(
   }
 }
 
-}  // namespace
+class ZeroCopyAesCtrHmacBoringSsl final : public ZeroCopyAead {
+ public:
+  static constexpr FipsCompatibility kFipsStatus =
+      FipsCompatibility::kRequiresBoringCrypto;
 
-absl::StatusOr<std::unique_ptr<ZeroCopyAead>> ZeroCopyAesCtrHmacBoringSsl::New(
-    const AesCtrHmacAeadKey& key) {
-  ABSL_RETURN_IF_ERROR(
-      internal::CheckFipsCompatibility<ZeroCopyAesCtrHmacBoringSsl>());
+  ZeroCopyAesCtrHmacBoringSsl(
+      internal::SslUniquePtr<EVP_CIPHER_CTX> base_aes_ctx,
+      internal::SslUniquePtr<HMAC_CTX> base_hmac_ctx, int iv_size, int tag_size,
+      absl::string_view output_prefix)
+      : base_aes_ctx_(std::move(base_aes_ctx)),
+        base_hmac_ctx_(std::move(base_hmac_ctx)),
+        iv_size_(iv_size),
+        tag_size_(tag_size),
+        output_prefix_(output_prefix) {}
 
-  const SecretData& aes_key = key.GetAesKeyBytes(GetPartialKeyAccess())
-                                  .Get(InsecureSecretKeyAccess::Get());
-  int iv_size = key.GetParameters().GetIvSizeInBytes();
-  if (iv_size < kMinIvSizeInBytes || iv_size > internal::AesBlockSize()) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        absl::StrCat("Invalid IV size: ", iv_size,
-                     " bytes; must be between 12 and 16 bytes"));
-  }
-  ABSL_ASSIGN_OR_RETURN(const EVP_CIPHER* cipher,
-                        internal::GetAesCtrCipherForKeySize(aes_key.size()));
+  int64_t MaxEncryptionSize(int64_t plaintext_size) const override;
 
-  const SecretData& hmac_key = key.GetHmacKeyBytes(GetPartialKeyAccess())
-                                   .Get(InsecureSecretKeyAccess::Get());
-  if (hmac_key.size() < kMinHmacKeySizeInBytes) {
-    return absl::Status(absl::StatusCode::kInvalidArgument,
-                        "Invalid HMAC key size: must be at least 16 bytes");
-  }
-  ABSL_ASSIGN_OR_RETURN(const EVP_MD* md,
-                        EvpMdFromHashType(key.GetParameters().GetHashType()));
-  int tag_size = key.GetParameters().GetTagSizeInBytes();
-  if (tag_size < kMinTagSizeInBytes ||
-      static_cast<size_t>(tag_size) > EVP_MD_size(md)) {
-    return absl::Status(absl::StatusCode::kInvalidArgument,
-                        "Invalid HMAC tag size");
-  }
+  absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
 
-  internal::SslUniquePtr<EVP_CIPHER_CTX> base_aes_ctx(EVP_CIPHER_CTX_new());
-  if (base_aes_ctx == nullptr) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        "Failed to allocate EVP_CIPHER_CTX");
-  }
-  internal::SslUniquePtr<HMAC_CTX> base_hmac_ctx(HMAC_CTX_new());
-  if (base_hmac_ctx == nullptr) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        "Failed to allocate HMAC_CTX");
-  }
+  int64_t MaxDecryptionSize(int64_t ciphertext_size) const override;
 
-  absl::Status init_status =
-      internal::CallWithCoreDumpProtection([&]() -> absl::Status {
-        if (EVP_CipherInit_ex(base_aes_ctx.get(), cipher, /*impl=*/nullptr,
-                              aes_key.data(), /*iv=*/nullptr,
-                              /*enc=*/1) != 1) {
-          return absl::Status(absl::StatusCode::kInternal,
-                              "Failed to initialize EVP_CIPHER_CTX");
-        }
-        if (HMAC_Init_ex(base_hmac_ctx.get(), hmac_key.data(), hmac_key.size(),
-                         md, /*impl=*/nullptr) != 1) {
-          return absl::Status(absl::StatusCode::kInternal,
-                              "Failed to initialize HMAC_CTX");
-        }
-        return absl::OkStatus();
-      });
-  ABSL_RETURN_IF_ERROR(init_status);
+  absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
 
-  return absl::WrapUnique(new ZeroCopyAesCtrHmacBoringSsl(
-      std::move(base_aes_ctx), std::move(base_hmac_ctx), iv_size, tag_size,
-      key.GetOutputPrefix()));
-}
+ private:
+  const internal::SslUniquePtr<EVP_CIPHER_CTX> base_aes_ctx_;
+  const internal::SslUniquePtr<HMAC_CTX> base_hmac_ctx_;
+  const int iv_size_;
+  const int tag_size_;
+  const std::string output_prefix_;
+};
 
 int64_t ZeroCopyAesCtrHmacBoringSsl::MaxEncryptionSize(
     int64_t plaintext_size) const {
@@ -415,6 +382,73 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
 
   internal::DfsanClearLabel(buffer.data(), raw_ciphertext.size());
   return raw_ciphertext.size();
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<ZeroCopyAead>> NewZeroCopyAesCtrHmacBoringSsl(
+    const AesCtrHmacAeadKey& key) {
+  ABSL_RETURN_IF_ERROR(
+      internal::CheckFipsCompatibility<ZeroCopyAesCtrHmacBoringSsl>());
+
+  const SecretData& aes_key = key.GetAesKeyBytes(GetPartialKeyAccess())
+                                  .Get(InsecureSecretKeyAccess::Get());
+  int iv_size = key.GetParameters().GetIvSizeInBytes();
+  if (iv_size < kMinIvSizeInBytes || iv_size > internal::AesBlockSize()) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrCat("Invalid IV size: ", iv_size,
+                     " bytes; must be between 12 and 16 bytes"));
+  }
+  ABSL_ASSIGN_OR_RETURN(const EVP_CIPHER* cipher,
+                        internal::GetAesCtrCipherForKeySize(aes_key.size()));
+
+  const SecretData& hmac_key = key.GetHmacKeyBytes(GetPartialKeyAccess())
+                                   .Get(InsecureSecretKeyAccess::Get());
+  if (hmac_key.size() < kMinHmacKeySizeInBytes) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Invalid HMAC key size: must be at least 16 bytes");
+  }
+  ABSL_ASSIGN_OR_RETURN(const EVP_MD* md,
+                        EvpMdFromHashType(key.GetParameters().GetHashType()));
+  int tag_size = key.GetParameters().GetTagSizeInBytes();
+  if (tag_size < kMinTagSizeInBytes ||
+      static_cast<size_t>(tag_size) > EVP_MD_size(md)) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Invalid HMAC tag size");
+  }
+
+  internal::SslUniquePtr<EVP_CIPHER_CTX> base_aes_ctx(EVP_CIPHER_CTX_new());
+  if (base_aes_ctx == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Failed to allocate EVP_CIPHER_CTX");
+  }
+  internal::SslUniquePtr<HMAC_CTX> base_hmac_ctx(HMAC_CTX_new());
+  if (base_hmac_ctx == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Failed to allocate HMAC_CTX");
+  }
+
+  absl::Status init_status =
+      internal::CallWithCoreDumpProtection([&]() -> absl::Status {
+        if (EVP_CipherInit_ex(base_aes_ctx.get(), cipher, /*engine=*/nullptr,
+                              aes_key.data(), /*iv=*/nullptr,
+                              /*enc=*/1) != 1) {
+          return absl::Status(absl::StatusCode::kInternal,
+                              "Failed to initialize EVP_CIPHER_CTX");
+        }
+        if (HMAC_Init_ex(base_hmac_ctx.get(), hmac_key.data(), hmac_key.size(),
+                         md, /*impl=*/nullptr) != 1) {
+          return absl::Status(absl::StatusCode::kInternal,
+                              "Failed to initialize HMAC_CTX");
+        }
+        return absl::OkStatus();
+      });
+  ABSL_RETURN_IF_ERROR(init_status);
+
+  return std::make_unique<ZeroCopyAesCtrHmacBoringSsl>(
+      std::move(base_aes_ctx), std::move(base_hmac_ctx), iv_size, tag_size,
+      key.GetOutputPrefix());
 }
 
 }  // namespace internal

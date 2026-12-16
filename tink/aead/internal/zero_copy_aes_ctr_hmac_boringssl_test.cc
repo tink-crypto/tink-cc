@@ -40,6 +40,8 @@
 #include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/mac.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
@@ -110,6 +112,9 @@ absl::StatusOr<AesCtrHmacAeadKey> CreateTestKey(
 class ZeroCopyAesCtrHmacBoringSslTest : public testing::Test {
  protected:
   void SetUp() override {
+    if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
     std::string aes_key = test::HexDecodeOrDie(kAesKey128Hex);
     std::string hmac_key = test::HexDecodeOrDie(kHmacKeyHex);
     absl::StatusOr<AesCtrHmacAeadKey> key = CreateTestKey(
@@ -117,7 +122,7 @@ class ZeroCopyAesCtrHmacBoringSslTest : public testing::Test {
         AesCtrHmacAeadParameters::HashType::kSha256, kTagSizeInBytes);
     ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyAesCtrHmacBoringSsl::New(*key);
+        NewZeroCopyAesCtrHmacBoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -173,7 +178,7 @@ TEST_F(ZeroCopyAesCtrHmacBoringSslTest, EncryptDecryptVariousSizesAndPrefixes) {
                       kTagSizeInBytes, tc.variant, tc.id_requirement);
     ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyAesCtrHmacBoringSsl::New(*key);
+        NewZeroCopyAesCtrHmacBoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
 
     for (size_t pt_size : {0, 1, 15, 16, 17, 1024, 16384}) {
@@ -217,7 +222,7 @@ TEST_F(ZeroCopyAesCtrHmacBoringSslTest, EncryptProducesDistinctRandomIvs) {
       AesCtrHmacAeadParameters::Variant::kTink, 0xaabbccdd);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+      NewZeroCopyAesCtrHmacBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string ct1((*cipher)->MaxEncryptionSize(kMessage.size()), '\0');
@@ -251,7 +256,7 @@ TEST_F(ZeroCopyAesCtrHmacBoringSslTest, TamperingFailsAndZeroesOutputBuffer) {
       AesCtrHmacAeadParameters::Variant::kTink, 0x11223344);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+      NewZeroCopyAesCtrHmacBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string ct((*cipher)->MaxEncryptionSize(kMessage.size()), '\0');
@@ -378,7 +383,14 @@ struct AesCtrHmacEquivalenceTestParams {
 };
 
 class ZeroCopyAesCtrHmacBoringSslEquivalenceTest
-    : public testing::TestWithParam<AesCtrHmacEquivalenceTestParams> {};
+    : public testing::TestWithParam<AesCtrHmacEquivalenceTestParams> {
+ protected:
+  void SetUp() override {
+    if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
+  }
+};
 
 TEST_P(ZeroCopyAesCtrHmacBoringSslEquivalenceTest,
        BidirectionalEquivalenceWithEncryptThenAuthenticate) {
@@ -393,7 +405,7 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslEquivalenceTest,
                     params.tag_size);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zc_aead =
-      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+      NewZeroCopyAesCtrHmacBoringSsl(*key);
   ASSERT_THAT(zc_aead, IsOk());
 
   absl::StatusOr<std::unique_ptr<subtle::IndCpaCipher>> ind_cpa =
@@ -470,16 +482,19 @@ INSTANTIATE_TEST_SUITE_P(ZeroCopyAesCtrHmacBoringSslEquivalenceTests,
                          testing::ValuesIn(GetEquivalenceTestParams()));
 
 TEST(ZeroCopyAesCtrHmacBoringSslValidationTest, InvalidParametersFail) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   std::string valid_aes_16 = subtle::Random::GetRandomBytes(16);
   std::string valid_hmac_32 = subtle::Random::GetRandomBytes(32);
 
   // 24-byte AES key is allowed by AesCtrHmacAeadParameters, but rejected by
-  // BoringSSL ZeroCopyAesCtrHmacBoringSsl::New.
+  // BoringSSL NewZeroCopyAesCtrHmacBoringSsl.
   absl::StatusOr<AesCtrHmacAeadKey> key_24 =
       CreateTestKey(subtle::Random::GetRandomBytes(24), 12, valid_hmac_32,
                     AesCtrHmacAeadParameters::HashType::kSha256, 16);
   ASSERT_THAT(key_24, IsOk());
-  EXPECT_THAT(ZeroCopyAesCtrHmacBoringSsl::New(*key_24).status(),
+  EXPECT_THAT(NewZeroCopyAesCtrHmacBoringSsl(*key_24).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
   // Invalid IV size (< 12 or > 16) fails in AesCtrHmacAeadParameters::Builder
@@ -511,7 +526,15 @@ TEST(ZeroCopyAesCtrHmacBoringSslValidationTest, InvalidParametersFail) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
-using ZeroCopyAesCtrHmacBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
+class ZeroCopyAesCtrHmacBoringSslTestVectorTest
+    : public TestWithParam<AeadTestVector> {
+ protected:
+  void SetUp() override {
+    if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
+  }
+};
 
 TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
@@ -519,7 +542,7 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, DecryptTestVectors) {
       DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+      NewZeroCopyAesCtrHmacBoringSsl(*key);
   if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(cipher.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
@@ -542,7 +565,7 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, EncryptDecryptTestVectors) {
       DynamicCast<const AesCtrHmacAeadKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesCtrHmacBoringSsl::New(*key);
+      NewZeroCopyAesCtrHmacBoringSsl(*key);
   if (key->GetParameters().GetAesKeySizeInBytes() == 24) {
     EXPECT_THAT(cipher.status(), StatusIs(absl::StatusCode::kInvalidArgument));
     return;
@@ -572,6 +595,39 @@ TEST_P(ZeroCopyAesCtrHmacBoringSslTestVectorTest, EncryptDecryptTestVectors) {
 INSTANTIATE_TEST_SUITE_P(ZeroCopyAesCtrHmacBoringSslTestVectorTests,
                          ZeroCopyAesCtrHmacBoringSslTestVectorTest,
                          ValuesIn(CreateAesCtrHmacAeadTestVectors()));
+
+TEST(ZeroCopyAesCtrHmacBoringSslFipsTest, SucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector = GetAesCtrHmacAeadTestVector(
+        key_size, AesCtrHmacAeadParameters::Variant::kTink);
+    const AesCtrHmacAeadKey* key =
+        DynamicCast<const AesCtrHmacAeadKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(NewZeroCopyAesCtrHmacBoringSsl(*key), IsOk());
+  }
+}
+
+TEST(ZeroCopyAesCtrHmacBoringSslFipsTest, FailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
+  }
+  ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector = GetAesCtrHmacAeadTestVector(
+        key_size, AesCtrHmacAeadParameters::Variant::kTink);
+    const AesCtrHmacAeadKey* key =
+        DynamicCast<const AesCtrHmacAeadKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(NewZeroCopyAesCtrHmacBoringSsl(*key),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+}
 
 }  // namespace
 }  // namespace internal

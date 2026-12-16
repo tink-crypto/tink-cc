@@ -46,7 +46,6 @@
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
-#include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 
 namespace crypto {
@@ -278,45 +277,35 @@ absl::StatusOr<const EVP_AEAD*> GetAesGcmSivAeadForKeySize(
   }
 }
 
-absl::StatusOr<std::unique_ptr<CordAead>> New(const SecretData& key,
-                                              absl::string_view output_prefix) {
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
+    const AesGcmSivKey& key) {
   absl::Status status =
       internal::CheckFipsCompatibility<CordAesGcmSivBoringSsl>();
   if (!status.ok()) {
     return status;
   }
 
+  absl::string_view key_bytes = key.GetKeyBytes(GetPartialKeyAccess())
+                                    .GetSecret(InsecureSecretKeyAccess::Get());
   absl::StatusOr<const EVP_AEAD*> aead_cipher =
-      GetAesGcmSivAeadForKeySize(key.size());
+      GetAesGcmSivAeadForKeySize(key_bytes.size());
   if (!aead_cipher.ok()) {
     return aead_cipher.status();
   }
   bssl::UniquePtr<EVP_AEAD_CTX> ctx(
       internal::CallWithCoreDumpProtection([&, aead_cipher = *aead_cipher]() {
-        return EVP_AEAD_CTX_new(aead_cipher,
-                                reinterpret_cast<const uint8_t*>(key.data()),
-                                key.size(), kTagSizeInBytes);
+        return EVP_AEAD_CTX_new(
+            aead_cipher, reinterpret_cast<const uint8_t*>(key_bytes.data()),
+            key_bytes.size(), kTagSizeInBytes);
       }));
   if (ctx == nullptr) {
     return absl::InternalError(
         absl::StrCat("EVP_AEAD_CTX_init failed: ", internal::GetSslErrors()));
   }
   return std::make_unique<CordAesGcmSivBoringSsl>(std::move(ctx),
-                                                  output_prefix);
-}
-
-}  // namespace
-
-absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
-    const SecretData& key, absl::string_view output_prefix) {
-  return New(key, output_prefix);
-}
-
-absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
-    const AesGcmSivKey& key) {
-  return New(key.GetKeyBytes(GetPartialKeyAccess())
-                 .Get(InsecureSecretKeyAccess::Get()),
-             key.GetOutputPrefix());
+                                                  key.GetOutputPrefix());
 }
 
 }  // namespace internal
@@ -328,13 +317,6 @@ absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
 namespace crypto {
 namespace tink {
 namespace internal {
-
-absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
-    const SecretData& key, absl::string_view output_prefix) {
-  return absl::Status(
-      absl::StatusCode::kUnimplemented,
-      "AES-GCM-SIV is not supported with this older BoringSSL version");
-}
 
 absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
     const AesGcmSivKey& key) {

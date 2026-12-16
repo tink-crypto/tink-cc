@@ -20,18 +20,12 @@
 #include <memory>
 
 #include "absl/status/statusor.h"
-#include "absl/strings/string_view.h"
 #include "tink/aead/aes_gcm_siv_key.h"
 #include "tink/aead/cord_aead.h"
-#include "tink/secret_data.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
-
-// Creates a new CordAead primitive for AES-GCM-SIV using BoringSSL.
-absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmSivBoringSsl(
-    const SecretData& key, absl::string_view output_prefix = "");
 
 // Creates a new CordAead primitive for AES-GCM-SIV using BoringSSL from an
 // AesGcmSivKey.

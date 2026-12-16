@@ -1427,7 +1427,6 @@ tink_cc_library(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
-    tink::core::secret_data
     tink::aead::aes_gcm_siv_key
     tink::aead::cord_aead
     tink::internal::call_with_core_dump_protection

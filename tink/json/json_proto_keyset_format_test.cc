@@ -35,7 +35,6 @@
 #include "tink/mac/aes_cmac_parameters.h"
 #include "tink/secret_data.h"
 #include "tink/signature/ed25519_parameters.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -45,7 +44,6 @@ namespace tink {
 namespace {
 
 using ::absl_testing::IsOk;
-using ::crypto::tink::util::SecretDataAsStringView;
 using ::google::protobuf::json::BinaryToJsonString;
 using ::google::protobuf::json::PrintOptions;
 using ::testing::Eq;
@@ -87,7 +85,7 @@ TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest, SerializeAndParseSingleKey) {
 
   absl::StatusOr<KeysetHandle> parsed_handle =
       ParseKeysetFromJsonProtoKeysetFormat(
-          SecretDataAsStringView(*serialization),
+          serialization->AsStringView(),
           InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(1));
@@ -124,7 +122,7 @@ TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
 
   absl::StatusOr<KeysetHandle> parsed_handle =
       ParseKeysetFromJsonProtoKeysetFormat(
-          SecretDataAsStringView(*serialization),
+          serialization->AsStringView(),
           InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(3));
@@ -173,7 +171,7 @@ TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest, ParseNoAccessFails) {
 
   absl::StatusOr<KeysetHandle> parsed_handle =
       ParseKeysetWithoutSecretFromJsonProtoKeysetFormat(
-          SecretDataAsStringView(*serialization));
+          serialization->AsStringView());
   ASSERT_THAT(parsed_handle, Not(IsOk()));
 }
 
@@ -229,12 +227,12 @@ TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest, SerializeAndParsePublicKey) {
 
   absl::StatusOr<KeysetHandle> parsed_handle1 =
       ParseKeysetFromJsonProtoKeysetFormat(
-          SecretDataAsStringView(*serialization1),
+          serialization1->AsStringView(),
           InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle1, IsOk());
   absl::StatusOr<KeysetHandle> parsed_handle2 =
       ParseKeysetWithoutSecretFromJsonProtoKeysetFormat(
-          SecretDataAsStringView(*serialization1));
+          serialization1->AsStringView());
   ASSERT_THAT(parsed_handle2, IsOk());
   absl::StatusOr<KeysetHandle> parsed_handle3 =
       ParseKeysetFromJsonProtoKeysetFormat(*serialization2,

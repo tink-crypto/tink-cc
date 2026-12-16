@@ -131,7 +131,6 @@ tink_cc_test(
     tink::json::internal::tink_type_resolver
     tink::mac::aes_cmac_parameters
     tink::signature::ed25519_parameters
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

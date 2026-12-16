@@ -22,6 +22,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/configuration.h"
@@ -30,6 +31,7 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -57,6 +59,8 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::Eq;
 using ::testing::TestWithParam;
@@ -192,6 +196,99 @@ TEST_P(Prf2026KeysTest, CreateKey) {
   ASSERT_THAT(key, IsOk());
   EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+TEST_P(Prf2026KeysTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddPrf2026(config), IsOk());
+
+  const Key& key = *GetParam().key;
+  absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialized_key =
+      MutableSerializationRegistry::GlobalInstance()
+          .SerializeKey<ProtoKeySerialization>(key,
+                                               InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_key, IsOk());
+  absl::StatusOr<std::unique_ptr<Key>> parsed_key =
+      MutableSerializationRegistry::GlobalInstance().ParseKey(
+          **serialized_key, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(parsed_key, IsOk());
+  EXPECT_EQ(**parsed_key, key);
+}
+
+struct NamedPrfTestVector {
+  std::string test_name;
+  const Key* key;
+  std::string input;
+  std::string output;
+};
+
+using Prf2026PrimitiveGetterTest = TestWithParam<NamedPrfTestVector>;
+
+INSTANTIATE_TEST_SUITE_P(
+    Prf2026PrimitiveGetterTestSuite, Prf2026PrimitiveGetterTest,
+    Values(
+        []() {
+          const AesCmacPrfTestVector& v =
+              GetAesCmacPrfTestVector(/*key_size_in_bytes=*/32);
+          return NamedPrfTestVector{"AesCmac", &v.key, v.message, v.output};
+        }(),
+        []() {
+          const HkdfPrfTestVector& v = GetHkdfPrfTestVector(
+              /*key_size_in_bytes=*/80, HkdfPrfParameters::HashType::kSha256);
+          return NamedPrfTestVector{"Hkdf", &v.key, v.input, v.output};
+        }(),
+        []() {
+          const HmacPrfTestVector& v = GetHmacPrfTestVector(
+              /*key_size_in_bytes=*/40, HmacPrfParameters::HashType::kSha256);
+          return NamedPrfTestVector{"Hmac", &v.key, v.message, v.output};
+        }()),
+    [](const testing::TestParamInfo<NamedPrfTestVector>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(Prf2026PrimitiveGetterTest, GetPrimitiveFromKey) {
+  Configuration config;
+  ASSERT_THAT(AddPrf2026(config), IsOk());
+
+  const NamedPrfTestVector& vector = GetParam();
+  absl::StatusOr<std::unique_ptr<Prf>> prf =
+      ConfigurationImpl::GetPrimitiveFromKey<Prf>(config, *vector.key);
+  ASSERT_THAT(prf, IsOk());
+
+  EXPECT_THAT((*prf)->Compute(vector.input, vector.output.size()),
+              IsOkAndHolds(vector.output));
+}
+
+TEST(Prf2026Test, GetPrimitiveFromKeyFailsWith16ByteAesCmacPrfKey) {
+  Configuration config;
+  ASSERT_THAT(AddPrf2026(config), IsOk());
+
+  const Key& key = GetAesCmacPrfTestVector(/*key_size_in_bytes=*/16).key;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<Prf>(config, key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(Prf2026Test, GetPrimitiveFromKeyFailsWithShortHkdfPrfKey) {
+  Configuration config;
+  ASSERT_THAT(AddPrf2026(config), IsOk());
+
+  const Key& key = GetHkdfPrfTestVector(/*key_size_in_bytes=*/22,
+                                        HkdfPrfParameters::HashType::kSha256)
+                       .key;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<Prf>(config, key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(Prf2026Test, GetPrimitiveFromKeyFailsWithSha1HkdfPrfKey) {
+  Configuration config;
+  ASSERT_THAT(AddPrf2026(config), IsOk());
+
+  const Key& key = GetHkdfPrfTestVector(/*key_size_in_bytes=*/80,
+                                        HkdfPrfParameters::HashType::kSha1)
+                       .key;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<Prf>(config, key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

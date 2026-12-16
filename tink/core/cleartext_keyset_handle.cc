@@ -41,9 +41,9 @@ using google::crypto::tink::Keyset;
 
 namespace crypto {
 namespace tink {
+namespace {
 
-// static
-absl::StatusOr<std::unique_ptr<KeysetHandle>> CleartextKeysetHandle::Read(
+absl::StatusOr<std::unique_ptr<KeysetHandle>> ReadCleartextKeyset(
     std::unique_ptr<KeysetReader> reader,
     absl::flat_hash_map<std::string, std::string> monitoring_annotations) {
   absl::StatusOr<std::unique_ptr<Keyset>> keyset_result = reader->Read();
@@ -74,14 +74,44 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> CleartextKeysetHandle::Read(
       std::move(annotations_map)));
 }
 
-// static
-absl::Status CleartextKeysetHandle::Write(KeysetWriter* writer,
-                                          const KeysetHandle& keyset_handle) {
+absl::Status WriteCleartextKeyset(KeysetWriter* writer,
+                                  const KeysetHandle& keyset_handle) {
   if (!writer) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Error KeysetWriter cannot be null");
   }
   return writer->Write(internal::KeysetHandleAccess::GetKeyset(keyset_handle));
+}
+
+}  // namespace
+
+// static
+absl::StatusOr<std::unique_ptr<KeysetHandle>> CleartextKeysetHandle::Read(
+    std::unique_ptr<KeysetReader> reader, SecretKeyAccessToken token,
+    absl::flat_hash_map<std::string, std::string> monitoring_annotations) {
+  return ReadCleartextKeyset(std::move(reader),
+                             std::move(monitoring_annotations));
+}
+
+// static
+absl::StatusOr<std::unique_ptr<KeysetHandle>> CleartextKeysetHandle::Read(
+    std::unique_ptr<KeysetReader> reader,
+    absl::flat_hash_map<std::string, std::string> monitoring_annotations) {
+  return ReadCleartextKeyset(std::move(reader),
+                             std::move(monitoring_annotations));
+}
+
+// static
+absl::Status CleartextKeysetHandle::Write(KeysetWriter* writer,
+                                          const KeysetHandle& keyset_handle,
+                                          SecretKeyAccessToken token) {
+  return WriteCleartextKeyset(writer, keyset_handle);
+}
+
+// static
+absl::Status CleartextKeysetHandle::Write(KeysetWriter* writer,
+                                          const KeysetHandle& keyset_handle) {
+  return WriteCleartextKeyset(writer, keyset_handle);
 }
 
 // static

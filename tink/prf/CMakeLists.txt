@@ -359,13 +359,13 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     tink::core::input_stream
+    tink::core::secret_data
     tink::subtle::subtle
     tink::subtle::prf::hkdf_streaming_prf
     tink::subtle::prf::prf_set_util
     tink::subtle::prf::streaming_prf
     tink::util::input_stream_util
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::util::test_matchers
     tink::proto::common_cc_proto
     tink::proto::hkdf_prf_cc_proto

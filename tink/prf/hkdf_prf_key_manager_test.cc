@@ -28,13 +28,13 @@
 #include "absl/status/status_matchers.h"
 #include "tink/input_stream.h"
 #include "tink/prf/prf_set.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/prf/hkdf_streaming_prf.h"
 #include "tink/subtle/prf/prf_set_util.h"
 #include "tink/subtle/prf/streaming_prf.h"
 #include "tink/util/input_stream_util.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "proto/common.pb.h"
 #include "proto/hkdf_prf.pb.h"
@@ -234,7 +234,7 @@ TEST(HkdfPrfKeyManagerTest, CreatePrf) {
   absl::StatusOr<std::unique_ptr<StreamingPrf>> direct_prf =
       subtle::HkdfStreamingPrf::New(
           subtle::SHA256,
-          util::SecretDataFromStringView(key_or.value().key_value()),
+          SecretData(key_or.value().key_value()),
           "salt string");
 
   ASSERT_THAT(direct_prf, IsOk());
@@ -312,7 +312,7 @@ TEST(HkdfPrfKeyManagerTest, CreatePrfSet) {
   absl::StatusOr<std::unique_ptr<StreamingPrf>> direct_streaming_prf =
       subtle::HkdfStreamingPrf::New(
           subtle::SHA256,
-          util::SecretDataFromStringView(key_or.value().key_value()),
+          SecretData(key_or.value().key_value()),
           "salt string");
 
   ASSERT_THAT(direct_streaming_prf, IsOk());

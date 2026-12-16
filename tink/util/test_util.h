@@ -553,17 +553,24 @@ class DummyHybridDecrypt : public HybridDecrypt {
 // as a parameter of the constructor.
 class DummyPublicKeySign : public PublicKeySign {
  public:
-  explicit DummyPublicKeySign(absl::string_view signature_name)
-      : dummy_aead_(absl::StrCat("DummySign:", signature_name)) {}
+  explicit DummyPublicKeySign(absl::string_view signature_name,
+                              absl::string_view output_prefix = "",
+                              absl::string_view message_suffix = "")
+      : dummy_aead_(absl::StrCat("DummySign:", signature_name), output_prefix),
+        message_suffix_(message_suffix) {}
 
   // Computes a dummy signature, which is a concatenation of 'data'
   // with the name of this DummyPublicKeySign.
   absl::StatusOr<std::string> Sign(absl::string_view data) const override {
+    if (!message_suffix_.empty()) {
+      return dummy_aead_.Encrypt("", absl::StrCat(data, message_suffix_));
+    }
     return dummy_aead_.Encrypt("", data);
   }
 
  private:
   DummyAead dummy_aead_;
+  std::string message_suffix_;
 };
 
 // A dummy implementation of PublicKeyVerify-interface.
@@ -571,18 +578,26 @@ class DummyPublicKeySign : public PublicKeySign {
 // as a parameter of the constructor.
 class DummyPublicKeyVerify : public PublicKeyVerify {
  public:
-  explicit DummyPublicKeyVerify(absl::string_view signature_name)
-      : dummy_aead_(absl::StrCat("DummySign:", signature_name)) {}
+  explicit DummyPublicKeyVerify(absl::string_view signature_name,
+                                absl::string_view output_prefix = "",
+                                absl::string_view message_suffix = "")
+      : dummy_aead_(absl::StrCat("DummySign:", signature_name), output_prefix),
+        message_suffix_(message_suffix) {}
 
   // Verifies a dummy signature, should be a concatenation of the name
   // of this DummyPublicKeyVerify with the provided 'data'.
   absl::Status Verify(absl::string_view signature,
                       absl::string_view data) const override {
+    if (!message_suffix_.empty()) {
+      return dummy_aead_.Decrypt(signature, absl::StrCat(data, message_suffix_))
+          .status();
+    }
     return dummy_aead_.Decrypt(signature, data).status();
   }
 
  private:
   DummyAead dummy_aead_;
+  std::string message_suffix_;
 };
 
 // A dummy implementation of Mac-interface.

@@ -92,6 +92,30 @@ TEST(DummyTests, Mac) {
               Not(IsOk()));
 }
 
+TEST(DummyTests, Signature) {
+  absl::StatusOr<std::string> signature =
+      DummyPublicKeySign("dummy").Sign("foo");
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT(DummyPublicKeyVerify("dummy").Verify(*signature, "foo"), IsOk());
+  EXPECT_THAT(DummyPublicKeyVerify("dummy").Verify(*signature, "bar"),
+              Not(IsOk()));
+
+  absl::StatusOr<std::string> prefixed_signature =
+      DummyPublicKeySign("dummy", "prefix_", "suffix").Sign("foo");
+  ASSERT_THAT(prefixed_signature, IsOk());
+  EXPECT_THAT(DummyPublicKeyVerify("dummy", "prefix_", "suffix")
+                  .Verify(*prefixed_signature, "foo"),
+              IsOk());
+  EXPECT_THAT(
+      DummyPublicKeyVerify("dummy").Verify(
+          prefixed_signature->substr(absl::string_view("prefix_").size()),
+          "foosuffix"),
+      IsOk());
+  EXPECT_THAT(DummyPublicKeyVerify("dummy", "other_", "suffix")
+                  .Verify(*prefixed_signature, "foo"),
+              Not(IsOk()));
+}
+
 TEST(DummyTests, AeadCord) {
   absl::Cord plaintext;
   plaintext.Append("foo");

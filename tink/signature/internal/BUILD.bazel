@@ -2559,3 +2559,49 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+cc_library(
+    name = "full_public_key_verify_adapter",
+    hdrs = ["full_public_key_verify_adapter.h"],
+    deps = [
+        "//tink:public_key_verify",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+)
+
+cc_test(
+    name = "full_public_key_verify_adapter_test",
+    size = "small",
+    srcs = ["full_public_key_verify_adapter_test.cc"],
+    deps = [
+        ":ecdsa_verify_boringssl",
+        ":full_public_key_verify_adapter",
+        "//tink:partial_key_access",
+        "//tink:public_key_verify",
+        "//tink:rtti",
+        "//tink/internal:fips_utils",
+        "//tink/signature:ecdsa_parameters",
+        "//tink/signature:ecdsa_private_key",
+        "//tink/signature:ecdsa_public_key",
+        "//tink/signature:ed25519_parameters",
+        "//tink/signature:ed25519_private_key",
+        "//tink/signature:ed25519_public_key",
+        "//tink/signature:failing_signature",
+        "//tink/signature/internal/testing:ecdsa_test_vectors",
+        "//tink/signature/internal/testing:ed25519_test_vectors",
+        "//tink/signature/internal/testing:signature_test_vector",
+        "//tink/subtle:ed25519_verify_boringssl",
+        "//tink/util:test_util",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@googletest//:gtest_main",
+    ],
+)

@@ -2532,3 +2532,48 @@ tink_cc_test(
     tink::subtle::ed25519_verify_boringssl
     tink::util::test_util
 )
+
+tink_cc_library(
+  NAME full_public_key_verify_adapter
+  SRCS
+    full_public_key_verify_adapter.h
+  DEPS
+    absl::core_headers
+    absl::nullability
+    absl::status
+    absl::strings
+    absl::string_view
+    tink::core::public_key_verify
+)
+
+tink_cc_test(
+  NAME full_public_key_verify_adapter_test
+  SRCS
+    full_public_key_verify_adapter_test.cc
+  DEPS
+    tink::signature::internal::ecdsa_verify_boringssl
+    tink::signature::internal::full_public_key_verify_adapter
+    GTest::gmock
+    absl::status
+    absl::status_macros
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::partial_key_access
+    tink::core::public_key_verify
+    tink::core::rtti
+    tink::internal::fips_utils
+    tink::signature::ecdsa_parameters
+    tink::signature::ecdsa_private_key
+    tink::signature::ecdsa_public_key
+    tink::signature::ed25519_parameters
+    tink::signature::ed25519_private_key
+    tink::signature::ed25519_public_key
+    tink::signature::failing_signature
+    tink::signature::internal::testing::ecdsa_test_vectors
+    tink::signature::internal::testing::ed25519_test_vectors
+    tink::signature::internal::testing::signature_test_vector
+    tink::subtle::ed25519_verify_boringssl
+    tink::util::test_util
+)

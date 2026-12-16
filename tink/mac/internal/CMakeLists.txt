@@ -435,12 +435,26 @@ tink_cc_library(
     tink::mac::internal::hmac_proto_serialization_impl
     absl::status
     absl::status_macros
+    absl::statusor
+    absl::strings
+    tink::core::chunked_mac
     tink::core::configuration
+    tink::core::mac
     tink::internal::configuration_impl
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
+    tink::mac::aes_cmac_key
     tink::mac::aes_cmac_key_manager
+    tink::mac::aes_cmac_parameters
+    tink::mac::aes_cmac_proto_serialization
+    tink::mac::hmac_key
     tink::mac::hmac_key_manager
+    tink::mac::hmac_proto_serialization
     tink::mac::mac_wrapper
+    tink::mac::subtle::create_aes_cmac_chunked_mac
+    tink::mac::subtle::create_aes_cmac_mac
+    tink::mac::subtle::create_hmac_chunked_mac
+    tink::mac::subtle::create_hmac_mac
 )
 
 tink_cc_test(
@@ -453,13 +467,16 @@ tink_cc_test(
     tink::mac::internal::hmac_test_vectors
     tink::mac::internal::key_gen_config_2026
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
+    absl::string_view
     tink::core::chunked_mac
     tink::core::configuration
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::key_status
     tink::core::keyset_handle
     tink::core::mac
     tink::core::parameters
@@ -467,14 +484,18 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::mac::aes_cmac_key
     tink::mac::aes_cmac_key_manager
     tink::mac::aes_cmac_parameters
     tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
+    tink::mac::mac_key
     tink::mac::mac_key_templates
     tink::proto::tink_cc_proto
 )

@@ -419,6 +419,7 @@ cc_test(
         "//tink/streamingaead/internal/testing:aes_ctr_hmac_streaming_test_vectors",
         "//tink/streamingaead/internal/testing:aes_gcm_hkdf_streaming_test_vectors",
         "//tink/subtle:common_enums",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",
         "@googletest//:gtest_main",

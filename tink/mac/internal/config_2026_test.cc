@@ -16,13 +16,16 @@
 
 #include "tink/mac/internal/config_2026.h"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "tink/chunked_mac.h"
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
@@ -30,14 +33,18 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
+#include "tink/mac/aes_cmac_key.h"
 #include "tink/mac/aes_cmac_key_manager.h"
 #include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/hmac_key_manager.h"
@@ -45,6 +52,7 @@
 #include "tink/mac/internal/aes_cmac_test_vectors.h"
 #include "tink/mac/internal/hmac_test_vectors.h"
 #include "tink/mac/internal/key_gen_config_2026.h"
+#include "tink/mac/mac_key.h"
 #include "tink/mac/mac_key_templates.h"
 #include "tink/parameters.h"
 #include "proto/tink.pb.h"
@@ -55,7 +63,11 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
+using ::testing::Eq;
+using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::Values;
 
@@ -67,7 +79,11 @@ TEST(Mac2026Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<Mac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Mac>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedMac>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
 }
 
 TEST(Mac2026Test, KeyManagers) {
@@ -267,6 +283,221 @@ TEST_P(Mac2026KeysTest, CreateKey) {
   ASSERT_THAT(key, IsOk());
   EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+TEST_P(Mac2026KeysTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddMac2026(config), IsOk());
+
+  const Key& key = *GetParam().key;
+  absl::StatusOr<std::unique_ptr<ProtoKeySerialization>> serialized_key =
+      MutableSerializationRegistry::GlobalInstance()
+          .SerializeKey<ProtoKeySerialization>(key,
+                                               InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(serialized_key, IsOk());
+  absl::StatusOr<std::unique_ptr<Key>> parsed_key =
+      MutableSerializationRegistry::GlobalInstance().ParseKey(
+          **serialized_key, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(parsed_key, IsOk());
+  EXPECT_EQ(**parsed_key, key);
+}
+
+struct MacTestVectorEntry {
+  std::string test_name;
+  const MacKey* key;
+  std::string message;
+  std::string tag;
+};
+
+using Mac2026VectorsTest = TestWithParam<MacTestVectorEntry>;
+
+INSTANTIATE_TEST_SUITE_P(
+    Mac2026VectorsTestSuite, Mac2026VectorsTest,
+    Values(
+        MacTestVectorEntry{
+            /*test_name=*/"AesCmacRaw",
+            &GetAesCmacTestVector(/*key_size_in_bytes=*/32).key,
+            GetAesCmacTestVector(/*key_size_in_bytes=*/32).message,
+            GetAesCmacTestVector(/*key_size_in_bytes=*/32).tag,
+        },
+        MacTestVectorEntry{
+            /*test_name=*/"HmacNoPrefix",
+            &GetHmacTestVector(/*key_size_in_bytes=*/16,
+                               HmacParameters::HashType::kSha256,
+                               HmacParameters::Variant::kNoPrefix)
+                 .key,
+            GetHmacTestVector(/*key_size_in_bytes=*/16,
+                              HmacParameters::HashType::kSha256,
+                              HmacParameters::Variant::kNoPrefix)
+                .message,
+            GetHmacTestVector(/*key_size_in_bytes=*/16,
+                              HmacParameters::HashType::kSha256,
+                              HmacParameters::Variant::kNoPrefix)
+                .tag,
+        },
+        MacTestVectorEntry{
+            /*test_name=*/"HmacTink",
+            &GetHmacTestVector(/*key_size_in_bytes=*/40,
+                               HmacParameters::HashType::kSha256,
+                               HmacParameters::Variant::kTink)
+                 .key,
+            GetHmacTestVector(/*key_size_in_bytes=*/40,
+                              HmacParameters::HashType::kSha256,
+                              HmacParameters::Variant::kTink)
+                .message,
+            GetHmacTestVector(/*key_size_in_bytes=*/40,
+                              HmacParameters::HashType::kSha256,
+                              HmacParameters::Variant::kTink)
+                .tag,
+        },
+        MacTestVectorEntry{
+            /*test_name=*/"HmacCrunchy",
+            &GetHmacTestVector(/*key_size_in_bytes=*/20,
+                               HmacParameters::HashType::kSha384,
+                               HmacParameters::Variant::kCrunchy)
+                 .key,
+            GetHmacTestVector(/*key_size_in_bytes=*/20,
+                              HmacParameters::HashType::kSha384,
+                              HmacParameters::Variant::kCrunchy)
+                .message,
+            GetHmacTestVector(/*key_size_in_bytes=*/20,
+                              HmacParameters::HashType::kSha384,
+                              HmacParameters::Variant::kCrunchy)
+                .tag,
+        },
+        MacTestVectorEntry{
+            /*test_name=*/"HmacLegacy",
+            &GetHmacTestVector(/*key_size_in_bytes=*/32,
+                               HmacParameters::HashType::kSha1,
+                               HmacParameters::Variant::kLegacy)
+                 .key,
+            GetHmacTestVector(/*key_size_in_bytes=*/32,
+                              HmacParameters::HashType::kSha1,
+                              HmacParameters::Variant::kLegacy)
+                .message,
+            GetHmacTestVector(/*key_size_in_bytes=*/32,
+                              HmacParameters::HashType::kSha1,
+                              HmacParameters::Variant::kLegacy)
+                .tag,
+        }),
+    [](const testing::TestParamInfo<MacTestVectorEntry>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(Mac2026VectorsTest, GetPrimitiveFromKey) {
+  Configuration config;
+  ASSERT_THAT(AddMac2026(config), IsOk());
+
+  const MacTestVectorEntry& entry = GetParam();
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      ConfigurationImpl::GetPrimitiveFromKey<Mac>(config, *entry.key);
+  ASSERT_THAT(mac, IsOk());
+  EXPECT_THAT((*mac)->ComputeMac(entry.message), IsOkAndHolds(Eq(entry.tag)));
+  EXPECT_THAT((*mac)->VerifyMac(entry.tag, entry.message), IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(entry.tag, entry.message + "x"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      ConfigurationImpl::GetPrimitiveFromKey<ChunkedMac>(config, *entry.key);
+  ASSERT_THAT(chunked_mac, IsOk());
+  size_t split = entry.message.size() / 2;
+  absl::string_view message_view(entry.message);
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(split)), IsOk());
+  absl::StatusOr<std::string> chunked_tag = (*computation)->ComputeMac();
+  ASSERT_THAT(chunked_tag, IsOk());
+  EXPECT_THAT(*chunked_tag, StartsWith(entry.key->GetOutputPrefix()));
+  EXPECT_THAT(*chunked_tag, Eq(entry.tag));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(entry.tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*chunked_mac)->CreateVerification(entry.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update(entry.message + "x"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(Mac2026VectorsTest, GetPrimitiveViaKeysetHandle) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddMacKeyGen2026(key_gen_config), IsOk());
+  Configuration config;
+  ASSERT_THAT(AddMac2026(config), IsOk());
+
+  const MacTestVectorEntry& entry = GetParam();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              entry.key->Clone(), KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build(key_gen_config);
+  ASSERT_THAT(handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Mac>> mac = handle->GetPrimitive<Mac>(config);
+  ASSERT_THAT(mac, IsOk());
+  EXPECT_THAT((*mac)->ComputeMac(entry.message), IsOkAndHolds(Eq(entry.tag)));
+  EXPECT_THAT((*mac)->VerifyMac(entry.tag, entry.message), IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(entry.tag, entry.message + "x"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      handle->GetPrimitive<ChunkedMac>(config);
+  ASSERT_THAT(chunked_mac, IsOk());
+  size_t split = entry.message.size() / 2;
+  absl::string_view message_view(entry.message);
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(entry.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(entry.tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*chunked_mac)->CreateVerification(entry.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update(entry.message + "x"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
+}
+
+TEST(Mac2026Test, AesCmacInvalidKeySizeFails) {
+  KeyGenConfiguration key_gen_config;
+  ASSERT_THAT(AddMacKeyGen2026(key_gen_config), IsOk());
+  Configuration config;
+  ASSERT_THAT(AddMac2026(config), IsOk());
+
+  const AesCmacKey& key = GetAesCmacTestVector(/*key_size_in_bytes=*/16).key;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<Mac>(config, key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<ChunkedMac>(config, key),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+              key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build(key_gen_config);
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<Mac>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(handle->GetPrimitive<ChunkedMac>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

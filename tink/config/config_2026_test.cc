@@ -17,9 +17,11 @@
 #include "tink/config/config_2026.h"
 
 #include <memory>
+#include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead.h"
@@ -83,6 +85,8 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
+using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::Values;
 
@@ -92,7 +96,11 @@ TEST(Config2026Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<Mac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Mac>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedMac>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
               IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
@@ -114,22 +122,124 @@ absl::StatusOr<KeysetHandle> BuildKeysetHandle(const Key& key) {
       .Build(KeyGenConfig2026());
 }
 
-using Config2026MacTest = TestWithParam<const Key*>;
+struct Config2026MacTestVector {
+  std::string test_name;
+  const Key* key;
+  std::string message;
+  std::string tag;
+};
+
+using Config2026MacTest = TestWithParam<Config2026MacTestVector>;
 
 TEST_P(Config2026MacTest, GetPrimitive) {
-  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(*GetParam());
+  const Config2026MacTestVector& test_vector = GetParam();
+  absl::StatusOr<KeysetHandle> handle = BuildKeysetHandle(*test_vector.key);
   ASSERT_THAT(handle, IsOk());
-  EXPECT_THAT(handle->GetPrimitive<Mac>(Config2026()), IsOk());
-  EXPECT_THAT(handle->GetPrimitive<ChunkedMac>(Config2026()), IsOk());
+
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      handle->GetPrimitive<Mac>(Config2026());
+  ASSERT_THAT(mac, IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message), IsOk());
+  EXPECT_THAT((*mac)->ComputeMac(test_vector.message),
+              IsOkAndHolds(test_vector.tag));
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message + "x"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      handle->GetPrimitive<ChunkedMac>(Config2026());
+  ASSERT_THAT(chunked_mac, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(test_vector.message), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update(test_vector.message + "x"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(test_vector.message), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(test_vector.tag));
 }
 
 INSTANTIATE_TEST_SUITE_P(
     Mac, Config2026MacTest,
-    Values(&internal::GetHmacTestVector(/*key_size_in_bytes=*/40,
+    Values(
+        Config2026MacTestVector{
+            "HmacNoPrefix",
+            &internal::GetHmacTestVector(/*key_size_in_bytes=*/16,
+                                         HmacParameters::HashType::kSha256,
+                                         HmacParameters::Variant::kNoPrefix)
+                 .key,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/16,
+                                        HmacParameters::HashType::kSha256,
+                                        HmacParameters::Variant::kNoPrefix)
+                .message,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/16,
+                                        HmacParameters::HashType::kSha256,
+                                        HmacParameters::Variant::kNoPrefix)
+                .tag,
+        },
+        Config2026MacTestVector{
+            "HmacTink",
+            &internal::GetHmacTestVector(/*key_size_in_bytes=*/40,
+                                         HmacParameters::HashType::kSha256,
+                                         HmacParameters::Variant::kTink)
+                 .key,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/40,
                                         HmacParameters::HashType::kSha256,
                                         HmacParameters::Variant::kTink)
-                .key,
-           &internal::GetAesCmacTestVector(/*key_size_in_bytes=*/32).key));
+                .message,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/40,
+                                        HmacParameters::HashType::kSha256,
+                                        HmacParameters::Variant::kTink)
+                .tag,
+        },
+        Config2026MacTestVector{
+            "HmacCrunchy",
+            &internal::GetHmacTestVector(/*key_size_in_bytes=*/20,
+                                         HmacParameters::HashType::kSha384,
+                                         HmacParameters::Variant::kCrunchy)
+                 .key,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/20,
+                                        HmacParameters::HashType::kSha384,
+                                        HmacParameters::Variant::kCrunchy)
+                .message,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/20,
+                                        HmacParameters::HashType::kSha384,
+                                        HmacParameters::Variant::kCrunchy)
+                .tag,
+        },
+        Config2026MacTestVector{
+            "HmacLegacy",
+            &internal::GetHmacTestVector(/*key_size_in_bytes=*/32,
+                                         HmacParameters::HashType::kSha1,
+                                         HmacParameters::Variant::kLegacy)
+                 .key,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/32,
+                                        HmacParameters::HashType::kSha1,
+                                        HmacParameters::Variant::kLegacy)
+                .message,
+            internal::GetHmacTestVector(/*key_size_in_bytes=*/32,
+                                        HmacParameters::HashType::kSha1,
+                                        HmacParameters::Variant::kLegacy)
+                .tag,
+        },
+        Config2026MacTestVector{
+            "AesCmac",
+            &internal::GetAesCmacTestVector(/*key_size_in_bytes=*/32).key,
+            internal::GetAesCmacTestVector(/*key_size_in_bytes=*/32).message,
+            internal::GetAesCmacTestVector(/*key_size_in_bytes=*/32).tag,
+        }),
+    [](const TestParamInfo<Config2026MacTestVector>& info) {
+      return info.param.test_name;
+    });
 
 using Config2026AeadTest = TestWithParam<const internal::AeadTestVector*>;
 

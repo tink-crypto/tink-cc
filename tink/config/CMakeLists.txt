@@ -386,6 +386,7 @@ tink_cc_test(
     tink::config::config_2026
     tink::config::key_gen_config_2026
     GTest::gmock
+    absl::status
     absl::status_matchers
     absl::statusor
     tink::core::aead

@@ -981,13 +981,13 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization_registry
-    tink::internal::tink_proto_structs
     tink::internal::testing::test_only_key
     tink::internal::testing::test_only_key_managers
     tink::subtle::random
     tink::util::test_util
     tink::proto::test_only_key_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

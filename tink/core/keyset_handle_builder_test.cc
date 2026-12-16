@@ -46,7 +46,6 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/internal/testing/test_only_key_managers.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -60,6 +59,7 @@
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
 #include "proto/tink.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -69,10 +69,8 @@ using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::CreateTestOnlyKey;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
 using ::crypto::tink::internal::kTestOnlyKeySizeInBytes;
 using ::crypto::tink::internal::kTestOnlyKeyTypeUrl;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::crypto::tink::internal::RegisterTestOnlyProtoSerialization;
 using ::crypto::tink::internal::TestOnlyKeyTemplate;
 using ::crypto::tink::internal::TestOnlyKeyTypeManager;
@@ -85,6 +83,7 @@ using ::google::crypto::tink::KeyStatusType;
 using ::google::crypto::tink::KeyTemplate;
 using ::google::crypto::tink::OutputPrefixType;
 using ::google::crypto::tink::TestOnlyKey;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::_;
 using ::testing::Eq;
 using ::testing::HasSubstr;
@@ -95,6 +94,9 @@ using ::testing::SizeIs;
 using ::testing::Test;
 using ::testing::TestWithParam;
 using ::testing::Values;
+
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
 
 class KeysetHandleBuilderTest : public Test {
  protected:

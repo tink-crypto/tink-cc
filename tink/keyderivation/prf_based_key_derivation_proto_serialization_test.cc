@@ -33,7 +33,6 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/keyderivation/prf_based_key_derivation_key.h"
 #include "tink/keyderivation/prf_based_key_derivation_parameters.h"
@@ -56,8 +55,9 @@ namespace internal {
 namespace {
 
 using ::absl_testing::IsOk;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
+using KeyMaterialTypeTP =
+    ::google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::google::crypto::tink::HashType;
 using ::google::crypto::tink::HkdfPrfKeyFormat;
 using ::google::crypto::tink::KeyData;

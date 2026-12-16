@@ -392,7 +392,6 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::prf::hkdf_prf_key
     tink::prf::hkdf_prf_parameters
     tink::proto::common_cc_proto

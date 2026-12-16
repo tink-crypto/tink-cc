@@ -694,7 +694,7 @@ cc_test(
     deps = [
         ":common_enums",
         ":hkdf",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:status",
         "//tink/util:statusor",
         "//tink/util:test_matchers",

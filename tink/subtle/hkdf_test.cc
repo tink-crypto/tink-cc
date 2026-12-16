@@ -18,14 +18,13 @@
 
 #include <cstddef>
 #include <string>
-#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
 #include "absl/strings/string_view.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
@@ -43,16 +42,15 @@ class HkdfTest : public ::testing::Test {};
 
 struct TestVector {
   HashType hash_type;
-  std::string ikm_hex;
-  std::string salt_hex;
-  std::string info_hex;
+  absl::string_view ikm_hex;
+  absl::string_view salt_hex;
+  absl::string_view info_hex;
   size_t out_len;
-  std::string out_key_hex;
+  absl::string_view out_key_hex;
 };
 
 // Tests vectors from RFC 5869.
-static const std::vector<TestVector> test_vector(
-    {{
+constexpr TestVector test_vector[] = {{
          HashType::SHA256, "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
          "000102030405060708090a0b0c", "f0f1f2f3f4f5f6f7f8f9", 42,
          "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007"
@@ -100,7 +98,7 @@ static const std::vector<TestVector> test_vector(
      {HashType::SHA1, "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", "", "",
       42,
       "0ac1af7002b3d761d1e55298da9d0506b9ae52057220a306e07b6b87e8df21d0"
-      "ea00033de03984d34918"}});
+      "ea00033de03984d34918"}};
 
 TEST_F(HkdfTest, testBasic) {
   for (const TestVector& test : test_vector) {
@@ -117,12 +115,12 @@ TEST_F(HkdfTest, testBasicSecretData) {
   for (const TestVector& test : test_vector) {
     auto hkdf_or = Hkdf::ComputeHkdf(
         test.hash_type,
-        util::SecretDataFromStringView(test::HexDecodeOrDie(test.ikm_hex)),
+        SecretData(test::HexDecodeOrDie(test.ikm_hex)),
         test::HexDecodeOrDie(test.salt_hex),
         test::HexDecodeOrDie(test.info_hex), test.out_len);
     ASSERT_THAT(hkdf_or, IsOk());
     EXPECT_EQ(
-        test::HexEncode(util::SecretDataAsStringView(hkdf_or.value())),
+        test::HexEncode(hkdf_or->AsStringView()),
         test.out_key_hex);
   }
 }
@@ -141,7 +139,7 @@ TEST_F(HkdfTest, ComputeEciesHkdfSecretData) {
   for (const TestVector& test : test_vector) {
     std::string ikm = test::HexDecodeOrDie(test.ikm_hex);
     std::string kem_bytes = ikm.substr(0, ikm.size() / 2);
-    SecretData shared_secret = util::SecretDataFromStringView(
+    SecretData shared_secret(
         absl::string_view(ikm).substr(ikm.size() / 2));
     auto hkdf_or = Hkdf::ComputeEciesHkdfSymmetricKey(
         test.hash_type, kem_bytes, shared_secret,
@@ -149,7 +147,7 @@ TEST_F(HkdfTest, ComputeEciesHkdfSecretData) {
         test::HexDecodeOrDie(test.info_hex), test.out_len);
     ASSERT_THAT(hkdf_or, IsOk());
     EXPECT_EQ(
-        test::HexEncode(util::SecretDataAsStringView(hkdf_or.value())),
+        test::HexEncode(hkdf_or->AsStringView()),
         test.out_key_hex);
   }
 }

@@ -97,6 +97,7 @@ absl::string_view PrimitiveModeName(PrimitiveMode mode) {
     case PrimitiveMode::kOnlyFull:
       return "OnlyFullPrimitives";
   }
+  return "Unknown";
 }
 
 std::string HmacTestVectorName(
@@ -430,7 +431,11 @@ class TryBreakLegacyMac : public Mac {
 
   absl::Status VerifyMac(absl::string_view mac,
                          absl::string_view data) const override {
-    if (mac != ComputeMac(data).value()) {
+    absl::StatusOr<std::string> expected_mac = ComputeMac(data);
+    if (!expected_mac.ok()) {
+      return expected_mac.status();
+    }
+    if (mac != *expected_mac) {
       return absl::InvalidArgumentError("Wrong mac");
     }
     return absl::OkStatus();

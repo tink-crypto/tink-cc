@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -30,15 +31,20 @@
 #include "absl/strings/cord.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_config.h"
+#include "tink/aead/aes_gcm_key.h"
+#include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/aead/cord_aead_wrapper.h"
 #include "tink/aead/internal/cord_aes_gcm_boringssl.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
 #include "tink/config/global_registry.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
+#include "tink/partial_key_access.h"
 #include "tink/registry.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/aead_test_util.h"
 #include "tink/subtle/aes_gcm_boringssl.h"
 #include "tink/util/istream_input_stream.h"
@@ -54,7 +60,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::CordAesGcmBoringSsl;
+using ::crypto::tink::internal::NewCordAesGcmBoringSsl;
 using ::crypto::tink::util::IstreamInputStream;
 using AesGcmKeyProto = ::google::crypto::tink::AesGcmKey;
 using ::google::crypto::tink::AesGcmKeyFormat;
@@ -203,6 +209,17 @@ TEST(AesGcmKeyManagerTest, CreateAead) {
               IsOk());
 }
 
+TEST(AesGcmKeyManagerTest, CreateCordAeadFailsWithInvalidKeySize) {
+  for (int invalid_size : {0, 1, 15, 17, 24, 31, 33}) {
+    SCOPED_TRACE(invalid_size);
+    AesGcmKeyProto key;
+    key.set_version(0);
+    key.set_key_value(std::string(invalid_size, 'a'));
+    EXPECT_THAT(AesGcmKeyManager().GetPrimitive<CordAead>(key).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 TEST(AesGcmKeyManagerTest, CreateCordAead) {
   AesGcmKeyFormat format;
   format.set_key_size(32);
@@ -214,9 +231,23 @@ TEST(AesGcmKeyManagerTest, CreateCordAead) {
 
   ASSERT_THAT(aead_or, IsOk());
 
+  absl::StatusOr<AesGcmParameters> params =
+      AesGcmParameters::Builder()
+          .SetKeySizeInBytes(32)
+          .SetIvSizeInBytes(12)
+          .SetTagSizeInBytes(16)
+          .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<AesGcmKey> gcm_key =
+      AesGcmKey::Create(*params,
+                        RestrictedData(key_or.value().key_value(),
+                                       InsecureSecretKeyAccess::Get()),
+                        /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  ASSERT_THAT(gcm_key, IsOk());
+
   absl::StatusOr<std::unique_ptr<CordAead>> boring_ssl_aead_or =
-      CordAesGcmBoringSsl::New(
-          SecretData(key_or.value().key_value()));
+      NewCordAesGcmBoringSsl(*gcm_key);
   ASSERT_THAT(boring_ssl_aead_or, IsOk());
 
   ASSERT_THAT(EncryptThenDecrypt(*aead_or.value(), *boring_ssl_aead_or.value(),

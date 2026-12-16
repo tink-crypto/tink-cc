@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -28,11 +29,16 @@
 #include "absl/strings/cord_buffer.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
+#include "tink/aead/aes_gcm_key.h"
+#include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/aead/internal/base_x_aes_gcm.h"
 #include "tink/aead/internal/cord_aes_gcm_boringssl.h"
 #include "tink/aead/internal/cord_utils.h"
 #include "tink/aead/x_aes_gcm_key.h"
+#include "tink/insecure_secret_key_access.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 #include "tink/util/secret_data.h"
@@ -44,6 +50,25 @@ namespace {
 
 using ::crypto::tink::CordAead;
 using ::crypto::tink::subtle::Random;
+
+absl::StatusOr<std::unique_ptr<CordAead>> NewDerivedCordAesGcm(
+    SecretData derived_key) {
+  ABSL_ASSIGN_OR_RETURN(AesGcmParameters parameters,
+                        AesGcmParameters::Builder()
+                            .SetKeySizeInBytes(derived_key.size())
+                            .SetIvSizeInBytes(12)
+                            .SetTagSizeInBytes(16)
+                            .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+                            .Build());
+  ABSL_ASSIGN_OR_RETURN(
+      AesGcmKey key,
+      AesGcmKey::Create(parameters,
+                        RestrictedData(std::move(derived_key),
+                                       InsecureSecretKeyAccess::Get()),
+                        /*id_requirement=*/std::nullopt,
+                        GetPartialKeyAccess()));
+  return NewCordAesGcmBoringSsl(key);
+}
 
 class CordXAesGcmBoringSsl : public CordAead {
  public:
@@ -60,7 +85,7 @@ class CordXAesGcmBoringSsl : public CordAead {
     ABSL_ASSIGN_OR_RETURN(SecretData derived_key,
                           base_x_aes_gcm_.DerivePerMessageKey(salt));
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<CordAead> aead,
-                          CordAesGcmBoringSsl::New(derived_key));
+                          NewDerivedCordAesGcm(std::move(derived_key)));
     ABSL_ASSIGN_OR_RETURN(absl::Cord ciphertext,
                           aead->Encrypt(plaintext, associated_data));
     ciphertext.Prepend(std::move(salt));
@@ -90,7 +115,7 @@ class CordXAesGcmBoringSsl : public CordAead {
                           base_x_aes_gcm_.DerivePerMessageKey(absl::string_view(
                               salt, base_x_aes_gcm_.salt_size())));
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<CordAead> aead,
-                          CordAesGcmBoringSsl::New(derived_key));
+                          NewDerivedCordAesGcm(std::move(derived_key)));
     return aead->Decrypt(std::move(ciphertext), associated_data);
   }
 

@@ -26,6 +26,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/cord.h"
@@ -71,15 +72,31 @@ using ::testing::Test;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
+absl::StatusOr<AesGcmKey> CreateAesGcmKey(absl::string_view key_bytes) {
+  ABSL_ASSIGN_OR_RETURN(AesGcmParameters parameters,
+                        AesGcmParameters::Builder()
+                            .SetKeySizeInBytes(key_bytes.size())
+                            .SetIvSizeInBytes(12)
+                            .SetTagSizeInBytes(16)
+                            .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+                            .Build());
+  return AesGcmKey::Create(
+      parameters, RestrictedData(key_bytes, InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
 class CordAesGcmBoringSslTest : public Test {
  protected:
   void SetUp() override {
     if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
       GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
     }
-    key_ = SecretData(test::HexDecodeOrDie(key_128));
+    std::string raw_key = test::HexDecodeOrDie(key_128);
+    key_ = SecretData(raw_key);
+    absl::StatusOr<AesGcmKey> aes_gcm_key = CreateAesGcmKey(raw_key);
+    ASSERT_THAT(aes_gcm_key, IsOk());
     absl::StatusOr<std::unique_ptr<CordAead>> res =
-        CordAesGcmBoringSsl::New(key_);
+        NewCordAesGcmBoringSsl(*aes_gcm_key);
     ASSERT_THAT(res, IsOk());
     cipher_ = std::move(*res);
   }
@@ -205,8 +222,10 @@ TEST(CordAesGcmBoringSslWycheproofTest, TestVectors) {
       skipped++;
       continue;
     }
+    absl::StatusOr<AesGcmKey> key = CreateAesGcmKey(tc.key);
+    ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-        CordAesGcmBoringSsl::New(SecretData(tc.key));
+        NewCordAesGcmBoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
     // Convert the ciphertext to cord.
     absl::Cord ct_cord = absl::Cord(tc.nonce + tc.ct + tc.tag);
@@ -251,7 +270,7 @@ TEST_P(CordAesGcmBoringSslTestVectorTest, Decrypt) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(*key);
+      NewCordAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_THAT((*cipher)->Decrypt(absl::Cord(test_vector.ciphertext),
                                  absl::Cord(test_vector.associated_data)),
@@ -264,7 +283,7 @@ TEST_P(CordAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(*key);
+      NewCordAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   absl::StatusOr<absl::Cord> ciphertext =
       (*cipher)->Encrypt(absl::Cord(test_vector.plaintext),
@@ -298,7 +317,7 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidIvSizeFails) {
                                        InsecureSecretKeyAccess::Get()),
                         /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(CordAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewCordAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -320,7 +339,7 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidTagSizeFails) {
                                        InsecureSecretKeyAccess::Get()),
                         /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(CordAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewCordAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -341,7 +360,7 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidKeySizeFails) {
       RestrictedData(std::string(24, 'a'), InsecureSecretKeyAccess::Get()),
       /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(CordAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewCordAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -355,7 +374,7 @@ TEST(CordAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(*key);
+      NewCordAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -378,7 +397,7 @@ TEST(CordAesGcmBoringSslKeyTest, DecryptWithShortPrefixedCiphertextFails) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<CordAead>> cipher =
-      CordAesGcmBoringSsl::New(*key);
+      NewCordAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   const size_t min_size = key->GetOutputPrefix().size() +
@@ -403,11 +422,7 @@ TEST(CordAesGcmBoringSslFipsTest, SucceedsInFipsModeWithBoringCrypto) {
         GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
     const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
     ASSERT_NE(key, nullptr);
-    EXPECT_THAT(CordAesGcmBoringSsl::New(*key), IsOk());
-    EXPECT_THAT(
-        CordAesGcmBoringSsl::New(key->GetKeyBytes(GetPartialKeyAccess())
-                                     .Get(InsecureSecretKeyAccess::Get())),
-        IsOk());
+    EXPECT_THAT(NewCordAesGcmBoringSsl(*key), IsOk());
   }
 }
 
@@ -422,12 +437,8 @@ TEST(CordAesGcmBoringSslFipsTest, FailsInFipsModeWithoutBoringCrypto) {
         GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
     const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
     ASSERT_NE(key, nullptr);
-    EXPECT_THAT(CordAesGcmBoringSsl::New(*key),
+    EXPECT_THAT(NewCordAesGcmBoringSsl(*key),
                 StatusIs(absl::StatusCode::kInternal));
-    EXPECT_THAT(
-        CordAesGcmBoringSsl::New(key->GetKeyBytes(GetPartialKeyAccess())
-                                     .Get(InsecureSecretKeyAccess::Get())),
-        StatusIs(absl::StatusCode::kInternal));
   }
 }
 

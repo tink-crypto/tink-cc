@@ -139,15 +139,21 @@ tink_cc_library(
     aes_gcm_key_manager.cc
     aes_gcm_key_manager.h
   DEPS
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
     tink::aead::cord_aead
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     tink::core::aead
     tink::core::key_type_manager
     tink::core::template_util
     tink::core::input_stream
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::aead::internal::cord_aes_gcm_boringssl
     tink::internal::fips_utils
     tink::subtle::aes_gcm_boringssl
@@ -1031,7 +1037,9 @@ tink_cc_test(
     aes_gcm_key_manager_test.cc
   DEPS
     tink::aead::aead_config
+    tink::aead::aes_gcm_key
     tink::aead::aes_gcm_key_manager
+    tink::aead::aes_gcm_parameters
     tink::aead::cord_aead
     tink::aead::cord_aead_wrapper
     GTest::gmock
@@ -1040,9 +1048,12 @@ tink_cc_test(
     absl::status_matchers
     absl::cord
     tink::core::aead
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key_status
     tink::core::keyset_handle
+    tink::core::partial_key_access
     tink::core::registry
+    tink::core::restricted_data
     tink::aead::internal::cord_aes_gcm_boringssl
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors

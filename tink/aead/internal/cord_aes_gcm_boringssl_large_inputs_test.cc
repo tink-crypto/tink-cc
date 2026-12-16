@@ -69,7 +69,7 @@ TEST(CordAesGcmBoringSslLargeInputsTest, LargeAssociatedDataChunk) {
                         /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<CordAead>> cord_aead =
-      CordAesGcmBoringSsl::New(*key);
+      NewCordAesGcmBoringSsl(*key);
   ASSERT_THAT(cord_aead, IsOk());
   absl::StatusOr<std::unique_ptr<Aead>> string_aead =
       subtle::AesGcmBoringSsl::New(*key);

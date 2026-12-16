@@ -24,7 +24,6 @@
 #include <utility>
 
 #include "absl/log/absl_check.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -173,39 +172,29 @@ absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> CreatePartialContext(
   return partial_context;
 }
 
-}  // namespace
+class CordAesGcmBoringSsl final : public CordAead {
+ public:
+  static constexpr FipsCompatibility kFipsStatus =
+      FipsCompatibility::kRequiresBoringCrypto;
 
-absl::StatusOr<std::unique_ptr<CordAead>> CordAesGcmBoringSsl::New(
-    const SecretData& key_value) {
-  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<CordAesGcmBoringSsl>());
-  ABSL_ASSIGN_OR_RETURN(internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context,
-                        CreatePartialContext(key_value));
-  return absl::WrapUnique(
-      new CordAesGcmBoringSsl(std::move(partial_context), key_value));
-}
+  explicit CordAesGcmBoringSsl(
+      internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context,
+      absl::string_view output_prefix)
+      : partial_context_(std::move(partial_context)),
+        output_prefix_(output_prefix) {}
 
-absl::StatusOr<std::unique_ptr<CordAead>> CordAesGcmBoringSsl::New(
-    const AesGcmKey& key) {
-  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<CordAesGcmBoringSsl>());
-  if (key.GetParameters().IvSizeInBytes() != kIvSizeInBytes) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        absl::StrFormat("Invalid IV size: expected %d bytes, got %d",
-                        kIvSizeInBytes, key.GetParameters().IvSizeInBytes()));
-  }
-  if (key.GetParameters().TagSizeInBytes() != kTagSizeInBytes) {
-    return absl::Status(
-        absl::StatusCode::kInvalidArgument,
-        absl::StrFormat("Invalid tag size: expected %d bytes, got %d",
-                        kTagSizeInBytes, key.GetParameters().TagSizeInBytes()));
-  }
-  const SecretData& key_value = key.GetKeyBytes(GetPartialKeyAccess())
-                                    .Get(InsecureSecretKeyAccess::Get());
-  ABSL_ASSIGN_OR_RETURN(internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context,
-                        CreatePartialContext(key_value));
-  return absl::WrapUnique(new CordAesGcmBoringSsl(
-      std::move(partial_context), key_value, key.GetOutputPrefix()));
-}
+  absl::StatusOr<absl::Cord> Encrypt(absl::Cord plaintext,
+                                     absl::Cord associated_data) const override;
+
+  absl::StatusOr<absl::Cord> Decrypt(absl::Cord ciphertext,
+                                     absl::Cord associated_data) const override;
+
+ private:
+  // Partially-initialized EVP_CIPHER_CTX context that is copied for every
+  // Encrypt/Decrypt operation.
+  internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context_;
+  const std::string output_prefix_;
+};
 
 absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Encrypt(
     absl::Cord plaintext, absl::Cord associated_data) const {
@@ -303,6 +292,31 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Decrypt(
     return absl::Status(absl::StatusCode::kInternal, "Authentication failed");
   }
   return std::move(writer).data();
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<CordAead>> NewCordAesGcmBoringSsl(
+    const AesGcmKey& key) {
+  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<CordAesGcmBoringSsl>());
+  if (key.GetParameters().IvSizeInBytes() != kIvSizeInBytes) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrFormat("Invalid IV size: expected %d bytes, got %d",
+                        kIvSizeInBytes, key.GetParameters().IvSizeInBytes()));
+  }
+  if (key.GetParameters().TagSizeInBytes() != kTagSizeInBytes) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrFormat("Invalid tag size: expected %d bytes, got %d",
+                        kTagSizeInBytes, key.GetParameters().TagSizeInBytes()));
+  }
+  const SecretData& key_value = key.GetKeyBytes(GetPartialKeyAccess())
+                                    .Get(InsecureSecretKeyAccess::Get());
+  ABSL_ASSIGN_OR_RETURN(internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context,
+                        CreatePartialContext(key_value));
+  return std::make_unique<CordAesGcmBoringSsl>(std::move(partial_context),
+                                               key.GetOutputPrefix());
 }
 
 }  // namespace internal

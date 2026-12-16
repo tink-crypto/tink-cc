@@ -29,7 +29,7 @@ namespace subtle {
 
 absl::StatusOr<std::unique_ptr<CordAead>> CreateAesGcmCordAead(
     const AesGcmKey& key) {
-  return internal::CordAesGcmBoringSsl::New(key);
+  return internal::NewCordAesGcmBoringSsl(key);
 }
 
 }  // namespace subtle

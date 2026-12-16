@@ -63,7 +63,6 @@ tink_cc_library(
     tink::aead::internal::aead_util
     tink::aead::internal::cord_utils
     absl::absl_check
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -80,8 +79,6 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::internal::ssl_unique_ptr
     tink::subtle::random
-    tink::util::secret_data
-    tink::util::statusor
 )
 
 tink_cc_library(
@@ -268,6 +265,7 @@ tink_cc_test(
     tink::aead::internal::wycheproof_aead
     GTest::gmock
     absl::status
+    absl::status_macros
     absl::status_matchers
     absl::statusor
     absl::strings
@@ -417,7 +415,12 @@ tink_cc_library(
     absl::cord
     absl::str_format
     absl::string_view
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::core::secret_data
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
     tink::aead::cord_aead
     tink::aead::x_aes_gcm_key
     tink::subtle::random

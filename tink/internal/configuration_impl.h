@@ -63,15 +63,25 @@ class ConfigurationImpl {
     // `primitive_getter` must be defined here, as PW::InputPrimitive is not
     // accessible later.
     // TODO(b/284084337): Move primitive getter out of key manager.
-    auto primitive_getter =
-        [&config](const google::crypto::tink::KeyData& key_data)
+    TryPrimitiveGetterFn<typename PW::InputPrimitive,
+                         google::crypto::tink::KeyData>
+        primitive_getter =
+            [&config](const google::crypto::tink::KeyData& key_data)
         -> absl::StatusOr<std::unique_ptr<typename PW::InputPrimitive>> {
-      absl::StatusOr<const crypto::tink::internal::KeyTypeInfoStore::Info*>
-          info = config.key_type_info_store_.Get(key_data.type_url());
-      if (!info.ok()) {
-        return info.status();
+      const crypto::tink::internal::KeyTypeInfoStore::Info* info =
+          config.key_type_info_store_.TryGet(key_data.type_url());
+      if (info == nullptr) {
+        return nullptr;
       }
-      return (*info)->GetPrimitive<typename PW::InputPrimitive>(key_data);
+      ABSL_ASSIGN_OR_RETURN(
+          std::unique_ptr<typename PW::InputPrimitive> primitive,
+          info->GetPrimitive<typename PW::InputPrimitive>(key_data));
+      if (primitive == nullptr) {
+        return absl::InternalError(absl::StrCat("Key manager for type '",
+                                                key_data.type_url(),
+                                                "' returned nullptr."));
+      }
+      return primitive;
     };
 
     PrimitiveGetterFn<typename PW::InputPrimitive, Key>

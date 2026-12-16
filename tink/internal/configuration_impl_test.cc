@@ -122,7 +122,11 @@ class FakeKeyTypeManager
   };
 
   FakeKeyTypeManager()
-      : KeyTypeManager(std::make_unique<FakePrimitiveFactory>()) {}
+      : FakeKeyTypeManager(std::make_unique<FakePrimitiveFactory>()) {}
+
+  explicit FakeKeyTypeManager(
+      std::unique_ptr<PrimitiveFactory<FakePrimitive>> factory)
+      : KeyTypeManager(std::move(factory)) {}
 
   KeyData::KeyMaterialType key_material_type() const override {
     return KeyData::SYMMETRIC;
@@ -1037,6 +1041,42 @@ TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyInGlobalRegistryModeFails) {
   EXPECT_THAT(ConfigurationImpl::TryGetPrimitiveFromKey<FakePrimitive>(
                   global_config, *key),
               StatusIs(absl::StatusCode::kFailedPrecondition));
+}
+
+TEST(ConfigurationImplTest, WrapRejectsNullptrFromKeyManager) {
+  class NullPrimitiveFactory
+      : public FakeKeyTypeManager::PrimitiveFactory<FakePrimitive> {
+   public:
+    absl::StatusOr<std::unique_ptr<FakePrimitive>> Create(
+        const google::crypto::tink::AesGcmKey&) const override {
+      return nullptr;
+    }
+  };
+
+  Configuration config;
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakePrimitiveWrapper>(), config),
+              IsOk());
+  ASSERT_THAT(ConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<FakeKeyTypeManager>(
+                      std::make_unique<NullPrimitiveFactory>()),
+                  config),
+              IsOk());
+
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+
+  Keyset keyset;
+  AddAesGcmKeyToKeyset(keyset, /*key_id=*/13, OutputPrefixType::TINK,
+                       KeyStatusType::ENABLED);
+  keyset.set_primary_key_id(13);
+
+  EXPECT_THAT((*wrapper)->Wrap(keyset, /*annotations=*/{}),
+              StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
 }  // namespace

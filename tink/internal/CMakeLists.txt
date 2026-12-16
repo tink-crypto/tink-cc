@@ -62,6 +62,7 @@ tink_cc_library(
   SRCS
     keyset_wrapper_impl.h
   DEPS
+    tink::internal::configuration_helper
     tink::internal::internal_insecure_secret_key_access
     tink::internal::key_info
     tink::internal::keyset_wrapper
@@ -73,6 +74,7 @@ tink_cc_library(
     absl::any_invocable
     absl::status
     absl::statusor
+    absl::strings
     absl::optional
     absl::span
     tink::core::key
@@ -113,6 +115,7 @@ tink_cc_library(
     registry_impl.cc
     registry_impl.h
   DEPS
+    tink::internal::configuration_helper
     tink::internal::fips_utils
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper

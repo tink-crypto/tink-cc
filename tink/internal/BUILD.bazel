@@ -67,6 +67,7 @@ cc_library(
     name = "keyset_wrapper_impl",
     hdrs = ["keyset_wrapper_impl.h"],
     deps = [
+        ":configuration_helper",
         ":internal_insecure_secret_key_access",
         ":key_info",
         ":keyset_wrapper",
@@ -83,6 +84,7 @@ cc_library(
         "@abseil-cpp//absl/functional:any_invocable",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:optional",
         "@abseil-cpp//absl/types:span",
     ],
@@ -106,6 +108,7 @@ cc_library(
     srcs = ["registry_impl.cc"],
     hdrs = ["registry_impl.h"],
     deps = [
+        ":configuration_helper",
         ":fips_utils",
         ":key_type_info_store",
         ":keyset_wrapper",

@@ -27,8 +27,10 @@
 #include "absl/functional/any_invocable.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/types/optional.h"
 #include "absl/types/span.h"
+#include "tink/internal/configuration_helper.h"
 #include "tink/internal/internal_insecure_secret_key_access.h"
 #include "tink/internal/key_info.h"
 #include "tink/internal/keyset_wrapper.h"
@@ -51,9 +53,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
  public:
   explicit KeysetWrapperImpl(
       const PrimitiveWrapper<P, Q>* transforming_wrapper,
-      absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-          const google::crypto::tink::KeyData& key_data) const>
-          primitive_getter,
+      TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
       absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key)
                              const>
           primitive_getter_from_key,
@@ -228,26 +228,27 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       }
     }
 
-    // Try the legacy way.
+    // Try the legacy way if no key-based getter produced a primitive.
     absl::StatusOr<std::unique_ptr<P>> from_key_data =
         primitive_getter_(proto_key.key_data());
     if (!from_key_data.ok()) {
-      // If `ParseKey` failed with a non-NotFound error (e.g., invalid key
-      // proto) and no legacy key manager was registered, propagate the parse
-      // error instead of overwriting it with `kNotFound`.
-      if (!key.ok() && key.status().code() != absl::StatusCode::kNotFound &&
-          from_key_data.status().code() == absl::StatusCode::kNotFound) {
-        return key.status();
-      }
-      // A legacy primitive is mandatory.
       return from_key_data.status();
     }
-    return *std::move(from_key_data);
+    if (*from_key_data != nullptr) {
+      return *std::move(from_key_data);
+    }
+    // If `ParseKey` failed with a non-NotFound error (e.g., invalid key proto)
+    // and no legacy key manager was registered, propagate the parse error
+    // instead of returning `kNotFound`.
+    if (!key.ok() && key.status().code() != absl::StatusCode::kNotFound) {
+      return key.status();
+    }
+    return absl::NotFoundError(absl::StrCat("No manager for type '",
+                                            proto_key.key_data().type_url(),
+                                            "' has been registered."));
   }
 
-  absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-      const google::crypto::tink::KeyData& key_data) const>
-      primitive_getter_;
+  TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter_;
   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key) const>
       primitive_getter_from_key_;
   const PrimitiveWrapper<P, Q>& transforming_wrapper_;

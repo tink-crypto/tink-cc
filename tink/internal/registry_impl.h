@@ -38,6 +38,7 @@
 #include "tink/core/key_type_manager.h"
 #include "tink/core/private_key_type_manager.h"
 #include "tink/input_stream.h"
+#include "tink/internal/configuration_helper.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper.h"
@@ -258,10 +259,9 @@ absl::Status RegistryImpl::RegisterPrimitiveWrapper(
   std::unique_ptr<PrimitiveWrapper<P, Q>> owned_wrapper(wrapper);
 
   absl::MutexLock lock(maps_mutex_);
-  absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-      const google::crypto::tink::KeyData& key_data) const>
-      primitive_getter = [this](const google::crypto::tink::KeyData& key_data) {
-        return this->GetPrimitive<P>(key_data);
+  TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter =
+      [this](const google::crypto::tink::KeyData& key_data) {
+        return this->TryGetPrimitive<P>(key_data);
       };
 
   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key) const>

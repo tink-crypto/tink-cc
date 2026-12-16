@@ -67,12 +67,11 @@ class KeysetWrapperStore {
   // controls whether `full_primitive` is also populated in each
   // `PrimitiveSet::Entry`.
   template <class P, class Q>
-  absl::Status Add(std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
-                   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-                       const google::crypto::tink::KeyData& key_data) const>
-                       primitive_getter,
-                   PrimitiveGetterFn<P, Key> primitive_getter_from_key,
-                   PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly);
+  absl::Status Add(
+      std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
+      TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
+      PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+      PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly);
 
   // Gets the PrimitiveWrapper that produces primitive P. This is a legacy
   // function.
@@ -98,12 +97,11 @@ class KeysetWrapperStore {
   class Info {
    public:
     template <typename P, typename Q>
-    explicit Info(std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
-                  absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-                      const google::crypto::tink::KeyData& key_data) const>
-                      primitive_getter,
-                  PrimitiveGetterFn<P, Key> primitive_getter_from_key,
-                  PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
+    explicit Info(
+        std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
+        TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
+        PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+        PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
         : is_same_primitive_wrapping_(std::is_same_v<P, Q>),
           wrapper_type_index_(GetTypeIndex(*wrapper)),
           q_type_index_(GetStaticTypeIndex<Q>()),
@@ -184,9 +182,7 @@ class KeysetWrapperStore {
 template <class P, class Q>
 absl::Status KeysetWrapperStore::Add(
     std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
-    absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(
-        const google::crypto::tink::KeyData& key_data) const>
-        primitive_getter,
+    TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
     PrimitiveGetterFn<P, Key> primitive_getter_from_key,
     PrimitiveMode primitive_mode) {
   if (wrapper == nullptr) {

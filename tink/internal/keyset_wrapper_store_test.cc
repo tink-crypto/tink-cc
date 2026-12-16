@@ -218,7 +218,7 @@ PrimitiveGetter(RegistryImpl& registry) {
     return status;
   }
   return [&registry](const KeyData& key_data) {
-    return registry.GetPrimitive<FakePrimitive>(key_data);
+    return registry.TryGetPrimitive<FakePrimitive>(key_data);
   };
 }
 
@@ -265,7 +265,7 @@ TEST(KeysetWrapperStoreTest, AddWrappersForDifferentPrimitivesSucceeds) {
 
   std::function<absl::StatusOr<std::unique_ptr<Mac>>(const KeyData& key_data)>
       primitive_getter_mac = [&registry](const KeyData& key_data) {
-        return registry.GetPrimitive<Mac>(key_data);
+        return registry.TryGetPrimitive<Mac>(key_data);
       };
   std::function<absl::StatusOr<std::unique_ptr<Mac>>(const Key& key)>
       primitive_getter_mac_from_key = [](const Key& key) {

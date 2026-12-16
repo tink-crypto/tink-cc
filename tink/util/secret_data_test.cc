@@ -201,7 +201,7 @@ void BM_SecretDataFromSecretBuffer(benchmark::State& state) {
     SecretBuffer data(state.range(0), 'x');
     benchmark::DoNotOptimize(data);
     state.ResumeTiming();
-    SecretData secret_data = internal::AsSecretData(std::move(data));
+    ::crypto::tink::SecretData secret_data(std::move(data));
     benchmark::DoNotOptimize(secret_data);
   }
   state.SetBytesProcessed(state.iterations() * state.range(0));
@@ -211,7 +211,7 @@ void BM_SecretDataFromSecretBufferCopy(benchmark::State& state) {
   SecretBuffer data(state.range(0), 'x');
   benchmark::DoNotOptimize(data);
   for (auto s : state) {
-    SecretData secret_data = internal::AsSecretData(data);
+    ::crypto::tink::SecretData secret_data(data);
     benchmark::DoNotOptimize(secret_data);
   }
   state.SetBytesProcessed(state.iterations() * state.range(0));

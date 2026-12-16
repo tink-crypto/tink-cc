@@ -474,7 +474,7 @@ void BM_SecretDataFromSecretBuffer(benchmark::State& state) {
     SecretBuffer data(state.range(0), 'x');
     benchmark::DoNotOptimize(data);
     state.ResumeTiming();
-    SecretData secret_data = util::internal::AsSecretData(std::move(data));
+    SecretData secret_data(std::move(data));
     benchmark::DoNotOptimize(secret_data);
   }
   state.SetBytesProcessed(state.iterations() * state.range(0));
@@ -484,7 +484,7 @@ void BM_SecretDataFromSecretBufferCopy(benchmark::State& state) {
   SecretBuffer data(state.range(0), 'x');
   benchmark::DoNotOptimize(data);
   for (auto s : state) {
-    SecretData secret_data = util::internal::AsSecretData(data);
+    SecretData secret_data(data);
     benchmark::DoNotOptimize(secret_data);
   }
   state.SetBytesProcessed(state.iterations() * state.range(0));

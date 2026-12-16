@@ -24,7 +24,6 @@
 #include <utility>
 
 #include "absl/log/absl_check.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/match.h"
@@ -43,28 +42,36 @@
 namespace crypto {
 namespace tink {
 namespace internal {
+namespace {
 
 constexpr int kNonceSizeInBytes = 12;
 constexpr int kTagSizeInBytes = 16;
 constexpr int kOverheadInBytes = kNonceSizeInBytes + kTagSizeInBytes;
 
-absl::StatusOr<std::unique_ptr<ZeroCopyAead>> ZeroCopyAesGcmSivBoringSsl::New(
-    const AesGcmSivKey& key) {
-  auto status = internal::CheckFipsCompatibility<ZeroCopyAesGcmSivBoringSsl>();
-  if (!status.ok()) {
-    return status;
-  }
-  absl::StatusOr<std::unique_ptr<internal::SslOneShotAead>> aead =
-      internal::CreateAesGcmSivOneShotCrypter(
-          key.GetKeyBytes(GetPartialKeyAccess())
-              .Get(InsecureSecretKeyAccess::Get()));
-  if (!aead.ok()) {
-    return aead.status();
-  }
+class ZeroCopyAesGcmSivBoringSsl final : public ZeroCopyAead {
+ public:
+  static constexpr FipsCompatibility kFipsStatus = FipsCompatibility::kNotFips;
 
-  return {absl::WrapUnique(new ZeroCopyAesGcmSivBoringSsl(
-      *std::move(aead), key.GetOutputPrefix()))};
-}
+  explicit ZeroCopyAesGcmSivBoringSsl(std::unique_ptr<SslOneShotAead> aead,
+                                      absl::string_view output_prefix = "")
+      : aead_(std::move(aead)), output_prefix_(output_prefix) {}
+
+  int64_t MaxEncryptionSize(int64_t plaintext_size) const override;
+
+  absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
+
+  int64_t MaxDecryptionSize(int64_t ciphertext_size) const override;
+
+  absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
+
+ private:
+  const std::unique_ptr<SslOneShotAead> aead_;
+  const std::string output_prefix_;
+};
 
 int64_t ZeroCopyAesGcmSivBoringSsl::MaxEncryptionSize(
     int64_t plaintext_size) const {
@@ -165,6 +172,25 @@ absl::StatusOr<int64_t> ZeroCopyAesGcmSivBoringSsl::Decrypt(
   absl::string_view encrypted = ciphertext.substr(kNonceSizeInBytes);
 
   return aead_->Decrypt(encrypted, associated_data, nonce, buffer);
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<ZeroCopyAead>> NewZeroCopyAesGcmSivBoringSsl(
+    const AesGcmSivKey& key) {
+  auto status = internal::CheckFipsCompatibility<ZeroCopyAesGcmSivBoringSsl>();
+  if (!status.ok()) {
+    return status;
+  }
+  absl::StatusOr<std::unique_ptr<internal::SslOneShotAead>> aead =
+      internal::CreateAesGcmSivOneShotCrypter(
+          key.GetKeyBytes(GetPartialKeyAccess())
+              .Get(InsecureSecretKeyAccess::Get()));
+  if (!aead.ok()) {
+    return aead.status();
+  }
+  return std::make_unique<ZeroCopyAesGcmSivBoringSsl>(*std::move(aead),
+                                                      key.GetOutputPrefix());
 }
 
 }  // namespace internal

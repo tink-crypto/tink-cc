@@ -1628,7 +1628,6 @@ tink_cc_library(
     tink::aead::internal::ssl_aead
     tink::aead::internal::zero_copy_aead
     absl::absl_check
-    absl::memory
     absl::status
     absl::statusor
     absl::strings

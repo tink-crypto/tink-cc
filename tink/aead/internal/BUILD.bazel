@@ -1643,7 +1643,6 @@ cc_library(
         "//tink/internal:util",
         "//tink/subtle:random",
         "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",

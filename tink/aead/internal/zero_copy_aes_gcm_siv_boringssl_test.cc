@@ -90,7 +90,7 @@ class ZeroCopyAesGcmSivBoringSslTest : public testing::Test {
         CreateKey(test::HexDecodeOrDie(kKey256Hex));
     ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyAesGcmSivBoringSsl::New(*key);
+        NewZeroCopyAesGcmSivBoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -172,7 +172,7 @@ TEST(ZeroCopyAesGcmSivBoringSslStandaloneTest, TestFipsOnly) {
   const AesGcmSivKey* tink_key128 =
       DynamicCast<const AesGcmSivKey*>(test_vector128.aead_key.get());
   ASSERT_NE(tink_key128, nullptr);
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(*tink_key128).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmSivBoringSsl(*tink_key128).status(),
               StatusIs(absl::StatusCode::kInternal));
 
   const AeadTestVector& test_vector256 =
@@ -180,7 +180,7 @@ TEST(ZeroCopyAesGcmSivBoringSslStandaloneTest, TestFipsOnly) {
   const AesGcmSivKey* tink_key256 =
       DynamicCast<const AesGcmSivKey*>(test_vector256.aead_key.get());
   ASSERT_NE(tink_key256, nullptr);
-  EXPECT_THAT(ZeroCopyAesGcmSivBoringSsl::New(*tink_key256).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmSivBoringSsl(*tink_key256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -240,7 +240,7 @@ TEST_P(ZeroCopyAesGcmSivBoringSslWycheproofTest, Decrypt) {
   absl::StatusOr<AesGcmSivKey> key = CreateKey(test_vector.key);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =
       absl::StrCat(test_vector.nonce, test_vector.ct, test_vector.tag);
@@ -283,7 +283,7 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, Decrypt) {
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -302,7 +302,7 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest, EncryptDecrypt) {
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -332,7 +332,7 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest,
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -345,7 +345,7 @@ TEST_P(ZeroCopyAesGcmSivBoringSslTestVectorTest,
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -366,7 +366,7 @@ TEST(ZeroCopyAesGcmSivBoringSslKeyTest, DecryptWithBadPrefixFails) {
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -394,7 +394,7 @@ TEST(ZeroCopyAesGcmSivBoringSslKeyTest,
       DynamicCast<const AesGcmSivKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmSivBoringSsl::New(*key);
+      NewZeroCopyAesGcmSivBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   const size_t min_size =

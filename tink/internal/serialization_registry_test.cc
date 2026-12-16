@@ -39,22 +39,23 @@
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_test_util.h"
 #include "tink/internal/serializer_index.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
+namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
+using ::google::crypto::tink::internal::KeyDataTP;
+using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsFalse;
@@ -363,7 +364,7 @@ TEST(SerializationRegistryTest, ParseKeyWithLegacyFallback) {
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
       ProtoKeySerialization::Create("type_url", serialized_key,
-                                    KeyMaterialTypeTP::kSymmetric,
+                                    KeyDataTP::KeyMaterialTypeTP::kSymmetric,
                                     OutputPrefixTypeTP::kTink,
                                     /*id_requirement=*/456);
   ASSERT_THAT(serialization, IsOk());
@@ -466,7 +467,7 @@ TEST(SerializationRegistryTest, ParseKeyWithLegacyFallbackReturnsNull) {
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
       ProtoKeySerialization::Create("type_url", serialized_key,
-                                    KeyMaterialTypeTP::kSymmetric,
+                                    KeyDataTP::KeyMaterialTypeTP::kSymmetric,
                                     OutputPrefixTypeTP::kTink,
                                     /*id_requirement=*/456);
   ASSERT_THAT(serialization, IsOk());
@@ -1277,7 +1278,7 @@ TEST(SerializationRegistryTest, TryParseKeyPropagatesParserNotFound) {
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
       ProtoKeySerialization::Create("type_url", serialized_key,
-                                    KeyMaterialTypeTP::kSymmetric,
+                                    KeyDataTP::KeyMaterialTypeTP::kSymmetric,
                                     OutputPrefixTypeTP::kTink,
                                     /*id_requirement=*/456);
   ASSERT_THAT(serialization, IsOk());
@@ -1303,7 +1304,7 @@ TEST(SerializationRegistryTest,
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
       ProtoKeySerialization::Create("type_url", serialized_key,
-                                    KeyMaterialTypeTP::kSymmetric,
+                                    KeyDataTP::KeyMaterialTypeTP::kSymmetric,
                                     OutputPrefixTypeTP::kTink,
                                     /*id_requirement=*/456);
   ASSERT_THAT(serialization, IsOk());
@@ -1424,6 +1425,7 @@ TEST(SerializationRegistryTest, TrySerializeKeyPropagatesNotFound) {
                        HasSubstr("nested key serializer missing")));
 }
 
+}  // namespace
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

@@ -23,11 +23,12 @@
 #include <utility>
 #include <vector>
 
+#include "absl/base/attributes.h"
+#include "absl/base/optimization.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "tink/crypto_format.h"
@@ -40,6 +41,7 @@
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
 #include "tink/public_key_verify.h"
+#include "tink/signature/internal/full_public_key_verify_adapter.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -63,36 +65,41 @@ absl::Status Validate(
                         "public_key_verify_set has no primary");
   }
   for (const auto* entry : public_key_verify_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(
-          absl::StatusCode::kInvalidArgument,
-          "public_key_verify_set contains an entry without a primitive");
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "public_key_verify_set contains an entry without a "
+                          "primitive or full_primitive");
     }
   }
   return absl::OkStatus();
 }
 
-// Compact output prefix format used to keep each entry at 16 bytes instead of
-// storing a separate 5-byte prefix copy alongside the key ID.
+// Compact output prefix and primitive representation format used to keep each
+// entry at 16 bytes instead of heap-allocating a wrapper adapter or storing a
+// separate 5-byte prefix copy alongside the key ID.
 enum class PrefixKind : uint8_t {
   kRaw,
   kTink,
   kCrunchy,
   kLegacy,
+  kFullTink,
+  kFullCrunchy,
+  kFullLegacy,
 };
 
-absl::StatusOr<PrefixKind> PrefixKindFromOutputPrefixType(
-    OutputPrefixType type) {
+absl::StatusOr<PrefixKind> PrefixKindFromOutputPrefixType(OutputPrefixType type,
+                                                          bool is_full) {
   switch (type) {
     case OutputPrefixType::TINK:
-      return PrefixKind::kTink;
+      return is_full ? PrefixKind::kFullTink : PrefixKind::kTink;
     case OutputPrefixType::CRUNCHY:
-      return PrefixKind::kCrunchy;
+      return is_full ? PrefixKind::kFullCrunchy : PrefixKind::kCrunchy;
     case OutputPrefixType::LEGACY:
-      return PrefixKind::kLegacy;
+      return is_full ? PrefixKind::kFullLegacy : PrefixKind::kLegacy;
     case OutputPrefixType::RAW:
     case OutputPrefixType::WITH_ID_REQUIREMENT:
-      // Keys with an ID requirement carry no wrapper prefix and verify as raw.
+      // Keys with an ID requirement carry no wrapper prefix and verify as raw;
+      // full unprefixed primitives likewise take `(signature, data)` verbatim.
       return PrefixKind::kRaw;
     default:
       return absl::Status(absl::StatusCode::kInvalidArgument,
@@ -107,22 +114,59 @@ struct VerifyEntry {
 };
 static_assert(sizeof(VerifyEntry) <= 16);
 
+// Returns a full `PublicKeyVerify` primitive for `entry`, constructing a
+// `FullPublicKeyVerifyAdapter` in `full_verify_storage` if `entry` holds a raw
+// primitive. The returned reference may refer to `entry` or
+// `full_verify_storage`, which must both outlive it.
+const PublicKeyVerify& GetFullPrimitive(
+    const VerifyEntry& entry ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullPublicKeyVerifyAdapter>& full_verify_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  switch (entry.prefix_kind) {
+    case PrefixKind::kRaw:
+    case PrefixKind::kFullTink:
+    case PrefixKind::kFullCrunchy:
+    case PrefixKind::kFullLegacy:
+      return *entry.primitive;
+    case PrefixKind::kTink:
+      return full_verify_storage.emplace(
+          entry.primitive.get(),
+          internal::ComputeOutputPrefix(CryptoFormat::kTinkStartByte,
+                                        static_cast<int>(entry.key_id)));
+    case PrefixKind::kCrunchy:
+      return full_verify_storage.emplace(
+          entry.primitive.get(),
+          internal::ComputeOutputPrefix(CryptoFormat::kLegacyStartByte,
+                                        static_cast<int>(entry.key_id)));
+    case PrefixKind::kLegacy:
+      return full_verify_storage.emplace(
+          entry.primitive.get(),
+          internal::ComputeOutputPrefix(CryptoFormat::kLegacyStartByte,
+                                        static_cast<int>(entry.key_id)),
+          std::string(1, CryptoFormat::kLegacyStartByte));
+  }
+  ABSL_UNREACHABLE();
+}
+
 // Returns whether a parsed 5-byte signature prefix matches the expected prefix
 // for a non-raw entry.
 bool MatchesPrefix(const VerifyEntry& entry,
                    const internal::OutputPrefix& prefix) {
   switch (entry.prefix_kind) {
     case PrefixKind::kTink:
+    case PrefixKind::kFullTink:
       return prefix.prefix_byte == CryptoFormat::kTinkStartByte &&
              entry.key_id == prefix.key_id;
     case PrefixKind::kCrunchy:
     case PrefixKind::kLegacy:
+    case PrefixKind::kFullCrunchy:
+    case PrefixKind::kFullLegacy:
       return prefix.prefix_byte == CryptoFormat::kLegacyStartByte &&
              entry.key_id == prefix.key_id;
     case PrefixKind::kRaw:
       return false;
   }
-  return false;
+  ABSL_UNREACHABLE();
 }
 
 // Verifies a signature against the given entries, checking prefixed keys before
@@ -147,32 +191,30 @@ absl::Status VerifyEntries(absl::Span<const VerifyEntry> entries,
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Signature too short.");
   }
-  absl::string_view raw_signature =
-      signature.substr(CryptoFormat::kNonRawPrefixSize);
 
   // 1. Try matching non-RAW prefix keys.
   for (const VerifyEntry& entry : entries) {
-    if (MatchesPrefix(entry, *sig_prefix)) {
-      std::string legacy_data;
-      absl::string_view view_on_data_or_legacy_data = data;
-      if (entry.prefix_kind == PrefixKind::kLegacy) {
-        legacy_data = absl::StrCat(data, std::string("\x00", 1));
-        view_on_data_or_legacy_data = legacy_data;
+    if (!MatchesPrefix(entry, *sig_prefix)) {
+      continue;
+    }
+    std::optional<internal::FullPublicKeyVerifyAdapter> full_verify_storage;
+    const PublicKeyVerify& verify_primitive =
+        GetFullPrimitive(entry, full_verify_storage);
+    if (verify_primitive.Verify(signature, data).ok()) {
+      if (monitoring_client != nullptr) {
+        monitoring_client->Log(entry.key_id, data.size());
       }
-      if (entry.primitive->Verify(raw_signature, view_on_data_or_legacy_data)
-              .ok()) {
-        if (monitoring_client != nullptr) {
-          monitoring_client->Log(entry.key_id, data.size());
-        }
-        return absl::OkStatus();
-      }
+      return absl::OkStatus();
     }
   }
 
   // 2. No matching key succeeded with verification, try all RAW keys.
   for (const VerifyEntry& entry : entries) {
     if (entry.prefix_kind == PrefixKind::kRaw) {
-      if (entry.primitive->Verify(signature, data).ok()) {
+      std::optional<internal::FullPublicKeyVerifyAdapter> full_verify_storage;
+      const PublicKeyVerify& verify_primitive =
+          GetFullPrimitive(entry, full_verify_storage);
+      if (verify_primitive.Verify(signature, data).ok()) {
         if (monitoring_client != nullptr) {
           monitoring_client->Log(entry.key_id, data.size());
         }
@@ -211,11 +253,12 @@ absl::StatusOr<VerifyEntry> ToVerifyEntry(
     std::unique_ptr<
         internal::PrimitiveSet<PublicKeyVerify>::Entry<PublicKeyVerify>>
         entry) {
+  const bool is_full = entry->has_full_primitive();
   ABSL_ASSIGN_OR_RETURN(
       PrefixKind prefix_kind,
-      PrefixKindFromOutputPrefixType(entry->get_output_prefix_type()));
+      PrefixKindFromOutputPrefixType(entry->get_output_prefix_type(), is_full));
   return VerifyEntry{
-      entry->ReleasePrimitive(),
+      is_full ? entry->ReleaseFullPrimitive() : entry->ReleasePrimitive(),
       entry->get_key_id(),
       prefix_kind,
   };

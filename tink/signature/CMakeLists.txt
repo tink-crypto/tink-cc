@@ -31,6 +31,7 @@ tink_cc_library(
     public_key_verify_wrapper.cc
     public_key_verify_wrapper.h
   DEPS
+    absl::core_headers
     absl::memory
     absl::status
     absl::status_macros
@@ -48,6 +49,7 @@ tink_cc_library(
     tink::internal::primitive_set
     tink::internal::registry_impl
     tink::internal::util
+    tink::signature::internal::full_public_key_verify_adapter
     tink::util::status
     tink::util::statusor
     tink::proto::tink_cc_proto
@@ -839,26 +841,38 @@ tink_cc_test(
   SRCS
     public_key_verify_wrapper_test.cc
   DEPS
+    tink::signature::ecdsa_parameters
+    tink::signature::ecdsa_private_key
+    tink::signature::ecdsa_public_key
+    tink::signature::ed25519_parameters
+    tink::signature::ed25519_private_key
+    tink::signature::ed25519_public_key
     tink::signature::failing_signature
     tink::signature::public_key_verify_wrapper
     GTest::gmock
     absl::flat_hash_map
-    absl::memory
+    absl::absl_check
     absl::status
     absl::status_matchers
+    absl::statusor
     absl::strings
     absl::string_view
     tink::core::crypto_format
+    tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::core::registry
+    tink::core::rtti
+    tink::internal::fips_utils
     tink::internal::monitoring
     tink::internal::monitoring_client_mocks
     tink::internal::primitive_set
     tink::internal::registry_impl
-    tink::util::status
-    tink::util::statusor
-    tink::util::test_matchers
+    tink::signature::internal::testing::ecdsa_test_vectors
+    tink::signature::internal::testing::ed25519_test_vectors
+    tink::signature::internal::testing::signature_test_vector
+    tink::signature::subtle::create_ecdsa_verifier
+    tink::signature::subtle::create_ed25519_verifier
     tink::util::test_util
     tink::proto::tink_cc_proto
 )

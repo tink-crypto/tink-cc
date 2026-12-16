@@ -32,9 +32,9 @@ namespace tink {
 namespace subtle {
 
 absl::StatusOr<std::unique_ptr<Aead>> CreateAesGcmAead(const AesGcmKey& key) {
-  // ZeroCopyAesGcmBoringSsl::New already checks FIPS compatibility.
+  // NewZeroCopyAesGcmBoringSsl already checks FIPS compatibility.
   ABSL_ASSIGN_OR_RETURN(std::unique_ptr<internal::ZeroCopyAead> zero_copy_aead,
-                        internal::ZeroCopyAesGcmBoringSsl::New(key));
+                        internal::NewZeroCopyAesGcmBoringSsl(key));
   return std::make_unique<internal::AeadFromZeroCopy>(
       std::move(zero_copy_aead));
 }

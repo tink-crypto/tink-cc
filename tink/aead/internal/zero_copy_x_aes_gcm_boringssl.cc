@@ -20,21 +20,28 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "tink/aead/aes_gcm_key.h"
+#include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/internal/base_x_aes_gcm.h"
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/aead/internal/zero_copy_aes_gcm_boringssl.h"
 #include "tink/aead/x_aes_gcm_key.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/util.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/subtle/random.h"
 
@@ -44,6 +51,25 @@ namespace internal {
 namespace {
 
 using ::crypto::tink::subtle::Random;
+
+absl::StatusOr<std::unique_ptr<ZeroCopyAead>> NewDerivedZeroCopyAesGcm(
+    SecretData derived_key) {
+  ABSL_ASSIGN_OR_RETURN(AesGcmParameters parameters,
+                        AesGcmParameters::Builder()
+                            .SetKeySizeInBytes(derived_key.size())
+                            .SetIvSizeInBytes(12)
+                            .SetTagSizeInBytes(16)
+                            .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+                            .Build());
+  ABSL_ASSIGN_OR_RETURN(
+      AesGcmKey key,
+      AesGcmKey::Create(parameters,
+                        RestrictedData(std::move(derived_key),
+                                       InsecureSecretKeyAccess::Get()),
+                        /*id_requirement=*/std::nullopt,
+                        GetPartialKeyAccess()));
+  return NewZeroCopyAesGcmBoringSsl(key);
+}
 
 class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
  public:
@@ -91,14 +117,11 @@ class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
     if (!derived_key.ok()) {
       return derived_key.status();
     }
-    absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
-        ZeroCopyAesGcmBoringSsl::New(*derived_key);
-    if (!zero_copy_aead.ok()) {
-      return zero_copy_aead.status();
-    }
-    absl::StatusOr<int64_t> written_bytes = (*zero_copy_aead)
-        ->Encrypt(plaintext, associated_data,
-                  buffer_after_prefix.subspan(base_x_aes_gcm_.salt_size()));
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<ZeroCopyAead> zero_copy_aead,
+                          NewDerivedZeroCopyAesGcm(*std::move(derived_key)));
+    absl::StatusOr<int64_t> written_bytes = zero_copy_aead->Encrypt(
+        plaintext, associated_data,
+        buffer_after_prefix.subspan(base_x_aes_gcm_.salt_size()));
     if (!written_bytes.ok()) {
       return written_bytes.status();
     }
@@ -152,14 +175,11 @@ class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
     if (!derived_key.ok()) {
       return derived_key.status();
     }
-    absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
-        ZeroCopyAesGcmBoringSsl::New(*derived_key);
-    if (!zero_copy_aead.ok()) {
-      return zero_copy_aead.status();
-    }
-    return (*zero_copy_aead)
-        ->Decrypt(ciphertext.substr(base_x_aes_gcm_.salt_size()),
-                  associated_data, buffer);
+    ABSL_ASSIGN_OR_RETURN(std::unique_ptr<ZeroCopyAead> zero_copy_aead,
+                          NewDerivedZeroCopyAesGcm(*std::move(derived_key)));
+    return zero_copy_aead->Decrypt(
+        ciphertext.substr(base_x_aes_gcm_.salt_size()), associated_data,
+        buffer);
   }
 
  private:

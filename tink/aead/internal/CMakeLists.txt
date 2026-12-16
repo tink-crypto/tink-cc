@@ -153,9 +153,7 @@ tink_cc_library(
   DEPS
     tink::aead::internal::ssl_aead
     tink::aead::internal::zero_copy_aead
-    absl::core_headers
     absl::absl_check
-    absl::memory
     absl::status
     absl::status_macros
     absl::statusor
@@ -164,13 +162,10 @@ tink_cc_library(
     absl::span
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
-    tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::internal::fips_utils
     tink::internal::util
     tink::subtle::random
-    tink::util::secret_data
-    tink::util::statusor
 )
 
 tink_cc_library(
@@ -316,6 +311,7 @@ tink_cc_test(
     GTest::gmock
     absl::algorithm_container
     absl::status
+    absl::status_macros
     absl::status_matchers
     absl::statusor
     absl::strings
@@ -324,14 +320,13 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
-    tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors
     tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::subtle_util
-    tink::util::secret_data
     tink::util::test_util
 )
 
@@ -509,11 +504,17 @@ tink_cc_library(
     tink::aead::internal::zero_copy_aes_gcm_boringssl
     absl::absl_check
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view
     absl::span
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::core::secret_data
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
     tink::aead::x_aes_gcm_key
     tink::internal::util
     tink::subtle::random

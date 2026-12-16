@@ -28,6 +28,7 @@
 #include "gtest/gtest.h"
 #include "absl/algorithm/container.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
@@ -41,12 +42,11 @@
 #include "tink/aead/internal/zero_copy_aead.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -64,8 +64,6 @@ using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
 constexpr absl::string_view kKey128Hex = "000102030405060708090a0b0c0d0e0f";
-constexpr absl::string_view kKey256Hex =
-    "000102030405060708090a0b0c0d0e0f000102030405060708090a0b0c0d0e0f";
 constexpr absl::string_view kMessage = "Some data to encrypt.";
 constexpr absl::string_view kAssociatedData = "Some data to authenticate.";
 
@@ -79,6 +77,19 @@ constexpr absl::string_view kEncodedCiphertext =
     "22889553081aa27f0f62ed2f32b068331cb3d8103e121c8b0c898cf70b613e334b7e913323"
     "128429226950dd2f4d42a6fc";
 
+absl::StatusOr<AesGcmKey> CreateAesGcmKey(absl::string_view key_bytes) {
+  ABSL_ASSIGN_OR_RETURN(AesGcmParameters parameters,
+                        AesGcmParameters::Builder()
+                            .SetKeySizeInBytes(key_bytes.size())
+                            .SetIvSizeInBytes(kIvSizeInBytes)
+                            .SetTagSizeInBytes(kTagSizeInBytes)
+                            .SetVariant(AesGcmParameters::Variant::kNoPrefix)
+                            .Build());
+  return AesGcmKey::Create(
+      parameters, RestrictedData(key_bytes, InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
 class ZeroCopyAesGcmBoringSslTest : public testing::Test {
  protected:
   void SetUp() override {
@@ -86,10 +97,11 @@ class ZeroCopyAesGcmBoringSslTest : public testing::Test {
       GTEST_SKIP() << "Test should not run in FIPS mode when BoringCrypto is "
                       "unavailable.";
     }
-    SecretData key =
-        SecretData(test::HexDecodeOrDie(kKey128Hex));
+    absl::StatusOr<AesGcmKey> key =
+        CreateAesGcmKey(test::HexDecodeOrDie(kKey128Hex));
+    ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyAesGcmBoringSsl::New(key);
+        NewZeroCopyAesGcmBoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -217,9 +229,10 @@ class ZeroCopyAesGcmBoringSslWycheproofTest
 
 TEST_P(ZeroCopyAesGcmBoringSslWycheproofTest, Decrypt) {
   WycheproofTestVector test_vector = GetParam();
-  SecretData key = SecretData(test_vector.key);
+  absl::StatusOr<AesGcmKey> key = CreateAesGcmKey(test_vector.key);
+  ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =
       absl::StrCat(test_vector.nonce, test_vector.ct, test_vector.tag);
@@ -236,7 +249,8 @@ TEST_P(ZeroCopyAesGcmBoringSslWycheproofTest, Decrypt) {
         << "Could not decrypt test with tcId: " << test_vector.id
         << " iv_size: " << test_vector.nonce.size()
         << " tag_size: " << test_vector.tag.size()
-        << " key_size: " << key.size() << "; error: " << written_bytes.status();
+        << " key_size: " << test_vector.key.size()
+        << "; error: " << written_bytes.status();
   }
 }
 
@@ -262,7 +276,7 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, Decrypt) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(*key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -281,7 +295,7 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest, EncryptDecrypt) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(*key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -311,7 +325,7 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest,
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(*key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -324,7 +338,7 @@ TEST_P(ZeroCopyAesGcmBoringSslTestVectorTest,
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(*key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -353,7 +367,7 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, InvalidIvSizeFails) {
                                        InsecureSecretKeyAccess::Get()),
                         /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -376,7 +390,7 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, InvalidTagSizeFails) {
                                        InsecureSecretKeyAccess::Get()),
                         /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -398,7 +412,7 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, InvalidKeySizeFails) {
       RestrictedData(std::string(24, 'a'), InsecureSecretKeyAccess::Get()),
       /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
   ASSERT_THAT(key, IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*key).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*key).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -413,7 +427,7 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
       DynamicCast<const AesGcmKey*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyAesGcmBoringSsl::New(*key);
+      NewZeroCopyAesGcmBoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -430,15 +444,10 @@ TEST(ZeroCopyAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
 }
 
 TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsOnly) {
-  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
-    GTEST_SKIP() << "Test should not run in FIPS mode when BoringCrypto is "
-                    "unavailable.";
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto.";
   }
-
-  SecretData key_128 = SecretData(test::HexDecodeOrDie(kKey128Hex));
-  SecretData key_256 = SecretData(test::HexDecodeOrDie(kKey256Hex));
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(key_128), IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(key_256), IsOk());
+  ScopedFipsRestriction fips_restriction;
 
   const AeadTestVector& test_vector_128 =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
@@ -450,21 +459,15 @@ TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsOnly) {
   const AesGcmKey* aead_key_256 =
       DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
   ASSERT_NE(aead_key_256, nullptr);
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_128), IsOk());
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_256), IsOk());
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*aead_key_128), IsOk());
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*aead_key_256), IsOk());
 }
 
 TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsFailWithoutBoringCrypto) {
-  if (!IsFipsModeEnabled() || IsFipsEnabledInSsl()) {
-    GTEST_SKIP() << "Test only runs in FIPS-only mode without BoringCrypto.";
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled.";
   }
-
-  SecretData key_128 = SecretData(test::HexDecodeOrDie(kKey128Hex));
-  SecretData key_256 = SecretData(test::HexDecodeOrDie(kKey256Hex));
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(key_128).status(),
-              StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(key_256).status(),
-              StatusIs(absl::StatusCode::kInternal));
+  ScopedFipsRestriction fips_restriction;
 
   const AeadTestVector& test_vector_128 =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
@@ -476,9 +479,9 @@ TEST(ZeroCopyAesGcmBoringSslFipsTest, FipsFailWithoutBoringCrypto) {
   const AesGcmKey* aead_key_256 =
       DynamicCast<const AesGcmKey*>(test_vector_256.aead_key.get());
   ASSERT_NE(aead_key_256, nullptr);
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_128).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*aead_key_128).status(),
               StatusIs(absl::StatusCode::kInternal));
-  EXPECT_THAT(ZeroCopyAesGcmBoringSsl::New(*aead_key_256).status(),
+  EXPECT_THAT(NewZeroCopyAesGcmBoringSsl(*aead_key_256).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 

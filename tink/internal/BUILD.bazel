@@ -1866,7 +1866,7 @@ cc_test(
     tags = ["requires_boringcrypto_update"],
     deps = [
         ":mlkem_util",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",

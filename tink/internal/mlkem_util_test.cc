@@ -24,7 +24,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -77,8 +77,7 @@ TEST_P(MlKemUtilTest, MlKemKeyFromRandomPrivateKey) {
 
 TEST_P(MlKemUtilTest, MlKemKeyFromPrivateKeyFailsWhenKeySizeInvalid) {
   EXPECT_THAT(
-      MlKemKeyFromPrivateKey(
-          util::SecretDataFromStringView("invalid private key"), GetParam()),
+      MlKemKeyFromPrivateKey(SecretData("invalid private key"), GetParam()),
       StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
@@ -207,8 +206,7 @@ TEST_P(MlKemFunctionTest, ComputeMlKemPublicKey) {
   MlKemFunctionTestVector test_vector = GetParam();
 
   absl::StatusOr<MlKemKey> key = MlKemKeyFromPrivateKey(
-      util::SecretDataFromStringView(test_vector.private_key),
-      test_vector.key_size);
+      SecretData(test_vector.private_key), test_vector.key_size);
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT((*key).public_key,
               ElementsAreArray(test_vector.expected_public_key));
@@ -224,9 +222,8 @@ TEST(MlKemUtilInvalidKeyTest, NewMlKemKeyInvalidKeySizeFails) {
 }
 
 TEST(MlKemUtilInvalidKeyTest, MlKemKeyFromPrivateKeyInvalidKeySizeFails) {
-  EXPECT_THAT(MlKemKeyFromPrivateKey(
-                  util::SecretDataFromStringView(std::string(64, 'x')),
-                  MlKemKeySize::ML_KEM_UNKNOWN_SIZE)
+  EXPECT_THAT(MlKemKeyFromPrivateKey(SecretData(std::string(64, 'x')),
+                                     MlKemKeySize::ML_KEM_UNKNOWN_SIZE)
                   .status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("Invalid MlKemKeySize")));

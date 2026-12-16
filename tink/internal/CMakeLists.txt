@@ -1863,7 +1863,7 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

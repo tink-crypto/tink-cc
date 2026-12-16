@@ -17,11 +17,13 @@
 #include "tink/signature/public_key_sign_wrapper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
-#include "absl/memory/memory.h"
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/monitoring.h"
@@ -32,8 +34,7 @@
 #include "tink/internal/registry_impl.h"
 #include "tink/internal/util.h"
 #include "tink/public_key_sign.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
+#include "tink/signature/internal/full_public_key_sign_adapter.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -57,13 +58,37 @@ absl::Status Validate(
                         "public_key_sign_set has no primary");
   }
   for (const auto* entry : public_key_sign_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(
-          absl::StatusCode::kInvalidArgument,
-          "public_key_sign_set contains an entry without a primitive");
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "public_key_sign_set contains an entry without a "
+                          "primitive or full_primitive");
     }
   }
   return absl::OkStatus();
+}
+
+// Returns the full primitive for `entry`, constructing a
+// `FullPublicKeySignAdapter` in `full_sign_storage` if needed. The returned
+// reference may refer to `entry` or `full_sign_storage`, which must both
+// outlive it.
+const PublicKeySign& GetFullPrimitive(
+    const internal::PrimitiveSet<PublicKeySign>::Entry<PublicKeySign>& entry
+        ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullPublicKeySignAdapter>& full_sign_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  if (entry.has_full_primitive()) {
+    return entry.get_full_primitive();
+  }
+  if (entry.get_identifier().empty()) {
+    return entry.get_primitive();
+  }
+  std::string message_suffix =
+      entry.get_output_prefix_type() == OutputPrefixType::LEGACY
+          ? std::string(1, CryptoFormat::kLegacyStartByte)
+          : "";
+  return full_sign_storage.emplace(&entry.get_primitive(),
+                                   entry.get_identifier(),
+                                   std::move(message_suffix));
 }
 
 class PublicKeySignSetWrapper : public PublicKeySign {
@@ -91,14 +116,12 @@ absl::StatusOr<std::string> PublicKeySignSetWrapper::Sign(
   // regardless of whether the size is 0.
   data = internal::EnsureStringNonNull(data);
 
-  auto primary = public_key_sign_set_->get_primary();
-  std::string local_data;
-  if (primary->get_output_prefix_type() == OutputPrefixType::LEGACY) {
-    local_data = std::string(data);
-    local_data.append(1, CryptoFormat::kLegacyStartByte);
-    data = local_data;
-  }
-  auto sign_result = primary->get_primitive().Sign(data);
+  const internal::PrimitiveSet<PublicKeySign>::Entry<PublicKeySign>* primary =
+      public_key_sign_set_->get_primary();
+  std::optional<internal::FullPublicKeySignAdapter> full_sign_storage;
+  const PublicKeySign& sign_primitive =
+      GetFullPrimitive(*primary, full_sign_storage);
+  absl::StatusOr<std::string> sign_result = sign_primitive.Sign(data);
   if (!sign_result.ok()) {
     if (monitoring_sign_client_ != nullptr) {
       monitoring_sign_client_->LogFailure();
@@ -106,11 +129,9 @@ absl::StatusOr<std::string> PublicKeySignSetWrapper::Sign(
     return sign_result.status();
   }
   if (monitoring_sign_client_ != nullptr) {
-    monitoring_sign_client_->Log(
-        public_key_sign_set_->get_primary()->get_key_id(), data.size());
+    monitoring_sign_client_->Log(primary->get_key_id(), data.size());
   }
-  const std::string& key_id = primary->get_identifier();
-  return key_id + sign_result.value();
+  return sign_result;
 }
 
 }  // anonymous namespace

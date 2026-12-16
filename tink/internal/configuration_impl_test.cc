@@ -1126,6 +1126,121 @@ TEST(ConfigurationImplTest, WrapRejectsNullptrFromKeyManager) {
               StatusIs(absl::StatusCode::kInternal, HasSubstr("nullptr")));
 }
 
+TEST(ConfigurationImplTest, KeysetWrapperWrapKnownKeyWithWrongPrimitiveFails) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  Configuration config;
+  // Transforms FakePrimitive2 to FakePrimitive.
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakePrimitiveWrapper2>(), config),
+              IsOk());
+  // Transforms TestOnlySymmetricKey to FakePrimitive (not FakePrimitive2).
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  FakePrimitiveGetterFromKey(), config)),
+              IsOk());
+
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+
+  Keyset keyset;
+  AddTestOnlyKeyToKeyset(keyset, /*key_id=*/13, OutputPrefixType::TINK,
+                         KeyStatusType::ENABLED);
+  keyset.set_primary_key_id(13);
+
+  EXPECT_THAT((*wrapper)->Wrap(keyset, /*annotations=*/{}).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("not among supported primitives")));
+}
+
+TEST(ConfigurationImplTest,
+     KeysetWrapperWrapPreferFullPassedKnownKeyWithWrongPrimitiveFails) {
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params,
+      RestrictedData("0123456789abcdef", InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/13, GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  Configuration config;
+  // Transforms FakePrimitive2 to FakePrimitive.
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakePrimitiveWrapper2>(), config,
+                  PrimitiveMode::kPreferFull),
+              IsOk());
+  // Transforms TestOnlySymmetricKey to FakePrimitive (not FakePrimitive2).
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  FakePrimitiveGetterFromKey(), config)),
+              IsOk());
+
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+
+  Keyset keyset;
+  KeyData key_data;
+  key_data.set_type_url("unregistered");
+  key_data.set_key_material_type(KeyData::SYMMETRIC);
+  test::AddKeyData(key_data, /*key_id=*/13, OutputPrefixType::TINK,
+                   KeyStatusType::ENABLED, &keyset);
+  keyset.set_primary_key_id(13);
+
+  const Key* key_ptr = &*key;
+  EXPECT_THAT(
+      (*wrapper)->Wrap(keyset, {&key_ptr, 1}, /*annotations=*/{}).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               HasSubstr("not among supported primitives")));
+}
+
+TEST(ConfigurationImplTest,
+     KeysetWrapperWrapUnknownKeyWithOtherRegisteredKeyReturnsNotFound) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  Configuration config;
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakePrimitiveWrapper2>(), config),
+              IsOk());
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  FakePrimitiveGetterFromKey(), config)),
+              IsOk());
+
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+
+  // Use a parsed key type (TestOnlyPublicKey) that has no primitive getter
+  // registered in `config`.
+  Keyset keyset;
+  google::crypto::tink::TestOnlyPublicKey public_key;
+  public_key.set_version(0);
+  public_key.set_key_value(
+      subtle::Random::GetRandomBytes(kTestOnlyKeySizeInBytes));
+  KeyData key_data;
+  key_data.set_value(public_key.SerializeAsString());
+  key_data.set_type_url(kTestOnlyPublicKeyTypeUrl);
+  key_data.set_key_material_type(KeyData::ASYMMETRIC_PUBLIC);
+  test::AddKeyData(key_data, /*key_id=*/13, OutputPrefixType::TINK,
+                   KeyStatusType::ENABLED, &keyset);
+  keyset.set_primary_key_id(13);
+
+  EXPECT_THAT((*wrapper)->Wrap(keyset, /*annotations=*/{}).status(),
+              StatusIs(absl::StatusCode::kNotFound));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

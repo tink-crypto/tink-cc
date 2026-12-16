@@ -84,10 +84,25 @@ class ConfigurationImpl {
       return primitive;
     };
 
+    // Return kInvalidArgument rather than falling back to kNotFound (or a
+    // KeyTypeManager) when `key` is registered for a different primitive.
     TryPrimitiveGetterFn<typename PW::InputPrimitive, Key>
         primitive_getter_from_key = [&config](const Key& key)
         -> absl::StatusOr<std::unique_ptr<typename PW::InputPrimitive>> {
-      return TryGetPrimitiveFromKey<typename PW::InputPrimitive>(config, key);
+      ABSL_ASSIGN_OR_RETURN(
+          std::unique_ptr<typename PW::InputPrimitive> primitive,
+          TryGetPrimitiveFromKey<typename PW::InputPrimitive>(config, key));
+      if (primitive != nullptr) {
+        return primitive;
+      }
+      if (HasPrimitiveGetterForKey(config, key)) {
+        return absl::InvalidArgumentError(absl::StrCat(
+            "Primitive type ",
+            GetStaticTypeIndex<typename PW::InputPrimitive>().name(),
+            " not among supported primitives for key type ",
+            GetTypeIndex(key).name()));
+      }
+      return nullptr;
     };
 
     return config.keyset_wrapper_store_
@@ -279,6 +294,20 @@ class ConfigurationImpl {
   static bool IsInGlobalRegistryMode(
       const crypto::tink::Configuration& config) {
     return config.global_registry_mode_;
+  }
+
+ private:
+  static bool HasPrimitiveGetterForKey(
+      const crypto::tink::Configuration& config, const Key& key) {
+    TypeIndex key_type = GetTypeIndex(key);
+    for (const auto& [key_pair, unused_getter] :
+         config.primitive_getter_fn_map_) {
+      const auto& [unused_primitive_type, registered_key_type] = key_pair;
+      if (registered_key_type == key_type) {
+        return true;
+      }
+    }
+    return false;
   }
 };
 

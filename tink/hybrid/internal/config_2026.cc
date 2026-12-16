@@ -25,11 +25,16 @@
 #include "tink/configuration.h"
 #include "tink/hybrid/ecies_aead_hkdf_private_key_manager.h"
 #include "tink/hybrid/ecies_aead_hkdf_public_key_manager.h"
+#include "tink/hybrid/ecies_private_key.h"
+#include "tink/hybrid/ecies_proto_serialization.h"
+#include "tink/hybrid/ecies_public_key.h"
 #include "tink/hybrid/hpke_private_key.h"
 #include "tink/hybrid/hpke_proto_serialization.h"
 #include "tink/hybrid/hpke_public_key.h"
 #include "tink/hybrid/hybrid_decrypt_wrapper.h"
 #include "tink/hybrid/hybrid_encrypt_wrapper.h"
+#include "tink/hybrid/internal/ecies_aead_hkdf_hybrid_decrypt.h"
+#include "tink/hybrid/internal/ecies_aead_hkdf_hybrid_encrypt.h"
 #include "tink/hybrid/internal/ecies_proto_serialization_impl.h"
 #include "tink/hybrid/internal/hpke_decrypt.h"
 #include "tink/hybrid/internal/hpke_encrypt.h"
@@ -98,9 +103,15 @@ absl::Status AddHybrid2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  return ConfigurationImpl::AddAsymmetricKeyManagers(
+  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddAsymmetricKeyManagers(
       std::make_unique<EciesAeadHkdfPrivateKeyManager>(),
-      std::make_unique<EciesAeadHkdfPublicKeyManager>(), config);
+      std::make_unique<EciesAeadHkdfPublicKeyManager>(), config));
+  ABSL_RETURN_IF_ERROR(RegisterEciesProtoSerialization());
+  ABSL_RETURN_IF_ERROR(
+      (ConfigurationImpl::AddPrimitiveGetter<HybridDecrypt, EciesPrivateKey>(
+          NewEciesAeadHkdfHybridDecrypt, config)));
+  return ConfigurationImpl::AddPrimitiveGetter<HybridEncrypt, EciesPublicKey>(
+      NewEciesAeadHkdfHybridEncrypt, config);
 }
 
 }  // namespace internal

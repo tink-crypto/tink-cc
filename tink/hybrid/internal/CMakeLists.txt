@@ -636,6 +636,8 @@ tink_cc_library(
     config_2026.cc
     config_2026.h
   DEPS
+    tink::hybrid::internal::ecies_aead_hkdf_hybrid_decrypt
+    tink::hybrid::internal::ecies_aead_hkdf_hybrid_encrypt
     tink::hybrid::internal::ecies_proto_serialization_impl
     tink::hybrid::internal::hpke_decrypt
     tink::hybrid::internal::hpke_encrypt
@@ -651,6 +653,9 @@ tink_cc_library(
     tink::core::hybrid_encrypt
     tink::hybrid::ecies_aead_hkdf_private_key_manager
     tink::hybrid::ecies_aead_hkdf_public_key_manager
+    tink::hybrid::ecies_private_key
+    tink::hybrid::ecies_proto_serialization
+    tink::hybrid::ecies_public_key
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_proto_serialization
     tink::hybrid::hpke_public_key
@@ -693,6 +698,7 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
+    tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization

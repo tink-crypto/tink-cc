@@ -43,6 +43,7 @@
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -65,6 +66,7 @@ using ::absl_testing::IsOkAndHolds;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::Eq;
 using ::testing::Pointee;
+using ::testing::StartsWith;
 using ::testing::TestWithParam;
 using ::testing::Values;
 
@@ -257,6 +259,8 @@ TEST_P(HybridTestVectorTest, EncryptWorks) {
 
 INSTANTIATE_TEST_SUITE_P(HpkeTestVectorTest, HybridTestVectorTest,
                          testing::ValuesIn(internal::CreateHpkeTestVectors()));
+INSTANTIATE_TEST_SUITE_P(EciesTestVectorTest, HybridTestVectorTest,
+                         testing::ValuesIn(internal::CreateEciesTestVectors()));
 
 absl::StatusOr<std::unique_ptr<Key>> RoundTripKey(
     const SerializationRegistry& registry, const Key& key) {
@@ -342,6 +346,59 @@ TEST_P(Hybrid2026KeysTest, CreateKey) {
   EXPECT_THAT((*key)->GetParameters(),
               Eq(std::cref(expected_key.GetParameters())));
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+absl::StatusOr<std::unique_ptr<Key>> RoundTripGlobalKey(const Key& key) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<ProtoKeySerialization> serialized_key,
+                        MutableSerializationRegistry::GlobalInstance()
+                            .SerializeKey<ProtoKeySerialization>(
+                                key, InsecureSecretKeyAccess::Get()));
+  return MutableSerializationRegistry::GlobalInstance().ParseKey(
+      *serialized_key, InsecureSecretKeyAccess::Get());
+}
+
+TEST_P(Hybrid2026KeysTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddHybrid2026(config), IsOk());
+
+  const HybridPrivateKey& private_key = *GetParam().private_key;
+  EXPECT_THAT(RoundTripGlobalKey(private_key),
+              IsOkAndHolds(Pointee(Eq(std::cref(private_key)))));
+  EXPECT_THAT(RoundTripGlobalKey(private_key.GetPublicKey()),
+              IsOkAndHolds(Pointee(Eq(std::cref(private_key.GetPublicKey())))));
+}
+
+using Ecies2026PrimitiveGetterTest =
+    testing::TestWithParam<internal::HybridTestVector>;
+
+INSTANTIATE_TEST_SUITE_P(Ecies2026PrimitiveGetterTestSuite,
+                         Ecies2026PrimitiveGetterTest,
+                         testing::ValuesIn(internal::CreateEciesTestVectors()));
+
+TEST_P(Ecies2026PrimitiveGetterTest, GetPrimitiveFromKey) {
+  const HybridTestVector& param = GetParam();
+  Configuration config;
+  ASSERT_THAT(AddHybrid2026(config), IsOk());
+
+  absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypter =
+      ConfigurationImpl::GetPrimitiveFromKey<HybridDecrypt>(
+          config, *param.hybrid_private_key);
+  ASSERT_THAT(decrypter, IsOk());
+  EXPECT_THAT((*decrypter)->Decrypt(param.ciphertext, param.context_info),
+              IsOkAndHolds(Eq(param.plaintext)));
+
+  absl::StatusOr<std::unique_ptr<HybridEncrypt>> encrypter =
+      ConfigurationImpl::GetPrimitiveFromKey<HybridEncrypt>(
+          config, param.hybrid_private_key->GetPublicKey());
+  ASSERT_THAT(encrypter, IsOk());
+  absl::StatusOr<std::string> ciphertext =
+      (*encrypter)->Encrypt(param.plaintext, param.context_info);
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext,
+              StartsWith(param.hybrid_private_key->GetOutputPrefix()));
+  EXPECT_THAT((*decrypter)->Decrypt(*ciphertext, param.context_info),
+              IsOkAndHolds(Eq(param.plaintext)));
 }
 
 }  // namespace

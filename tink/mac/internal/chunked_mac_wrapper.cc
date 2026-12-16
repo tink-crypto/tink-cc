@@ -43,8 +43,7 @@ using ::google::crypto::tink::OutputPrefixType;
 class ChunkedMacVerificationSetWrapper : public ChunkedMacVerification {
  public:
   explicit ChunkedMacVerificationSetWrapper(
-      std::unique_ptr<std::vector<std::unique_ptr<ChunkedMacVerification>>>
-          verifications)
+      std::vector<std::unique_ptr<ChunkedMacVerification>> verifications)
       : verifications_(std::move(verifications)) {}
 
   absl::Status Update(absl::string_view data) override;
@@ -52,14 +51,13 @@ class ChunkedMacVerificationSetWrapper : public ChunkedMacVerification {
   absl::Status VerifyMac() override;
 
  private:
-  const std::unique_ptr<std::vector<std::unique_ptr<ChunkedMacVerification>>>
-      verifications_;
+  const std::vector<std::unique_ptr<ChunkedMacVerification>> verifications_;
 };
 
 absl::Status ChunkedMacVerificationSetWrapper::Update(absl::string_view data) {
   absl::Status status =
       absl::Status(absl::StatusCode::kUnknown, "Update failed.");
-  for (auto& verification : *verifications_) {
+  for (const auto& verification : verifications_) {
     absl::Status individual_update_status = verification->Update(data);
     if (individual_update_status.ok()) {
       // At least one update succeeded.
@@ -70,7 +68,7 @@ absl::Status ChunkedMacVerificationSetWrapper::Update(absl::string_view data) {
 }
 
 absl::Status ChunkedMacVerificationSetWrapper::VerifyMac() {
-  for (auto& verification : *verifications_) {
+  for (const auto& verification : verifications_) {
     absl::Status status = verification->VerifyMac();
     if (status.ok()) {
       // One of the verifications succeeded.
@@ -155,8 +153,7 @@ absl::StatusOr<std::unique_ptr<ChunkedMacVerification>>
 ChunkedMacSetWrapper::CreateVerification(absl::string_view tag) const {
   tag = internal::EnsureStringNonNull(tag);
 
-  auto verifications =
-      std::make_unique<std::vector<std::unique_ptr<ChunkedMacVerification>>>();
+  std::vector<std::unique_ptr<ChunkedMacVerification>> verifications;
 
   // Create verifications for all non-RAW keys with matching identifiers.
   if (tag.length() > CryptoFormat::kNonRawPrefixSize) {
@@ -170,7 +167,7 @@ ChunkedMacSetWrapper::CreateVerification(absl::string_view tag) const {
         absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
             verify_primitive.CreateVerification(tag);
         if (verification.ok()) {
-          verifications->push_back(*std::move(verification));
+          verifications.push_back(*std::move(verification));
         }
       }
     }
@@ -186,7 +183,7 @@ ChunkedMacSetWrapper::CreateVerification(absl::string_view tag) const {
       absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
           verify_primitive.CreateVerification(tag);
       if (verification.ok()) {
-        verifications->push_back(*std::move(verification));
+        verifications.push_back(*std::move(verification));
       }
     }
   }

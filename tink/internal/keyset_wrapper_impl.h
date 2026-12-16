@@ -54,9 +54,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
   explicit KeysetWrapperImpl(
       const PrimitiveWrapper<P, Q>* transforming_wrapper,
       TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
-      absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key)
-                             const>
-          primitive_getter_from_key,
+      TryPrimitiveGetterFn<P, Key> primitive_getter_from_key,
       PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
       : primitive_getter_(std::move(primitive_getter)),
         primitive_getter_from_key_(std::move(primitive_getter_from_key)),
@@ -160,13 +158,14 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       // that the primitive can share whatever the `Key` object owns.
       absl::StatusOr<std::unique_ptr<P>> from_key =
           primitive_getter_from_key_(*entry_key);
-      if (from_key.ok()) {
-        return *std::move(from_key);
-      }
-      if (from_key.status().code() != absl::StatusCode::kNotFound) {
+      if (!from_key.ok()) {
         return from_key.status();
       }
-      // Unknown `Key` type (e.g. a `LegacyProtoKey`): use the proto key.
+      if (*from_key != nullptr) {
+        return *std::move(from_key);
+      }
+      // No primitive getter registered for this `Key` type (e.g. a
+      // `LegacyProtoKey`): use the proto key.
     }
     std::optional<int> id_requirement = std::nullopt;
     if (proto_key.output_prefix_type() !=
@@ -192,15 +191,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
       }
       return nullptr;
     }
-    absl::StatusOr<std::unique_ptr<P>> from_parsed_key =
-        primitive_getter_from_key_(**full_key);
-    if (from_parsed_key.ok()) {
-      return *std::move(from_parsed_key);
-    }
-    if (from_parsed_key.status().code() != absl::StatusCode::kNotFound) {
-      return from_parsed_key.status();
-    }
-    return nullptr;
+    return primitive_getter_from_key_(**full_key);
   }
 
   // Builds the legacy (raw) primitive for `proto_key`.
@@ -220,11 +211,11 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
     if (key.ok()) {
       absl::StatusOr<std::unique_ptr<P>> from_raw_key =
           primitive_getter_from_key_(**key);
-      if (from_raw_key.ok()) {
-        return *std::move(from_raw_key);
-      }
-      if (from_raw_key.status().code() != absl::StatusCode::kNotFound) {
+      if (!from_raw_key.ok()) {
         return from_raw_key.status();
+      }
+      if (*from_raw_key != nullptr) {
+        return *std::move(from_raw_key);
       }
     }
 
@@ -249,8 +240,7 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
   }
 
   TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter_;
-  absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key) const>
-      primitive_getter_from_key_;
+  TryPrimitiveGetterFn<P, Key> primitive_getter_from_key_;
   const PrimitiveWrapper<P, Q>& transforming_wrapper_;
   PrimitiveMode primitive_mode_;
 };

@@ -62,15 +62,16 @@ class KeysetWrapperStore {
 
   // Adds a crypto::tink::PrimitiveWrapper and two `primitive_getter` functions
   // (one using the legacy KeyData API and one using the key objects) to
-  // KeysetWrapperStore. The wrapper would first check the key objects API, and
-  // if that fails, it would fall back to the using KeyData. `primitive_mode`
-  // controls whether `full_primitive` is also populated in each
-  // `PrimitiveSet::Entry`.
+  // KeysetWrapperStore. The wrapper first checks the key objects API, falling
+  // back to KeyData only when no key-object getter is registered (returns
+  // `nullptr`); errors from a registered getter are propagated.
+  // `primitive_mode` controls whether `full_primitive` is also populated in
+  // each `PrimitiveSet::Entry`.
   template <class P, class Q>
   absl::Status Add(
       std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
       TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
-      PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+      TryPrimitiveGetterFn<P, Key> primitive_getter_from_key,
       PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly);
 
   // Gets the PrimitiveWrapper that produces primitive P. This is a legacy
@@ -100,7 +101,7 @@ class KeysetWrapperStore {
     explicit Info(
         std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
         TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
-        PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+        TryPrimitiveGetterFn<P, Key> primitive_getter_from_key,
         PrimitiveMode primitive_mode = PrimitiveMode::kLegacyOnly)
         : is_same_primitive_wrapping_(std::is_same_v<P, Q>),
           wrapper_type_index_(GetTypeIndex(*wrapper)),
@@ -183,7 +184,7 @@ template <class P, class Q>
 absl::Status KeysetWrapperStore::Add(
     std::unique_ptr<PrimitiveWrapper<P, Q>> wrapper,
     TryPrimitiveGetterFn<P, google::crypto::tink::KeyData> primitive_getter,
-    PrimitiveGetterFn<P, Key> primitive_getter_from_key,
+    TryPrimitiveGetterFn<P, Key> primitive_getter_from_key,
     PrimitiveMode primitive_mode) {
   if (wrapper == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,

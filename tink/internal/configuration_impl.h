@@ -84,10 +84,10 @@ class ConfigurationImpl {
       return primitive;
     };
 
-    PrimitiveGetterFn<typename PW::InputPrimitive, Key>
+    TryPrimitiveGetterFn<typename PW::InputPrimitive, Key>
         primitive_getter_from_key = [&config](const Key& key)
         -> absl::StatusOr<std::unique_ptr<typename PW::InputPrimitive>> {
-      return GetPrimitiveFromKey<typename PW::InputPrimitive>(config, key);
+      return TryGetPrimitiveFromKey<typename PW::InputPrimitive>(config, key);
     };
 
     return config.keyset_wrapper_store_

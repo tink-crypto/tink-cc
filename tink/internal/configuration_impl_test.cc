@@ -1043,6 +1043,53 @@ TEST(ConfigurationImplTest, TryGetPrimitiveFromKeyInGlobalRegistryModeFails) {
               StatusIs(absl::StatusCode::kFailedPrecondition));
 }
 
+TEST(ConfigurationImplTest, WrapPropagatesNotFoundWithoutRetries) {
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params,
+      RestrictedData("0123456789abcdef", InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/13, GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  int getter_calls = 0;
+  Configuration config;
+  ASSERT_THAT(ConfigurationImpl::AddPrimitiveWrapper(
+                  std::make_unique<FakeFullPrimitiveWrapper>(), config,
+                  PrimitiveMode::kPreferFull),
+              IsOk());
+  ASSERT_THAT((ConfigurationImpl::AddPrimitiveGetter<FakePrimitive,
+                                                     TestOnlySymmetricKey>(
+                  [&getter_calls](const TestOnlySymmetricKey&)
+                      -> absl::StatusOr<std::unique_ptr<FakePrimitive>> {
+                    ++getter_calls;
+                    return absl::NotFoundError("dependency missing");
+                  },
+                  config)),
+              IsOk());
+
+  Keyset keyset;
+  AddTestOnlyKeyToKeyset(keyset, /*key_id=*/13, OutputPrefixType::TINK,
+                         KeyStatusType::ENABLED);
+  keyset.set_primary_key_id(13);
+
+  absl::StatusOr<const KeysetWrapperStore*> store =
+      ConfigurationImpl::GetKeysetWrapperStore(config);
+  ASSERT_THAT(store, IsOk());
+  absl::StatusOr<const KeysetWrapper<FakePrimitive>*> wrapper =
+      (*store)->Get<FakePrimitive>();
+  ASSERT_THAT(wrapper, IsOk());
+
+  const Key* key_ptr = &*key;
+  EXPECT_THAT(
+      (*wrapper)->Wrap(keyset, {&key_ptr, 1}, /*annotations=*/{}),
+      StatusIs(absl::StatusCode::kNotFound, HasSubstr("dependency missing")));
+  EXPECT_EQ(getter_calls, 1);
+}
+
 TEST(ConfigurationImplTest, WrapRejectsNullptrFromKeyManager) {
   class NullPrimitiveFactory
       : public FakeKeyTypeManager::PrimitiveFactory<FakePrimitive> {

@@ -264,16 +264,12 @@ absl::Status RegistryImpl::RegisterPrimitiveWrapper(
         return this->TryGetPrimitive<P>(key_data);
       };
 
-  absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(const Key& key) const>
-      always_failing_primitive_getter = [](const Key& key) {
-        return absl::Status(
-            absl::StatusCode::kNotFound,
-            "Primitive getter not available in global registry mode.");
-      };
+  TryPrimitiveGetterFn<P, Key> always_unregistered_primitive_getter =
+      [](const Key&) -> absl::StatusOr<std::unique_ptr<P>> { return nullptr; };
 
-  return keyset_wrapper_store_.Add(std::move(owned_wrapper),
-                                   std::move(primitive_getter),
-                                   std::move(always_failing_primitive_getter));
+  return keyset_wrapper_store_.Add(
+      std::move(owned_wrapper), std::move(primitive_getter),
+      std::move(always_unregistered_primitive_getter));
 }
 
 // TODO: b/284059638 - Remove this and upstream functions from the public API.

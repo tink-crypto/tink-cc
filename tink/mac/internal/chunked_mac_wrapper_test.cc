@@ -48,7 +48,6 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_cmac.pb.h"
 #include "proto/common.pb.h"
 #include "proto/hmac.pb.h"
@@ -62,7 +61,6 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::util::SecretDataFromStringView;
 using AesCmacKeyProto = ::google::crypto::tink::AesCmacKey;
 using HashTypeProto = ::google::crypto::tink::HashType;
 using HmacKeyProto = ::google::crypto::tink::HmacKey;
@@ -93,6 +91,7 @@ absl::string_view PrimitiveModeName(PrimitiveMode mode) {
     case PrimitiveMode::kOnlyFull:
       return "OnlyFullPrimitives";
   }
+  return "Unknown";
 }
 
 std::string HmacTestVectorName(
@@ -227,7 +226,7 @@ class FakeStatefulMac : public StatefulMac {
   }
 
   absl::StatusOr<SecretData> FinalizeAsSecretData() override {
-    return SecretDataFromStringView(absl::StrCat(name_, buffer_));
+    return SecretData(absl::StrCat(name_, buffer_));
   }
 
  private:

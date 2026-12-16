@@ -204,7 +204,6 @@ tink_cc_test(
     tink::mac::aes_cmac_parameters
     tink::mac::hmac_key
     tink::mac::hmac_parameters
-    tink::util::secret_data
     tink::proto::aes_cmac_cc_proto
     tink::proto::common_cc_proto
     tink::proto::hmac_cc_proto

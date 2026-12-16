@@ -263,7 +263,6 @@ cc_test(
         "//tink/mac:aes_cmac_parameters",
         "//tink/mac:hmac_key",
         "//tink/mac:hmac_parameters",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",

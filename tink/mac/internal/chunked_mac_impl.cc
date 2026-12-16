@@ -42,7 +42,6 @@
 #include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_cmac.pb.h"
 #include "proto/hmac.pb.h"
 
@@ -75,8 +74,6 @@ absl::StatusOr<subtle::HashType> ToSubtleHashType(
 using AesCmacKeyProto = ::google::crypto::tink::AesCmacKey;
 using HmacKeyProto = ::google::crypto::tink::HmacKey;
 
-using ::crypto::tink::util::SecretDataAsStringView;
-
 absl::Status ChunkedMacComputationImpl::Update(absl::string_view data) {
   if (!status_.ok()) return status_;
   return stateful_mac_->Update(data);
@@ -99,7 +96,7 @@ absl::StatusOr<std::string> ChunkedMacComputationImpl::ComputeMac() {
   // The tag is now safe to release: the API indicates the user anyhow
   // sends it to the world.
   DfsanClearLabel(result_tag->data(), result_tag->size());
-  return absl::StrCat(output_prefix_, SecretDataAsStringView(*result_tag));
+  return absl::StrCat(output_prefix_, result_tag->AsStringView());
 }
 
 absl::Status ChunkedMacVerificationImpl::Update(absl::string_view data) {
@@ -166,7 +163,7 @@ absl::StatusOr<std::unique_ptr<ChunkedMac>> NewChunkedCmac(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid key: missing parameters.");
   }
-  SecretData secret_key_data = util::SecretDataFromStringView(key.key_value());
+  SecretData secret_key_data(key.key_value());
   auto stateful_mac_factory = std::make_unique<StatefulCmacBoringSslFactory>(
       key.params().tag_size(), secret_key_data);
   return std::unique_ptr<ChunkedMac>(
@@ -195,7 +192,7 @@ absl::StatusOr<std::unique_ptr<ChunkedMac>> NewChunkedHmac(
                         "Invalid key: missing paramaters.");
   }
   subtle::HashType hash_type = util::Enums::ProtoToSubtle(key.params().hash());
-  SecretData secret_key_data = util::SecretDataFromStringView(key.key_value());
+  SecretData secret_key_data(key.key_value());
   auto stateful_mac_factory =
       std::make_unique<internal::StatefulHmacBoringSslFactory>(
           hash_type, key.params().tag_size(), secret_key_data);

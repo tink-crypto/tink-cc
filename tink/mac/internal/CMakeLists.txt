@@ -27,7 +27,6 @@ tink_cc_library(
     tink::mac::hmac_parameters
     tink::subtle::common_enums
     tink::util::enums
-    tink::util::secret_data
     tink::util::status
     tink::util::statusor
     tink::proto::aes_cmac_cc_proto

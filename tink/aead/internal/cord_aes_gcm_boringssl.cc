@@ -40,6 +40,7 @@
 #include "tink/aead/internal/aead_util.h"
 #include "tink/aead/internal/cord_utils.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/partial_key_access.h"
 #include "tink/secret_data.h"
@@ -176,6 +177,7 @@ absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> CreatePartialContext(
 
 absl::StatusOr<std::unique_ptr<CordAead>> CordAesGcmBoringSsl::New(
     const SecretData& key_value) {
+  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<CordAesGcmBoringSsl>());
   ABSL_ASSIGN_OR_RETURN(internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context,
                         CreatePartialContext(key_value));
   return absl::WrapUnique(
@@ -184,6 +186,7 @@ absl::StatusOr<std::unique_ptr<CordAead>> CordAesGcmBoringSsl::New(
 
 absl::StatusOr<std::unique_ptr<CordAead>> CordAesGcmBoringSsl::New(
     const AesGcmKey& key) {
+  ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<CordAesGcmBoringSsl>());
   if (key.GetParameters().IvSizeInBytes() != kIvSizeInBytes) {
     return absl::Status(
         absl::StatusCode::kInvalidArgument,

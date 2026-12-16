@@ -27,6 +27,7 @@
 #include "openssl/evp.h"
 #include "tink/aead/aes_gcm_key.h"
 #include "tink/aead/cord_aead.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
@@ -37,6 +38,10 @@ namespace internal {
 
 class CordAesGcmBoringSsl : public CordAead {
  public:
+  static constexpr FipsCompatibility kFipsStatus =
+      FipsCompatibility::kRequiresBoringCrypto;
+
+  // Both `New` overloads enforce `kFipsStatus` (`kRequiresBoringCrypto`).
   static absl::StatusOr<std::unique_ptr<CordAead>> New(
       const SecretData& key_value);
 

@@ -34,6 +34,8 @@
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
@@ -50,10 +52,19 @@ using ::crypto::tink::internal::AeadTestVector;
 using ::crypto::tink::internal::CreateAesGcmTestVectors;
 using ::crypto::tink::internal::GetAesGcmTestVector;
 using ::testing::Not;
+using ::testing::Test;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
-using CreateAesGcmCordAeadTestVectorTest = TestWithParam<AeadTestVector>;
+class CreateAesGcmCordAeadTestVectorTest
+    : public TestWithParam<AeadTestVector> {
+ protected:
+  void SetUp() override {
+    if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
+  }
+};
 
 TEST_P(CreateAesGcmCordAeadTestVectorTest, DecryptTestVectors) {
   const AeadTestVector& test_vector = GetParam();
@@ -91,7 +102,16 @@ INSTANTIATE_TEST_SUITE_P(CreateAesGcmCordAeadTestVectorTests,
                          CreateAesGcmCordAeadTestVectorTest,
                          ValuesIn(CreateAesGcmTestVectors()));
 
-TEST(CreateAesGcmCordAeadTest, InvalidIvSizeFails) {
+class CreateAesGcmCordAeadTest : public Test {
+ protected:
+  void SetUp() override {
+    if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
+  }
+};
+
+TEST_F(CreateAesGcmCordAeadTest, InvalidIvSizeFails) {
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(16)
@@ -110,7 +130,7 @@ TEST(CreateAesGcmCordAeadTest, InvalidIvSizeFails) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
-TEST(CreateAesGcmCordAeadTest, InvalidTagSizeFails) {
+TEST_F(CreateAesGcmCordAeadTest, InvalidTagSizeFails) {
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(16)
@@ -129,7 +149,7 @@ TEST(CreateAesGcmCordAeadTest, InvalidTagSizeFails) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
-TEST(CreateAesGcmCordAeadTest, InvalidKeySizeFails) {
+TEST_F(CreateAesGcmCordAeadTest, InvalidKeySizeFails) {
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(24)
@@ -148,8 +168,8 @@ TEST(CreateAesGcmCordAeadTest, InvalidKeySizeFails) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
-TEST(CreateAesGcmCordAeadTest,
-     DecryptFailsWithModifiedCiphertextOrAssociatedData) {
+TEST_F(CreateAesGcmCordAeadTest,
+       DecryptFailsWithModifiedCiphertextOrAssociatedData) {
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AesGcmKey* key =
@@ -183,6 +203,37 @@ TEST(CreateAesGcmCordAeadTest,
                 associated_data)
             .status(),
         Not(IsOk()));
+  }
+}
+
+TEST(CreateAesGcmCordAeadFipsTest, SucceedsInFipsModeWithBoringCrypto) {
+  if (!internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  internal::ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector =
+        GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
+    const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(CreateAesGcmCordAead(*key), IsOk());
+  }
+}
+
+TEST(CreateAesGcmCordAeadFipsTest, FailsInFipsModeWithoutBoringCrypto) {
+  if (internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  internal::ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector =
+        GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
+    const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(CreateAesGcmCordAead(*key),
+                StatusIs(absl::StatusCode::kInternal));
   }
 }
 

@@ -77,6 +77,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::cord_aead
+    tink::internal::fips_utils
     tink::internal::ssl_unique_ptr
     tink::subtle::random
     tink::util::secret_data
@@ -282,6 +283,8 @@ tink_cc_test(
     tink::aead::cord_aead
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::aes_gcm_boringssl
     tink::util::secret_data
     tink::util::test_util

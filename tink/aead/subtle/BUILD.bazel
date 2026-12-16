@@ -90,6 +90,7 @@ cc_library(
 cc_test(
     name = "create_aes_gcm_cord_aead_test",
     srcs = ["create_aes_gcm_cord_aead_test.cc"],
+    tags = ["fips"],
     deps = [
         ":create_aes_gcm_cord_aead",
         "//tink:insecure_secret_key_access",
@@ -101,6 +102,8 @@ cc_test(
         "//tink/aead:cord_aead",
         "//tink/aead/internal/testing:aead_test_vector",
         "//tink/aead/internal/testing:aes_gcm_test_vectors",
+        "//tink/internal:fips_utils",
+        "//tink/internal/testing:scoped_fips_restriction",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",

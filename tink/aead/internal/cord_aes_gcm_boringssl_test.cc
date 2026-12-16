@@ -40,6 +40,8 @@
 #include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
 #include "tink/aead/internal/wycheproof_aead.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
@@ -72,6 +74,9 @@ using ::testing::ValuesIn;
 class CordAesGcmBoringSslTest : public Test {
  protected:
   void SetUp() override {
+    if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
     key_ = SecretData(test::HexDecodeOrDie(key_128));
     absl::StatusOr<std::unique_ptr<CordAead>> res =
         CordAesGcmBoringSsl::New(key_);
@@ -181,6 +186,9 @@ TEST_F(CordAesGcmBoringSslTest, ModifiedCord) {
 }
 
 TEST(CordAesGcmBoringSslWycheproofTest, TestVectors) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   std::vector<WycheproofTestVector> all_test_vectors =
       ReadWycheproofTestVectors("aes_gcm_test.json");
 
@@ -228,7 +236,14 @@ TEST(CordAesGcmBoringSslWycheproofTest, TestVectors) {
   EXPECT_EQ(errors, 0);
 }
 
-using CordAesGcmBoringSslTestVectorTest = TestWithParam<AeadTestVector>;
+class CordAesGcmBoringSslTestVectorTest : public TestWithParam<AeadTestVector> {
+ protected:
+  void SetUp() override {
+    if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+    }
+  }
+};
 
 TEST_P(CordAesGcmBoringSslTestVectorTest, Decrypt) {
   const AeadTestVector& test_vector = GetParam();
@@ -266,6 +281,9 @@ INSTANTIATE_TEST_SUITE_P(CordAesGcmBoringSslTestVectorTests,
                          ValuesIn(CreateAesGcmTestVectors()));
 
 TEST(CordAesGcmBoringSslKeyTest, InvalidIvSizeFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(16)
@@ -285,6 +303,9 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidIvSizeFails) {
 }
 
 TEST(CordAesGcmBoringSslKeyTest, InvalidTagSizeFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(16)
@@ -304,6 +325,9 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidTagSizeFails) {
 }
 
 TEST(CordAesGcmBoringSslKeyTest, InvalidKeySizeFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   absl::StatusOr<AesGcmParameters> parameters =
       AesGcmParameters::Builder()
           .SetKeySizeInBytes(24)
@@ -322,6 +346,9 @@ TEST(CordAesGcmBoringSslKeyTest, InvalidKeySizeFails) {
 }
 
 TEST(CordAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AesGcmKey* key =
@@ -342,6 +369,9 @@ TEST(CordAesGcmBoringSslKeyTest, DecryptWithBadPrefixFails) {
 }
 
 TEST(CordAesGcmBoringSslKeyTest, DecryptWithShortPrefixedCiphertextFails) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
+  }
   const AeadTestVector& test_vector =
       GetAesGcmTestVector(16, AesGcmParameters::Variant::kTink);
   const AesGcmKey* key =
@@ -360,6 +390,45 @@ TEST(CordAesGcmBoringSslKeyTest, DecryptWithShortPrefixedCiphertextFails) {
                             absl::Cord(test_vector.associated_data))
                   .status(),
               Not(IsOk()));
+}
+
+TEST(CordAesGcmBoringSslFipsTest, SucceedsInFipsModeWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector =
+        GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
+    const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(CordAesGcmBoringSsl::New(*key), IsOk());
+    EXPECT_THAT(
+        CordAesGcmBoringSsl::New(key->GetKeyBytes(GetPartialKeyAccess())
+                                     .Get(InsecureSecretKeyAccess::Get())),
+        IsOk());
+  }
+}
+
+TEST(CordAesGcmBoringSslFipsTest, FailsInFipsModeWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  ScopedFipsRestriction fips_restriction;
+  for (int key_size : {16, 32}) {
+    SCOPED_TRACE(key_size);
+    const AeadTestVector& vector =
+        GetAesGcmTestVector(key_size, AesGcmParameters::Variant::kTink);
+    const AesGcmKey* key = DynamicCast<const AesGcmKey*>(vector.aead_key.get());
+    ASSERT_NE(key, nullptr);
+    EXPECT_THAT(CordAesGcmBoringSsl::New(*key),
+                StatusIs(absl::StatusCode::kInternal));
+    EXPECT_THAT(
+        CordAesGcmBoringSsl::New(key->GetKeyBytes(GetPartialKeyAccess())
+                                     .Get(InsecureSecretKeyAccess::Get())),
+        StatusIs(absl::StatusCode::kInternal));
+  }
 }
 
 }  // namespace

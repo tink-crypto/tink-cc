@@ -103,6 +103,8 @@ tink_cc_test(
     tink::aead::cord_aead
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
 )
 
 tink_cc_library(

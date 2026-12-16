@@ -85,112 +85,41 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
         continue;
       }
 
-      absl::StatusOr<std::unique_ptr<P>> full_primitive = nullptr;
+      std::unique_ptr<P> full_primitive;
       switch (primitive_mode_) {
         case PrimitiveMode::kLegacyOnly:
           break;
         case PrimitiveMode::kPreferFull: {
-          // TODO: b/570907312 - Eventually make the full primitive required,
-          // and the legacy primitive optional?
-          if (static_cast<size_t>(i) < keys.size() && keys[i] != nullptr) {
-            // Create the full primitive directly from the entry's `Key` object,
-            // without deserializing the key from its proto serialization, so
-            // that the primitive can share whatever the `Key` object owns.
-            full_primitive = primitive_getter_from_key_(*keys[i]);
-            if (full_primitive.status().code() != absl::StatusCode::kNotFound) {
-              break;
-            }
-            // Unknown `Key` type (e.g. a `LegacyProtoKey`): use the proto key.
+          const Key* entry_key =
+              static_cast<size_t>(i) < keys.size() ? keys[i] : nullptr;
+          absl::StatusOr<std::unique_ptr<P>> full =
+              TryGetFullPrimitive(proto_key, entry_key);
+          if (!full.ok()) {
+            return full.status();
           }
-          absl::optional<int> id_requirement = std::nullopt;
-          if (proto_key.output_prefix_type() !=
-              google::crypto::tink::OutputPrefixType::RAW) {
-            id_requirement = proto_key.key_id();
-          }
-          absl::StatusOr<internal::ProtoKeySerialization> full_serialization =
-              CreateProtoKeySerialization(
-                  proto_key.key_data(),
-                  static_cast<
-                      google::crypto::tink::internal::OutputPrefixTypeTP>(
-                      proto_key.output_prefix_type()),
-                  id_requirement);
-          if (!full_serialization.ok()) {
-            return full_serialization.status();
-          }
-          absl::StatusOr<std::unique_ptr<const Key>> full_key =
-              internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
-                  *full_serialization,
-                  internal::GetInsecureSecretKeyAccessInternal());
-          if (!full_key.ok()) {
-            full_primitive = std::move(full_key).status();
-            break;
-          }
-          full_primitive = primitive_getter_from_key_(**full_key);
-          // `full_primitive` is optional in `kPreferFull` mode; if creation
-          // fails with `kNotFound`, it falls back to the legacy primitive
-          // below.
+          full_primitive = *std::move(full);
           break;
         }
       }
 
-      absl::StatusOr<std::unique_ptr<P>> primitive;
-      switch (primitive_mode_) {
-        case PrimitiveMode::kPreferFull:
-          if (full_primitive.ok()) {
-            break;
-          }
-          if (full_primitive.status().code() != absl::StatusCode::kNotFound) {
-            return full_primitive.status();
-          }
-          [[fallthrough]];
-        case PrimitiveMode::kLegacyOnly: {
-          // Build the legacy (raw) primitive.
-          absl::StatusOr<internal::ProtoKeySerialization> serialization =
-              CreateProtoKeySerialization(
-                  proto_key.key_data(),
-                  google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
-                  /*id_requirement=*/std::nullopt);
-          if (!serialization.ok()) {
-            return serialization.status();
-          }
-          absl::StatusOr<std::unique_ptr<const Key>> key =
-              internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
-                  *serialization,
-                  internal::GetInsecureSecretKeyAccessInternal());
-          if (key.ok()) {
-            primitive = primitive_getter_from_key_(*key.value());
-          }
-
-          // Try the legacy way.
-          if (!key.ok() ||
-              primitive.status().code() == absl::StatusCode::kNotFound) {
-            primitive = primitive_getter_(proto_key.key_data());
-          }
-          if (!primitive.ok()) {
-            // If `ParseKey` failed with a non-NotFound error (e.g., invalid
-            // key proto) and no legacy key manager was registered, propagate
-            // the parse error instead of overwriting it with `kNotFound`.
-            if (!key.ok() &&
-                key.status().code() != absl::StatusCode::kNotFound &&
-                primitive.status().code() == absl::StatusCode::kNotFound) {
-              return key.status();
-            }
-            // `primitive` is mandatory.
-            return primitive.status();
-          }
+      std::unique_ptr<P> primitive;
+      if (full_primitive == nullptr) {
+        absl::StatusOr<std::unique_ptr<P>> legacy =
+            GetLegacyPrimitive(proto_key);
+        if (!legacy.ok()) {
+          return legacy.status();
         }
+        primitive = *std::move(legacy);
       }
 
       if (keyset.primary_key_id() == proto_key.key_id()) {
-        primitives_builder.AddPrimaryPrimitive(
-            primitive.ok() ? std::move(primitive).value() : nullptr,
-            full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
-            KeyInfoFromKey(proto_key));
+        primitives_builder.AddPrimaryPrimitive(std::move(primitive),
+                                               std::move(full_primitive),
+                                               KeyInfoFromKey(proto_key));
       } else {
-        primitives_builder.AddPrimitive(
-            primitive.ok() ? std::move(primitive).value() : nullptr,
-            full_primitive.ok() ? std::move(full_primitive).value() : nullptr,
-            KeyInfoFromKey(proto_key));
+        primitives_builder.AddPrimitive(std::move(primitive),
+                                        std::move(full_primitive),
+                                        KeyInfoFromKey(proto_key));
       }
     }
     absl::StatusOr<PrimitiveSet<P>> primitives =
@@ -214,6 +143,106 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
             google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP>(
             key_data.key_material_type()),
         output_prefix_type, id_requirement);
+  }
+
+  // TODO: b/570907312 - Eventually make the full primitive required,
+  // and the legacy primitive optional?
+  // Tries to build the full primitive for `proto_key`, using `entry_key`
+  // directly when non-null and falling back to deserializing `proto_key`.
+  // Returns `nullptr` if no parser or full primitive getter is registered so
+  // the caller can fall back to `GetLegacyPrimitive`.
+  absl::StatusOr<std::unique_ptr<P>> TryGetFullPrimitive(
+      const google::crypto::tink::Keyset::Key& proto_key,
+      const Key* entry_key) const {
+    if (entry_key != nullptr) {
+      // Create the full primitive directly from the entry's `Key` object,
+      // without deserializing the key from its proto serialization, so
+      // that the primitive can share whatever the `Key` object owns.
+      absl::StatusOr<std::unique_ptr<P>> from_key =
+          primitive_getter_from_key_(*entry_key);
+      if (from_key.ok()) {
+        return *std::move(from_key);
+      }
+      if (from_key.status().code() != absl::StatusCode::kNotFound) {
+        return from_key.status();
+      }
+      // Unknown `Key` type (e.g. a `LegacyProtoKey`): use the proto key.
+    }
+    std::optional<int> id_requirement = std::nullopt;
+    if (proto_key.output_prefix_type() !=
+        google::crypto::tink::OutputPrefixType::RAW) {
+      id_requirement = proto_key.key_id();
+    }
+    absl::StatusOr<internal::ProtoKeySerialization> full_serialization =
+        CreateProtoKeySerialization(
+            proto_key.key_data(),
+            static_cast<google::crypto::tink::internal::OutputPrefixTypeTP>(
+                proto_key.output_prefix_type()),
+            id_requirement);
+    if (!full_serialization.ok()) {
+      return full_serialization.status();
+    }
+    absl::StatusOr<std::unique_ptr<const Key>> full_key =
+        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+            *full_serialization,
+            internal::GetInsecureSecretKeyAccessInternal());
+    if (!full_key.ok()) {
+      if (full_key.status().code() != absl::StatusCode::kNotFound) {
+        return full_key.status();
+      }
+      return nullptr;
+    }
+    absl::StatusOr<std::unique_ptr<P>> from_parsed_key =
+        primitive_getter_from_key_(**full_key);
+    if (from_parsed_key.ok()) {
+      return *std::move(from_parsed_key);
+    }
+    if (from_parsed_key.status().code() != absl::StatusCode::kNotFound) {
+      return from_parsed_key.status();
+    }
+    return nullptr;
+  }
+
+  // Builds the legacy (raw) primitive for `proto_key`.
+  absl::StatusOr<std::unique_ptr<P>> GetLegacyPrimitive(
+      const google::crypto::tink::Keyset::Key& proto_key) const {
+    absl::StatusOr<internal::ProtoKeySerialization> serialization =
+        CreateProtoKeySerialization(
+            proto_key.key_data(),
+            google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+            /*id_requirement=*/std::nullopt);
+    if (!serialization.ok()) {
+      return serialization.status();
+    }
+    absl::StatusOr<std::unique_ptr<const Key>> key =
+        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+            *serialization, internal::GetInsecureSecretKeyAccessInternal());
+    if (key.ok()) {
+      absl::StatusOr<std::unique_ptr<P>> from_raw_key =
+          primitive_getter_from_key_(**key);
+      if (from_raw_key.ok()) {
+        return *std::move(from_raw_key);
+      }
+      if (from_raw_key.status().code() != absl::StatusCode::kNotFound) {
+        return from_raw_key.status();
+      }
+    }
+
+    // Try the legacy way.
+    absl::StatusOr<std::unique_ptr<P>> from_key_data =
+        primitive_getter_(proto_key.key_data());
+    if (!from_key_data.ok()) {
+      // If `ParseKey` failed with a non-NotFound error (e.g., invalid key
+      // proto) and no legacy key manager was registered, propagate the parse
+      // error instead of overwriting it with `kNotFound`.
+      if (!key.ok() && key.status().code() != absl::StatusCode::kNotFound &&
+          from_key_data.status().code() == absl::StatusCode::kNotFound) {
+        return key.status();
+      }
+      // A legacy primitive is mandatory.
+      return from_key_data.status();
+    }
+    return *std::move(from_key_data);
   }
 
   absl::AnyInvocable<absl::StatusOr<std::unique_ptr<P>>(

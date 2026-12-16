@@ -1281,7 +1281,6 @@ tink_cc_library(
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
     absl::status
     absl::status_macros
-    absl::statusor
     tink::core::aead
     tink::core::configuration
     tink::aead::aead_wrapper
@@ -1315,7 +1314,6 @@ tink_cc_library(
     tink::aead::subtle::create_x_aes_gcm_cord_aead
     tink::aead::subtle::create_xchacha20_poly1305_aead
     tink::internal::configuration_impl
-    tink::internal::fips_utils
     tink::internal::primitive_mode
     tink::internal::serialization_registry
 )

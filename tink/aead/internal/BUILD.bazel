@@ -262,12 +262,10 @@ cc_library(
         "//tink/aead/subtle:create_x_aes_gcm_cord_aead",
         "//tink/aead/subtle:create_xchacha20_poly1305_aead",
         "//tink/internal:configuration_impl",
-        "//tink/internal:fips_utils",
         "//tink/internal:primitive_mode",
         "//tink/internal:serialization_registry",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
-        "@abseil-cpp//absl/status:statusor",
     ],
 )
 

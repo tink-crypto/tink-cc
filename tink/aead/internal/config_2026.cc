@@ -20,7 +20,6 @@
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
-#include "absl/status/statusor.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
@@ -60,25 +59,12 @@
 #include "tink/aead/xchacha20_poly1305_proto_serialization.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
-#include "tink/internal/fips_utils.h"
 #include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 
 namespace crypto {
 namespace tink {
 namespace internal {
-namespace {
-
-// Matches AesGcmKeyManager::FipsStatus(), since CordAesGcmBoringSsl::New does
-// not check FIPS compatibility directly.
-absl::StatusOr<std::unique_ptr<CordAead>> CreateAesGcmCordAeadPrimitive(
-    const AesGcmKey& key) {
-  ABSL_RETURN_IF_ERROR(
-      ChecksFipsCompatibility(FipsCompatibility::kRequiresBoringCrypto));
-  return subtle::CreateAesGcmCordAead(key);
-}
-
-}  // namespace
 
 absl::Status AddAead2026(Configuration& config) {
   ABSL_ASSIGN_OR_RETURN(SerializationRegistry * serialization_registry,
@@ -145,7 +131,7 @@ absl::Status AddAead2026(Configuration& config) {
   }
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<CordAead, AesGcmKey>(
-          CreateAesGcmCordAeadPrimitive, config)));
+          subtle::CreateAesGcmCordAead, config)));
   status = ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<AesGcmSivKeyManager>(), config);
   if (!status.ok()) {

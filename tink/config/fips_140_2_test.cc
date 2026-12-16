@@ -16,6 +16,7 @@
 
 #include "tink/config/fips_140_2.h"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -26,6 +27,8 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
+#include "absl/strings/string_view.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_key.h"
 #include "tink/aead/aead_key_templates.h"
@@ -65,9 +68,13 @@
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key_manager.h"
 #include "tink/mac/aes_cmac_parameters.h"
+#include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_key_manager.h"
+#include "tink/mac/hmac_parameters.h"
 #include "tink/mac/internal/aes_cmac_key_creator.h"
 #include "tink/mac/internal/aes_cmac_proto_serialization_impl.h"
+#include "tink/mac/internal/hmac_test_vectors.h"
+#include "tink/mac/mac_key.h"
 #include "tink/parameters.h"
 #include "tink/prf/aes_cmac_prf_parameters.h"
 #include "tink/prf/hkdf_prf_parameters.h"
@@ -130,7 +137,11 @@ TEST_F(Fips1402Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<Mac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Mac>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedMac>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
               IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
@@ -166,6 +177,35 @@ TEST_F(Fips1402Test, AeadGlobalProtoSerializationsRegistered) {
         IsOkAndHolds(Pointee(Eq(std::cref(*aead_key)))));
   }
   EXPECT_EQ(checked_aead_keys, 2);
+}
+
+TEST_F(Fips1402Test, MacGlobalProtoSerializationsRegistered) {
+  if (!internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only test in FIPS mode";
+  }
+
+  (void)ConfigFips140_2();
+
+  int checked_mac_keys = 0;
+  for (const Fips1402KeyTestCase& test_case : AllowedFips1402Keys()) {
+    const MacKey* mac_key = DynamicCast<const MacKey*>(test_case.key.get());
+    if (mac_key == nullptr) {
+      continue;
+    }
+    ++checked_mac_keys;
+    SCOPED_TRACE(test_case.name);
+    absl::StatusOr<std::unique_ptr<internal::ProtoKeySerialization>>
+        serialized_key =
+            internal::MutableSerializationRegistry::GlobalInstance()
+                .SerializeKey<internal::ProtoKeySerialization>(
+                    *mac_key, InsecureSecretKeyAccess::Get());
+    ASSERT_THAT(serialized_key, IsOk());
+    EXPECT_THAT(
+        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+            **serialized_key, InsecureSecretKeyAccess::Get()),
+        IsOkAndHolds(Pointee(Eq(std::cref(*mac_key)))));
+  }
+  EXPECT_EQ(checked_mac_keys, 1);
 }
 
 TEST_F(Fips1402Test, KeyManagers) {
@@ -232,6 +272,50 @@ TEST_F(Fips1402Test, GetPrimitive) {
 
 std::string TestCaseName(const TestParamInfo<Fips1402TestCase>& info) {
   return info.param.name;
+}
+
+std::string HmacTestVectorName(
+    const TestParamInfo<internal::HmacTestVector>& info) {
+  const HmacParameters& params = info.param.key.GetParameters();
+  absl::string_view hash_name = "UnknownHash";
+  switch (params.GetHashType()) {
+    case HmacParameters::HashType::kSha1:
+      hash_name = "Sha1";
+      break;
+    case HmacParameters::HashType::kSha224:
+      hash_name = "Sha224";
+      break;
+    case HmacParameters::HashType::kSha256:
+      hash_name = "Sha256";
+      break;
+    case HmacParameters::HashType::kSha384:
+      hash_name = "Sha384";
+      break;
+    case HmacParameters::HashType::kSha512:
+      hash_name = "Sha512";
+      break;
+    default:
+      break;
+  }
+  absl::string_view variant_name = "UnknownVariant";
+  switch (params.GetVariant()) {
+    case HmacParameters::Variant::kTink:
+      variant_name = "Tink";
+      break;
+    case HmacParameters::Variant::kCrunchy:
+      variant_name = "Crunchy";
+      break;
+    case HmacParameters::Variant::kLegacy:
+      variant_name = "Legacy";
+      break;
+    case HmacParameters::Variant::kNoPrefix:
+      variant_name = "NoPrefix";
+      break;
+    default:
+      break;
+  }
+  return absl::StrCat("Key", params.KeySizeInBytes(), "_", hash_name, "_Tag",
+                      params.CryptographicTagSizeInBytes(), "_", variant_name);
 }
 
 // A non-FIPS key generation configuration which supports all the parameters
@@ -442,8 +526,159 @@ TEST_P(Fips1402MacTest, ChunkedComputeVerify) {
   EXPECT_THAT((*mac)->VerifyMac(*tag, "data"), IsOk());
 }
 
+TEST_P(Fips1402MacTest, GetPrimitiveFromKey) {
+  absl::StatusOr<KeysetHandle> handle = GenerateKeyset(KeyGenConfigFips140_2());
+  ASSERT_THAT(handle, IsOk());
+  std::shared_ptr<const Key> key = handle->GetPrimary().GetKey();
+  const MacKey* mac_key = DynamicCast<const MacKey*>(key.get());
+  ASSERT_THAT(mac_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<Mac>(ConfigFips140_2(),
+                                                            *mac_key);
+  ASSERT_THAT(mac, IsOk());
+
+  std::string data = "data";
+  absl::StatusOr<std::string> tag = (*mac)->ComputeMac(data);
+  ASSERT_THAT(tag, IsOk());
+  EXPECT_THAT(*tag, StartsWith(mac_key->GetOutputPrefix()));
+  EXPECT_THAT((*mac)->VerifyMac(*tag, data), IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(*tag, "wrong data"), Not(IsOk()));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<ChunkedMac>(
+          ConfigFips140_2(), *mac_key);
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(data), IsOk());
+  absl::StatusOr<std::string> chunked_tag = (*computation)->ComputeMac();
+  ASSERT_THAT(chunked_tag, IsOk());
+  EXPECT_THAT(*chunked_tag, StartsWith(mac_key->GetOutputPrefix()));
+  EXPECT_THAT(*chunked_tag, Eq(*tag));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(*chunked_tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(data), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+}
+
 INSTANTIATE_TEST_SUITE_P(Fips1402MacTests, Fips1402MacTest,
                          ValuesIn(AllowedMacParameters()), TestCaseName);
+
+class Fips1402HmacVectorsTest
+    : public ::testing::TestWithParam<internal::HmacTestVector> {
+ protected:
+  void SetUp() override {
+    if (!internal::IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Only test in FIPS mode";
+    }
+    internal::SetFipsRestricted();
+  }
+
+  void TearDown() override { internal::UnSetFipsRestricted(); }
+};
+
+TEST_P(Fips1402HmacVectorsTest, ComputeAndVerifyViaKeysetHandle) {
+  const internal::HmacTestVector& test_vector = GetParam();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromCopyableKey(
+              test_vector.key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build(KeyGenConfigFips140_2());
+  ASSERT_THAT(handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      handle->GetPrimitive<Mac>(ConfigFips140_2());
+  ASSERT_THAT(mac, IsOk());
+  EXPECT_THAT((*mac)->ComputeMac(test_vector.message),
+              IsOkAndHolds(Eq(test_vector.tag)));
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message), IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message + "x"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  for (size_t i = 0; i < test_vector.tag.size(); ++i) {
+    SCOPED_TRACE(absl::StrCat("i = ", i));
+    std::string modified_tag = test_vector.tag;
+    modified_tag[i] ^= 0x01;
+    EXPECT_THAT((*mac)->VerifyMac(modified_tag, test_vector.message),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      handle->GetPrimitive<ChunkedMac>(ConfigFips140_2());
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  size_t split = test_vector.message.size() / 2;
+  absl::string_view message_view(test_vector.message);
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(test_vector.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update(test_vector.message + "x"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kUnknown));
+}
+
+TEST_P(Fips1402HmacVectorsTest, GetPrimitiveFromKey) {
+  const internal::HmacTestVector& test_vector = GetParam();
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<Mac>(ConfigFips140_2(),
+                                                            test_vector.key);
+  ASSERT_THAT(mac, IsOk());
+  EXPECT_THAT((*mac)->ComputeMac(test_vector.message),
+              IsOkAndHolds(Eq(test_vector.tag)));
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message), IsOk());
+  EXPECT_THAT((*mac)->VerifyMac(test_vector.tag, test_vector.message + "x"),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMac>> chunked_mac =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<ChunkedMac>(
+          ConfigFips140_2(), test_vector.key);
+  ASSERT_THAT(chunked_mac, IsOk());
+
+  size_t split = test_vector.message.size() / 2;
+  absl::string_view message_view(test_vector.message);
+  absl::StatusOr<std::unique_ptr<ChunkedMacComputation>> computation =
+      (*chunked_mac)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*computation)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*computation)->ComputeMac(), IsOkAndHolds(Eq(test_vector.tag)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(verification, IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(0, split)), IsOk());
+  ASSERT_THAT((*verification)->Update(message_view.substr(split)), IsOk());
+  EXPECT_THAT((*verification)->VerifyMac(), IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedMacVerification>> bad_verification =
+      (*chunked_mac)->CreateVerification(test_vector.tag);
+  ASSERT_THAT(bad_verification, IsOk());
+  ASSERT_THAT((*bad_verification)->Update(test_vector.message + "x"), IsOk());
+  EXPECT_THAT((*bad_verification)->VerifyMac(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+INSTANTIATE_TEST_SUITE_P(Fips1402HmacVectorsTests, Fips1402HmacVectorsTest,
+                         ValuesIn(internal::CreateHmacTestVectors()),
+                         HmacTestVectorName);
 
 using Fips1402DeniedMacTest = Fips1402ParamTest;
 
@@ -452,6 +687,17 @@ TEST_P(Fips1402DeniedMacTest, GetPrimitiveFails) {
   ASSERT_THAT(handle, IsOk());
   EXPECT_THAT(handle->GetPrimitive<Mac>(ConfigFips140_2()), Not(IsOk()));
   EXPECT_THAT(handle->GetPrimitive<ChunkedMac>(ConfigFips140_2()), Not(IsOk()));
+}
+
+TEST_P(Fips1402DeniedMacTest, GetPrimitiveFromKeyFails) {
+  absl::StatusOr<KeysetHandle> handle = GenerateNonFipsKeyset();
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(internal::ConfigurationImpl::GetPrimitiveFromKey<Mac>(
+                  ConfigFips140_2(), *handle->GetPrimary().GetKey()),
+              StatusIs(absl::StatusCode::kNotFound));
+  EXPECT_THAT(internal::ConfigurationImpl::GetPrimitiveFromKey<ChunkedMac>(
+                  ConfigFips140_2(), *handle->GetPrimary().GetKey()),
+              StatusIs(absl::StatusCode::kNotFound));
 }
 
 INSTANTIATE_TEST_SUITE_P(Fips1402DeniedMacTests, Fips1402DeniedMacTest,

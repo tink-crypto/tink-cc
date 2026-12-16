@@ -33,15 +33,21 @@
 #include "tink/aead/internal/aes_gcm_proto_serialization_impl.h"
 #include "tink/aead/subtle/create_aes_ctr_hmac_aead.h"
 #include "tink/aead/subtle/create_aes_gcm_aead.h"
+#include "tink/chunked_mac.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/mac.h"
+#include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_key_manager.h"
+#include "tink/mac/hmac_proto_serialization.h"
 #include "tink/mac/internal/chunked_mac_wrapper.h"
 #include "tink/mac/internal/hmac_proto_serialization_impl.h"
 #include "tink/mac/mac_wrapper.h"
+#include "tink/mac/subtle/create_hmac_chunked_mac.h"
+#include "tink/mac/subtle/create_hmac_mac.h"
 #include "tink/prf/hmac_prf_key_manager.h"
 #include "tink/prf/internal/hmac_prf_proto_serialization_impl.h"
 #include "tink/prf/prf_set_wrapper.h"
@@ -67,20 +73,33 @@ absl::Status AddMac(Configuration& config) {
       internal::ConfigurationImpl::GetSerializationRegistry(config));
   ABSL_RETURN_IF_ERROR(internal::RegisterHmacProtoSerializationWithRegistry(
       *serialization_registry));
+  ABSL_RETURN_IF_ERROR(RegisterHmacProtoSerialization());
 
   absl::Status status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<MacWrapper>(), config);
+      std::make_unique<MacWrapper>(), config,
+      internal::PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<internal::ChunkedMacWrapper>(), config);
+      std::make_unique<internal::ChunkedMacWrapper>(), config,
+      internal::PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
 
-  return internal::ConfigurationImpl::AddKeyTypeManager(
+  status = internal::ConfigurationImpl::AddKeyTypeManager(
       std::make_unique<HmacKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<Mac, HmacKey>(
+      subtle::CreateHmacMac, config);
+  if (!status.ok()) {
+    return status;
+  }
+  return internal::ConfigurationImpl::AddPrimitiveGetter<ChunkedMac, HmacKey>(
+      subtle::CreateHmacChunkedMac, config);
 }
 
 absl::Status AddAead(Configuration& config) {

@@ -60,7 +60,9 @@ tink_cc_library(
     absl::status
     absl::status_macros
     tink::core::aead
+    tink::core::chunked_mac
     tink::core::configuration
+    tink::core::mac
     tink::aead::aead_wrapper
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_key_manager
@@ -76,10 +78,14 @@ tink_cc_library(
     tink::internal::fips_utils
     tink::internal::primitive_mode
     tink::internal::serialization_registry
+    tink::mac::hmac_key
     tink::mac::hmac_key_manager
+    tink::mac::hmac_proto_serialization
     tink::mac::mac_wrapper
     tink::mac::internal::chunked_mac_wrapper
     tink::mac::internal::hmac_proto_serialization_impl
+    tink::mac::subtle::create_hmac_chunked_mac
+    tink::mac::subtle::create_hmac_mac
     tink::prf::hmac_prf_key_manager
     tink::prf::prf_set_wrapper
     tink::prf::internal::hmac_prf_proto_serialization_impl
@@ -277,6 +283,8 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::strings
+    absl::string_view
     tink::core::aead
     tink::core::chunked_mac
     tink::core::insecure_secret_key_access_testonly
@@ -319,9 +327,13 @@ tink_cc_test(
     tink::internal::serialization_registry
     tink::mac::aes_cmac_key_manager
     tink::mac::aes_cmac_parameters
+    tink::mac::hmac_key
     tink::mac::hmac_key_manager
+    tink::mac::hmac_parameters
+    tink::mac::mac_key
     tink::mac::internal::aes_cmac_key_creator
     tink::mac::internal::aes_cmac_proto_serialization_impl
+    tink::mac::internal::hmac_test_vectors
     tink::prf::aes_cmac_prf_parameters
     tink::prf::hkdf_prf_parameters
     tink::prf::hmac_prf_key_manager

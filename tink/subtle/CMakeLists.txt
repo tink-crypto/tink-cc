@@ -729,13 +729,13 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
+    tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::aead::internal::wycheproof_aead
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_gcm_test_vectors
     tink::internal::fips_utils
-    tink::util::secret_data
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util

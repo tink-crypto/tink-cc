@@ -39,7 +39,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -78,8 +78,7 @@ class AesGcmBoringSslTest : public Test {
                       "unavailable.";
     }
 
-    SecretData key =
-        util::SecretDataFromStringView(test::HexDecodeOrDie(kKey128));
+    SecretData key(test::HexDecodeOrDie(kKey128));
     absl::StatusOr<std::unique_ptr<Aead>> cipher = AesGcmBoringSsl::New(key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
@@ -116,7 +115,8 @@ TEST_F(AesGcmBoringSslTest, ModifyMessageAndAssociatedData) {
     std::string modified_ad = std::string(kAssociatedData);
     modified_ad[i / 8] ^= 1 << (i % 8);
     auto decrypted = cipher_->Decrypt(*ciphertext, modified_ad);
-    EXPECT_THAT(decrypted, Not(IsOk())) << i << " pt:" << *decrypted;
+    EXPECT_THAT(decrypted, Not(IsOk()))
+        << i << (decrypted.ok() ? absl::StrCat(" pt:", *decrypted) : "");
   }
   // Truncate the ciphertext.
   for (size_t i = 0; i < ciphertext->size(); i++) {
@@ -133,18 +133,18 @@ void TestDecryptWithEmptyAssociatedData(Aead* cipher, absl::string_view ct,
     const absl::string_view associated_data;
     absl::StatusOr<std::string> plaintext =
         cipher->Decrypt(ct, associated_data);
-    EXPECT_THAT(plaintext, IsOk());
+    ASSERT_THAT(plaintext, IsOk());
     EXPECT_EQ(message, *plaintext);
   }
   {  // associated_data is a an empty string.
     absl::StatusOr<std::string> plaintext = cipher->Decrypt(ct, "");
-    EXPECT_THAT(plaintext, IsOk());
+    ASSERT_THAT(plaintext, IsOk());
     EXPECT_EQ(message, *plaintext);
   }
   {  // associated_data is a default constructed string_view.
     absl::StatusOr<std::string> plaintext =
         cipher->Decrypt(ct, absl::string_view());
-    EXPECT_THAT(plaintext, IsOk());
+    ASSERT_THAT(plaintext, IsOk());
     EXPECT_EQ(message, *plaintext);
   }
 }
@@ -154,17 +154,17 @@ TEST_F(AesGcmBoringSslTest, AssociatedDataEmptyVersusNullStringView) {
     // associated_data is a null string_view.
     const absl::string_view associated_data;
     auto ciphertext = cipher_->Encrypt(kMessage, associated_data);
-    EXPECT_THAT(ciphertext, IsOk());
+    ASSERT_THAT(ciphertext, IsOk());
     TestDecryptWithEmptyAssociatedData(cipher_.get(), *ciphertext, kMessage);
   }
   {  // associated_data is a an empty string.
     auto ciphertext = cipher_->Encrypt(kMessage, "");
-    EXPECT_THAT(ciphertext, IsOk());
+    ASSERT_THAT(ciphertext, IsOk());
     TestDecryptWithEmptyAssociatedData(cipher_.get(), *ciphertext, kMessage);
   }
   {  // associated_data is a default constructed string_view.
     auto ciphertext = cipher_->Encrypt(kMessage, absl::string_view());
-    EXPECT_THAT(ciphertext, IsOk());
+    ASSERT_THAT(ciphertext, IsOk());
     TestDecryptWithEmptyAssociatedData(cipher_.get(), *ciphertext, kMessage);
   }
 }
@@ -248,10 +248,8 @@ TEST(AesGcmBoringSslFipsTest, FipsOnly) {
         << "Test should not run in FIPS mode when BoringCrypto is unavailable.";
   }
 
-  SecretData key_128 =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey128));
-  SecretData key_256 =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256));
+  SecretData key_128(test::HexDecodeOrDie(kKey128));
+  SecretData key_256(test::HexDecodeOrDie(kKey256));
 
   EXPECT_THAT(AesGcmBoringSsl::New(key_128), IsOk());
   EXPECT_THAT(AesGcmBoringSsl::New(key_256), IsOk());
@@ -276,10 +274,8 @@ TEST(AesGcmBoringSslFipsTest, FipsFailWithoutBoringCrypto) {
         << "Test assumes kOnlyUseFips but BoringCrypto is unavailable.";
   }
 
-  SecretData key_128 =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey128));
-  SecretData key_256 =
-      util::SecretDataFromStringView(test::HexDecodeOrDie(kKey256));
+  SecretData key_128(test::HexDecodeOrDie(kKey128));
+  SecretData key_256(test::HexDecodeOrDie(kKey256));
 
   EXPECT_THAT(AesGcmBoringSsl::New(key_128).status(),
               StatusIs(absl::StatusCode::kInternal));
@@ -454,7 +450,7 @@ class AesGcmBoringSslWycheproofTest
 
 TEST_P(AesGcmBoringSslWycheproofTest, Decrypt) {
   internal::WycheproofTestVector test_vector = GetParam();
-  SecretData key = util::SecretDataFromStringView(test_vector.key);
+  SecretData key(test_vector.key);
   absl::StatusOr<std::unique_ptr<Aead>> cipher = AesGcmBoringSsl::New(key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =

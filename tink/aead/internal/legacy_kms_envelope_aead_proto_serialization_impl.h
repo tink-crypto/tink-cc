@@ -35,6 +35,10 @@ absl::Status RegisterLegacyKmsEnvelopeAeadProtoSerializationWithMutableRegistry(
 absl::Status RegisterLegacyKmsEnvelopeAeadProtoSerializationWithRegistry(
     SerializationRegistry& registry);
 
+// Returns a serialization registry containing proto serializations for all
+// supported legacy KMS Envelope AEAD DEK parameter types.
+const SerializationRegistry& GetLegacyKmsEnvelopeAeadDekSerializationRegistry();
+
 }  // namespace internal
 }  // namespace tink
 }  // namespace crypto

@@ -1177,17 +1177,33 @@ tink_cc_library(
     kms_aead_config_2026.cc
     kms_aead_config_2026.h
   DEPS
+    tink::aead::internal::full_aead_adapter
     tink::aead::internal::legacy_kms_aead_proto_serialization_impl
     tink::aead::internal::legacy_kms_envelope_aead_proto_serialization_impl
     absl::status
     absl::status_macros
+    absl::statusor
+    absl::string_view
+    tink::core::aead
     tink::core::configuration
+    tink::core::kms_client
+    tink::core::kms_clients
+    tink::aead::aead_parameters
     tink::aead::aead_wrapper
-    tink::aead::kms_aead_key_manager
-    tink::aead::kms_envelope_aead_key_manager
+    tink::aead::kms_envelope_aead
+    tink::aead::legacy_kms_aead_key
+    tink::aead::legacy_kms_aead_parameters
+    tink::aead::legacy_kms_aead_proto_serialization
+    tink::aead::legacy_kms_envelope_aead_key
+    tink::aead::legacy_kms_envelope_aead_parameters
+    tink::aead::legacy_kms_envelope_aead_proto_serialization
     tink::internal::configuration_impl
+    tink::internal::fips_utils
     tink::internal::primitive_mode
+    tink::internal::proto_parameters_serialization
     tink::internal::serialization_registry
+    tink::internal::tink_proto_struct_conversions
+    tink::proto::tink_cc_proto
 )
 
 tink_cc_test(
@@ -1199,32 +1215,52 @@ tink_cc_test(
     tink::aead::internal::kms_aead_key_gen_config_2026
     GTest::gmock
     absl::absl_check
+    absl::status
     absl::status_matchers
     absl::statusor
+    absl::strings
     absl::string_view
     tink::core::aead
     tink::core::configuration
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::key_status
     tink::core::keyset_handle
+    tink::core::kms_client
     tink::core::kms_clients
     tink::core::parameters
+    tink::core::proto_keyset_format
     tink::core::registry
+    tink::core::rtti
+    tink::core::secret_data
+    tink::aead::aead_key
+    tink::aead::aead_parameters
+    tink::aead::aes_ctr_hmac_aead_key_manager
+    tink::aead::aes_ctr_hmac_aead_parameters
+    tink::aead::aes_eax_key_manager
+    tink::aead::aes_eax_parameters
     tink::aead::aes_gcm_key_manager
     tink::aead::aes_gcm_parameters
+    tink::aead::aes_gcm_siv_key_manager
+    tink::aead::aes_gcm_siv_parameters
     tink::aead::legacy_kms_aead_key
     tink::aead::legacy_kms_aead_parameters
     tink::aead::legacy_kms_envelope_aead_key
     tink::aead::legacy_kms_envelope_aead_parameters
+    tink::aead::xchacha20_poly1305_key_manager
+    tink::aead::xchacha20_poly1305_parameters
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
     tink::internal::keyset_wrapper_store
+    tink::internal::legacy_proto_key
+    tink::internal::mutable_serialization_registry
     tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::internal::testing::scoped_fips_restriction
     tink::util::test_util
 )
 

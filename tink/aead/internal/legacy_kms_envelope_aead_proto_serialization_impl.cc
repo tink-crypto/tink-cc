@@ -160,21 +160,6 @@ ToOutputPrefixType(LegacyKmsEnvelopeAeadParameters::Variant variant) {
   }
 }
 
-const SerializationRegistry& GetDekSerializationRegistry() {
-  static const absl::NoDestructor<SerializationRegistry> kRegistry([] {
-    SerializationRegistry registry;
-    ABSL_CHECK_OK(
-        RegisterAesCtrHmacAeadProtoSerializationWithRegistry(registry));
-    ABSL_CHECK_OK(RegisterAesEaxProtoSerializationWithRegistry(registry));
-    ABSL_CHECK_OK(RegisterAesGcmProtoSerializationWithRegistry(registry));
-    ABSL_CHECK_OK(RegisterAesGcmSivProtoSerializationWithRegistry(registry));
-    ABSL_CHECK_OK(
-        RegisterXChaCha20Poly1305ProtoSerializationWithRegistry(registry));
-    return registry;
-  }());
-  return *kRegistry;
-}
-
 absl::StatusOr<std::unique_ptr<Parameters>> ParametersFromKeyTemplate(
     const google::crypto::tink::internal::KeyTemplateTP& key_template) {
   absl::StatusOr<ProtoParametersSerialization> proto_params_serialization =
@@ -183,7 +168,7 @@ absl::StatusOr<std::unique_ptr<Parameters>> ParametersFromKeyTemplate(
     return proto_params_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Parameters>> parameters =
-      GetDekSerializationRegistry().ParseParameters(
+      GetLegacyKmsEnvelopeAeadDekSerializationRegistry().ParseParameters(
           *proto_params_serialization);
   if (absl::IsNotFound(parameters.status())) {
     return absl::InvalidArgumentError(
@@ -196,7 +181,7 @@ absl::StatusOr<std::unique_ptr<Parameters>> ParametersFromKeyTemplate(
 absl::StatusOr<google::crypto::tink::internal::KeyTemplateTP>
 ParametersToKeyTemplate(const Parameters& parameters) {
   absl::StatusOr<std::unique_ptr<Serialization>> serialization =
-      GetDekSerializationRegistry()
+      GetLegacyKmsEnvelopeAeadDekSerializationRegistry()
           .SerializeParameters<ProtoParametersSerialization>(parameters);
   if (!serialization.ok()) {
     return serialization.status();
@@ -453,6 +438,22 @@ absl::Status RegisterLegacyKmsEnvelopeAeadProtoSerializationWithRegistry(
 
   return registry.RegisterKeySerializer(
       LegacyKmsEnvelopeAeadProtoKeySerializer());
+}
+
+const SerializationRegistry&
+GetLegacyKmsEnvelopeAeadDekSerializationRegistry() {
+  static const absl::NoDestructor<SerializationRegistry> kRegistry([] {
+    SerializationRegistry registry;
+    ABSL_CHECK_OK(
+        RegisterAesCtrHmacAeadProtoSerializationWithRegistry(registry));
+    ABSL_CHECK_OK(RegisterAesEaxProtoSerializationWithRegistry(registry));
+    ABSL_CHECK_OK(RegisterAesGcmProtoSerializationWithRegistry(registry));
+    ABSL_CHECK_OK(RegisterAesGcmSivProtoSerializationWithRegistry(registry));
+    ABSL_CHECK_OK(
+        RegisterXChaCha20Poly1305ProtoSerializationWithRegistry(registry));
+    return registry;
+  }());
+  return *kRegistry;
 }
 
 }  // namespace internal

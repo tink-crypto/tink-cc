@@ -28,6 +28,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "tink/cleartext_keyset_handle.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/json/json_keyset_reader.h"
 #include "tink/json/json_keyset_writer.h"
 #include "tink/keyset_handle.h"
@@ -64,7 +65,9 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> ReadJsonCleartextKeyset(
   absl::StatusOr<std::unique_ptr<KeysetReader>> keyset_reader =
       GetJsonKeysetReader(filename);
   if (!keyset_reader.ok()) return keyset_reader.status();
-  return crypto::tink::CleartextKeysetHandle::Read(*std::move(keyset_reader));
+  return crypto::tink::CleartextKeysetHandle::Read(
+      *std::move(keyset_reader),
+      crypto::tink::InsecureSecretKeyAccess::Get());
 }
 
 absl::Status WriteJsonCleartextKeyset(const std::string& filename,
@@ -72,8 +75,9 @@ absl::Status WriteJsonCleartextKeyset(const std::string& filename,
   absl::StatusOr<std::unique_ptr<JsonKeysetWriter>> keyset_writer =
       GetJsonKeysetWriter(filename);
   if (!keyset_writer.ok()) return keyset_writer.status();
-  return crypto::tink::CleartextKeysetHandle::Write(keyset_writer->get(),
-                                                    keyset_handle);
+  return crypto::tink::CleartextKeysetHandle::Write(
+      keyset_writer->get(), keyset_handle,
+      crypto::tink::InsecureSecretKeyAccess::Get());
 }
 
 absl::StatusOr<std::string> ReadFile(const std::string& filename) {

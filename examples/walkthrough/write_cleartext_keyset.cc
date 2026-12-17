@@ -24,6 +24,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "tink/cleartext_keyset_handle.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/json/json_keyset_writer.h"
 #include "tink/keyset_handle.h"
 
@@ -47,8 +48,9 @@ absl::Status WriteKeyset(const crypto::tink::KeysetHandle& keyset,
   absl::StatusOr<std::unique_ptr<JsonKeysetWriter>> keyset_writer =
       JsonKeysetWriter::New(std::move(output_stream));
   if (!keyset_writer.ok()) return keyset_writer.status();
-  return crypto::tink::CleartextKeysetHandle::Write((keyset_writer)->get(),
-                                                    keyset);
+  return crypto::tink::CleartextKeysetHandle::Write(
+      (keyset_writer)->get(), keyset,
+      crypto::tink::InsecureSecretKeyAccess::Get());
 }
 
 }  // namespace tink_walkthrough

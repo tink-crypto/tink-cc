@@ -28,6 +28,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/keyset_reader.h"
 #include "tink/keyset_writer.h"
+#include "tink/secret_key_access_token.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -40,6 +41,19 @@ class CleartextKeysetHandle {
   // Creates a KeysetHandle with a keyset obtained via `reader`. Optionally
   // allows to pass monitoring_annotations to attach additional data to the
   // resulting KeysetHandle, which will be used for monitoring.
+  //
+  // Reading a cleartext keyset exposes secret key material, so callers must
+  // pass a SecretKeyAccessToken, obtained from InsecureSecretKeyAccess::Get().
+  // This makes every cleartext access explicit and auditable, as in the
+  // other Tink implementations.
+  static absl::StatusOr<std::unique_ptr<KeysetHandle>> Read(
+      std::unique_ptr<KeysetReader> reader, SecretKeyAccessToken token,
+      absl::flat_hash_map<std::string, std::string> monitoring_annotations =
+          {});
+
+  [[deprecated(
+      "Use Read(reader, InsecureSecretKeyAccess::Get()) instead, so that "
+      "cleartext secret key access is explicit.")]]
   static absl::StatusOr<std::unique_ptr<KeysetHandle>> Read(
       std::unique_ptr<KeysetReader> reader,
       absl::flat_hash_map<std::string, std::string> monitoring_annotations =
@@ -47,6 +61,16 @@ class CleartextKeysetHandle {
 
   // Writes the keyset in the given `keyset_handle` to the `writer` which must
   // be non-null.
+  //
+  // Writing a cleartext keyset exposes secret key material, so callers must
+  // pass a SecretKeyAccessToken, obtained from InsecureSecretKeyAccess::Get().
+  static absl::Status Write(KeysetWriter* writer,
+                            const KeysetHandle& keyset_handle,
+                            SecretKeyAccessToken token);
+
+  [[deprecated(
+      "Use Write(writer, keyset_handle, InsecureSecretKeyAccess::Get()) "
+      "instead, so that cleartext secret key access is explicit.")]]
   static absl::Status Write(KeysetWriter* writer,
                             const KeysetHandle& keyset_handle);
 

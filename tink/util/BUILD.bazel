@@ -326,6 +326,7 @@ cc_library(
         "//tink:binary_keyset_reader",
         "//tink:binary_keyset_writer",
         "//tink:cleartext_keyset_handle",
+        "//tink:insecure_secret_key_access",
         "//tink:keyset_handle",
         "//tink:kms_client",
         "//tink:kms_clients",

@@ -593,7 +593,8 @@ TEST_P(JwkSetToPublicKeysetHandleTest, VerifyValidJwtWithSuccess) {
       JsonKeysetReader::New(private_keyset);
   EXPECT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> private_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   EXPECT_THAT(private_handle, IsOk());
 
   absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> sign =
@@ -1087,7 +1088,8 @@ TEST_F(JwkSetFromPublicKeysetHandleTest,
       JsonKeysetReader::New(public_keyset_with_tink_output_prefix);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle, IsOk());
 
   absl::StatusOr<std::string> jwk_set =
@@ -1130,7 +1132,8 @@ TEST_F(JwkSetFromPublicKeysetHandleTest,
       JsonKeysetReader::New(public_keyset_with_tink_output_prefix);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle, IsOk());
 
   absl::StatusOr<std::string> jwk_set =
@@ -1172,7 +1175,8 @@ TEST_F(JwkSetFromPublicKeysetHandleTest, WithInvalidKeyMaterialTypeFails) {
       JsonKeysetReader::New(public_keyset_with_invalid_key_material_type);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle, IsOk());
 
   absl::StatusOr<std::string> jwk_set =
@@ -1200,7 +1204,8 @@ TEST_F(JwkSetFromPublicKeysetHandleTest, WithUnknownTypeUrlFails) {
       JsonKeysetReader::New(public_keyset_with_invalid_key_material_type);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle, IsOk());
 
   absl::StatusOr<std::string> jwk_set =
@@ -1226,7 +1231,8 @@ TEST_P(JwkSetSmallCoordinateConverterTest,
       JsonKeysetReader::New(GetParam().public_keyset);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle, IsOk());
   absl::StatusOr<google::crypto::tink::Keyset> public_keyset =
       CleartextKeysetHandle::GetKeysetOrError(**keyset_handle,
@@ -1310,7 +1316,8 @@ TEST_F(JwkSetFromPublicKeysetHandleTest,
       JsonKeysetReader::New(public_keyset_with_unknown_algorithm);
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(std::move(*reader));
+      CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(
       keyset_handle.status(),
       StatusIs(absl::StatusCode::kInvalidArgument,
@@ -1775,7 +1782,8 @@ TEST(JwkSetMixedClassicalAndMlDsaTest,
         JsonKeysetReader::New(classical_private_key);
     ASSERT_THAT(reader, IsOk());
     absl::StatusOr<std::unique_ptr<KeysetHandle>> private_handle =
-        CleartextKeysetHandle::Read(std::move(*reader));
+        CleartextKeysetHandle::Read(std::move(*reader),
+                                  InsecureSecretKeyAccess::Get());
     ASSERT_THAT(private_handle, IsOk());
     absl::StatusOr<std::unique_ptr<JwtPublicKeySign>> sign =
         (*private_handle)

@@ -38,6 +38,7 @@
 #include "tink/binary_keyset_writer.h"
 #include "tink/cleartext_keyset_handle.h"
 #include "tink/config/global_registry.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/keyset_handle.h"
 #include "tink/kms_client.h"
 #include "tink/kms_clients.h"
@@ -109,7 +110,8 @@ absl::StatusOr<std::unique_ptr<Aead>> FakeKmsClient::GetAead(
     return reader_result.status();
   }
   auto handle_result =
-      CleartextKeysetHandle::Read(std::move(reader_result.value()));
+      CleartextKeysetHandle::Read(std::move(reader_result.value()),
+                                  InsecureSecretKeyAccess::Get());
   if (!handle_result.ok()) {
     return handle_result.status();
   }
@@ -141,8 +143,9 @@ absl::StatusOr<std::string> FakeKmsClient::CreateFakeKeyUri() {
   if (!writer_result.ok()) {
     return writer_result.status();
   }
-  auto status = CleartextKeysetHandle::Write(writer_result.value().get(),
-                                             *handle_result.value());
+  auto status = CleartextKeysetHandle::Write(
+      writer_result.value().get(), *handle_result.value(),
+      InsecureSecretKeyAccess::Get());
   if (!status.ok()) {
     return status;
   }

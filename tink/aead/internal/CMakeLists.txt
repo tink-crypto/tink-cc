@@ -1614,8 +1614,8 @@ tink_cc_library(
     tink::aead::internal::ssl_aead
     tink::aead::internal::zero_copy_aead
     absl::absl_check
-    absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view
@@ -1655,6 +1655,7 @@ tink_cc_test(
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::subtle_util
     tink::util::test_util
 )

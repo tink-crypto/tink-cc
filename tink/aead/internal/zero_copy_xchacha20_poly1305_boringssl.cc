@@ -24,8 +24,8 @@
 #include <utility>
 
 #include "absl/log/absl_check.h"
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
@@ -43,28 +43,37 @@
 namespace crypto {
 namespace tink {
 namespace internal {
+namespace {
 
 constexpr int kNonceSizeInBytes = 24;
 constexpr int kTagSizeInBytes = 16;
 constexpr int kOverheadInBytes = kNonceSizeInBytes + kTagSizeInBytes;
 
-absl::StatusOr<std::unique_ptr<ZeroCopyAead>>
-ZeroCopyXChacha20Poly1305BoringSsl::New(const XChaCha20Poly1305Key& key) {
-  auto status =
-      internal::CheckFipsCompatibility<ZeroCopyXChacha20Poly1305BoringSsl>();
-  if (!status.ok()) {
-    return status;
-  }
-  absl::StatusOr<std::unique_ptr<internal::SslOneShotAead>> aead =
-      internal::CreateXchacha20Poly1305OneShotCrypter(
-          key.GetKeyBytes(GetPartialKeyAccess())
-              .Get(InsecureSecretKeyAccess::Get()));
-  if (!aead.ok()) {
-    return aead.status();
-  }
-  return {absl::WrapUnique(new ZeroCopyXChacha20Poly1305BoringSsl(
-      *std::move(aead), key.GetOutputPrefix()))};
-}
+class ZeroCopyXChacha20Poly1305BoringSsl final : public ZeroCopyAead {
+ public:
+  static constexpr FipsCompatibility kFipsStatus = FipsCompatibility::kNotFips;
+
+  explicit ZeroCopyXChacha20Poly1305BoringSsl(
+      std::unique_ptr<SslOneShotAead> aead,
+      absl::string_view output_prefix = "")
+      : aead_(std::move(aead)), output_prefix_(output_prefix) {}
+
+  int64_t MaxEncryptionSize(int64_t plaintext_size) const override;
+
+  absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
+
+  int64_t MaxDecryptionSize(int64_t ciphertext_size) const override;
+
+  absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
+                                  absl::string_view associated_data,
+                                  absl::Span<char> buffer) const override;
+
+ private:
+  const std::unique_ptr<SslOneShotAead> aead_;
+  const std::string output_prefix_;
+};
 
 int64_t ZeroCopyXChacha20Poly1305BoringSsl::MaxEncryptionSize(
     int64_t plaintext_size) const {
@@ -165,6 +174,20 @@ absl::StatusOr<int64_t> ZeroCopyXChacha20Poly1305BoringSsl::Decrypt(
   absl::string_view encrypted = ciphertext.substr(kNonceSizeInBytes);
 
   return aead_->Decrypt(encrypted, associated_data, nonce, buffer);
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<ZeroCopyAead>>
+NewZeroCopyXChaCha20Poly1305BoringSsl(const XChaCha20Poly1305Key& key) {
+  ABSL_RETURN_IF_ERROR(
+      internal::CheckFipsCompatibility<ZeroCopyXChacha20Poly1305BoringSsl>());
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<internal::SslOneShotAead> aead,
+                        internal::CreateXchacha20Poly1305OneShotCrypter(
+                            key.GetKeyBytes(GetPartialKeyAccess())
+                                .Get(InsecureSecretKeyAccess::Get())));
+  return std::make_unique<ZeroCopyXChacha20Poly1305BoringSsl>(
+      std::move(aead), key.GetOutputPrefix());
 }
 
 }  // namespace internal

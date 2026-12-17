@@ -33,9 +33,8 @@ namespace subtle {
 
 absl::StatusOr<std::unique_ptr<Aead>> CreateXChaCha20Poly1305Aead(
     const XChaCha20Poly1305Key& key) {
-  ABSL_ASSIGN_OR_RETURN(
-      std::unique_ptr<internal::ZeroCopyAead> zero_copy_aead,
-      internal::ZeroCopyXChacha20Poly1305BoringSsl::New(key));
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<internal::ZeroCopyAead> zero_copy_aead,
+                        internal::NewZeroCopyXChaCha20Poly1305BoringSsl(key));
   return std::make_unique<internal::AeadFromZeroCopy>(
       std::move(zero_copy_aead));
 }

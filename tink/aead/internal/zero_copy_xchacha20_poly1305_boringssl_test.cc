@@ -41,6 +41,7 @@
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
@@ -87,7 +88,7 @@ class ZeroCopyXChacha20Poly1305BoringSslTest : public testing::Test {
         CreateKey(test::HexDecodeOrDie(kKey256Hex));
     ASSERT_THAT(key, IsOk());
     absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-        ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+        NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
     ASSERT_THAT(cipher, IsOk());
     cipher_ = std::move(*cipher);
   }
@@ -138,7 +139,7 @@ TEST_F(ZeroCopyXChacha20Poly1305BoringSslTest, SimpleDecrypt) {
   ASSERT_THAT(key, IsOk());
 
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> aead =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(aead, IsOk());
 
   std::string ciphertext = absl::StrCat(iv, raw_ciphertext, tag);
@@ -165,16 +166,14 @@ TEST_F(ZeroCopyXChacha20Poly1305BoringSslTest,
 }
 
 TEST(ZeroCopyXChacha20Poly1305BoringSslStandaloneTest, FailsOnFipsOnlyMode) {
-  if (!IsFipsModeEnabled()) {
-    GTEST_SKIP() << "Only ran in FIPS-only mode";
-  }
+  ScopedFipsRestriction fips_restriction;
 
   const AeadTestVector& test_vector = GetXChaCha20Poly1305TestVector(
       XChaCha20Poly1305Parameters::Variant::kTink);
   const XChaCha20Poly1305Key* tink_key =
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(tink_key, nullptr);
-  EXPECT_THAT(ZeroCopyXChacha20Poly1305BoringSsl::New(*tink_key).status(),
+  EXPECT_THAT(NewZeroCopyXChaCha20Poly1305BoringSsl(*tink_key).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
 
@@ -261,7 +260,7 @@ TEST_P(ZeroCopyXChacha20Poly1305BoringSslWycheproofTest, Decrypt) {
   absl::StatusOr<XChaCha20Poly1305Key> key = CreateKey(test_vector.key);
   ASSERT_THAT(key, IsOk());
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext =
       absl::StrCat(test_vector.nonce, test_vector.ct, test_vector.tag);
@@ -306,7 +305,7 @@ TEST_P(ZeroCopyXChaCha20Poly1305BoringSslTestVectorTest, Decrypt) {
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string plaintext;
   subtle::ResizeStringUninitialized(
@@ -325,7 +324,7 @@ TEST_P(ZeroCopyXChaCha20Poly1305BoringSslTestVectorTest, EncryptDecrypt) {
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   std::string ciphertext;
   subtle::ResizeStringUninitialized(
@@ -355,7 +354,7 @@ TEST_P(ZeroCopyXChaCha20Poly1305BoringSslTestVectorTest,
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxEncryptionSize(test_vector.plaintext.size()),
             test_vector.ciphertext.size());
@@ -368,7 +367,7 @@ TEST_P(ZeroCopyXChaCha20Poly1305BoringSslTestVectorTest,
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
   EXPECT_EQ((*cipher)->MaxDecryptionSize(test_vector.ciphertext.size()),
             test_vector.plaintext.size());
@@ -389,7 +388,7 @@ TEST(ZeroCopyXChaCha20Poly1305BoringSslKeyTest, DecryptWithBadPrefixFails) {
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   std::string bad_ciphertext = test_vector.ciphertext;
@@ -417,7 +416,7 @@ TEST(ZeroCopyXChaCha20Poly1305BoringSslKeyTest,
       DynamicCast<const XChaCha20Poly1305Key*>(test_vector.aead_key.get());
   ASSERT_NE(key, nullptr);
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> cipher =
-      ZeroCopyXChacha20Poly1305BoringSsl::New(*key);
+      NewZeroCopyXChaCha20Poly1305BoringSsl(*key);
   ASSERT_THAT(cipher, IsOk());
 
   const size_t min_size =

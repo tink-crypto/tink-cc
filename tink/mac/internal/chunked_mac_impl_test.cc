@@ -34,7 +34,6 @@
 #include "tink/mac/internal/hmac_test_vectors.h"
 #include "tink/mac/internal/stateful_mac.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_cmac.pb.h"
 #include "proto/common.pb.h"
 #include "proto/hmac.pb.h"
@@ -47,7 +46,6 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::util::SecretDataFromStringView;
 using AesCmacKeyProto = ::google::crypto::tink::AesCmacKey;
 using ::google::crypto::tink::AesCmacParams;
 using ::google::crypto::tink::HashType;
@@ -169,7 +167,7 @@ TEST(ChunkedMacComputationImplTest, UpdateFails) {
 
 TEST(ChunkedMacComputationImplTest, OperationsFailAfterComputeMac) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacComputationImpl mac_computation(std::move(stateful_mac));
 
@@ -183,7 +181,7 @@ TEST(ChunkedMacComputationImplTest, OperationsFailAfterComputeMac) {
 
 TEST(ChunkedMacComputationImplTest, ComputeMacSucceeds) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacComputationImpl mac_computation(std::move(stateful_mac));
 
@@ -192,7 +190,7 @@ TEST(ChunkedMacComputationImplTest, ComputeMacSucceeds) {
 
 TEST(ChunkedMacComputationImplTest, ComputeMacWithPrefixAndSuffixSucceeds) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, Update(absl::string_view("\0", 1)))
       .WillOnce(Return(absl::OkStatus()));
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
@@ -234,7 +232,7 @@ TEST(ChunkedMacVerificationImplTest, UpdateFails) {
 
 TEST(ChunkedMacVerificationImplTest, VerifyMacSucceeds) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacVerificationImpl mac_verification(std::move(stateful_mac), "tag");
 
@@ -243,7 +241,7 @@ TEST(ChunkedMacVerificationImplTest, VerifyMacSucceeds) {
 
 TEST(ChunkedMacVerificationImplTest, VerifyMacWithPrefixAndSuffixSucceeds) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, Update(absl::string_view("\0", 1)))
       .WillOnce(Return(absl::OkStatus()));
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
@@ -265,7 +263,7 @@ TEST(ChunkedMacVerificationImplTest, VerifyMacFailsWithInvalidPrefix) {
 
 TEST(ChunkedMacVerificationImplTest, VerifyMacFailsWithInvalidSameLengthTag) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag123");
+  absl::StatusOr<SecretData> tag = SecretData("tag123");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacVerificationImpl mac_verification(std::move(stateful_mac),
                                               "tag456");
@@ -276,7 +274,7 @@ TEST(ChunkedMacVerificationImplTest, VerifyMacFailsWithInvalidSameLengthTag) {
 
 TEST(ChunkedMacVerificationImplTest, VerifyMacFailsWithDifferentLengthTag) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacVerificationImpl mac_verification(std::move(stateful_mac),
                                               "tag456");
@@ -298,7 +296,7 @@ TEST(ChunkedMacVerificationImplTest, VerifyMacFailsWithFinalizeError) {
 
 TEST(ChunkedMacVerificationImplTest, OperationsFailAfterVerifyMac) {
   auto stateful_mac = std::make_unique<MockStatefulMac>();
-  absl::StatusOr<SecretData> tag = SecretDataFromStringView("tag");
+  absl::StatusOr<SecretData> tag = SecretData("tag");
   EXPECT_CALL(*stateful_mac, FinalizeAsSecretData()).WillOnce(Return(tag));
   ChunkedMacVerificationImpl mac_verification(std::move(stateful_mac), "tag");
 

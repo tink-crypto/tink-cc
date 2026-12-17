@@ -226,7 +226,6 @@ cc_test(
         "//tink:secret_data",
         "//tink/internal:fips_utils",
         "//tink/mac:hmac_parameters",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",

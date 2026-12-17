@@ -1326,24 +1326,18 @@ tink_cc_library(
     tink::core::configuration
     tink::aead::aead_wrapper
     tink::aead::aes_ctr_hmac_aead_key
-    tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_ctr_hmac_aead_proto_serialization
     tink::aead::aes_eax_key
-    tink::aead::aes_eax_key_manager
     tink::aead::aes_eax_proto_serialization
     tink::aead::aes_gcm_key
-    tink::aead::aes_gcm_key_manager
     tink::aead::aes_gcm_proto_serialization
     tink::aead::aes_gcm_siv_key
-    tink::aead::aes_gcm_siv_key_manager
     tink::aead::aes_gcm_siv_proto_serialization
     tink::aead::cord_aead
     tink::aead::cord_aead_wrapper
     tink::aead::x_aes_gcm_key
-    tink::aead::x_aes_gcm_key_manager
     tink::aead::x_aes_gcm_proto_serialization
     tink::aead::xchacha20_poly1305_key
-    tink::aead::xchacha20_poly1305_key_manager
     tink::aead::xchacha20_poly1305_proto_serialization
     tink::aead::subtle::create_aes_ctr_hmac_aead
     tink::aead::subtle::create_aes_eax_aead
@@ -1376,21 +1370,16 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::key_gen_configuration
+    tink::core::key_status
     tink::core::keyset_handle
     tink::core::parameters
     tink::aead::aead_key_templates
-    tink::aead::aes_ctr_hmac_aead_key_manager
     tink::aead::aes_ctr_hmac_aead_parameters
-    tink::aead::aes_eax_key_manager
     tink::aead::aes_eax_parameters
-    tink::aead::aes_gcm_key_manager
     tink::aead::aes_gcm_parameters
-    tink::aead::aes_gcm_siv_key_manager
     tink::aead::aes_gcm_siv_parameters
     tink::aead::cord_aead
-    tink::aead::x_aes_gcm_key_manager
     tink::aead::x_aes_gcm_parameters
-    tink::aead::xchacha20_poly1305_key_manager
     tink::aead::xchacha20_poly1305_parameters
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
@@ -1402,7 +1391,6 @@ tink_cc_test(
     tink::internal::configuration_impl
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::mutable_serialization_registry
     tink::internal::primitive_mode

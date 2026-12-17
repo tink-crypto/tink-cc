@@ -23,16 +23,12 @@
 #include "tink/aead.h"
 #include "tink/aead/aead_wrapper.h"
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
-#include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
 #include "tink/aead/aes_ctr_hmac_aead_proto_serialization.h"
 #include "tink/aead/aes_eax_key.h"
-#include "tink/aead/aes_eax_key_manager.h"
 #include "tink/aead/aes_eax_proto_serialization.h"
 #include "tink/aead/aes_gcm_key.h"
-#include "tink/aead/aes_gcm_key_manager.h"
 #include "tink/aead/aes_gcm_proto_serialization.h"
 #include "tink/aead/aes_gcm_siv_key.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
 #include "tink/aead/aes_gcm_siv_proto_serialization.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/aead/cord_aead_wrapper.h"
@@ -52,10 +48,8 @@
 #include "tink/aead/subtle/create_x_aes_gcm_cord_aead.h"
 #include "tink/aead/subtle/create_xchacha20_poly1305_aead.h"
 #include "tink/aead/x_aes_gcm_key.h"
-#include "tink/aead/x_aes_gcm_key_manager.h"
 #include "tink/aead/x_aes_gcm_proto_serialization.h"
 #include "tink/aead/xchacha20_poly1305_key.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
 #include "tink/aead/xchacha20_poly1305_proto_serialization.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
@@ -99,28 +93,13 @@ absl::Status AddAead2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCtrHmacAeadKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   status = ConfigurationImpl::AddPrimitiveGetter<Aead, AesCtrHmacAeadKey>(
       subtle::CreateAesCtrHmacAead, config);
   if (!status.ok()) {
     return status;
   }
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesEaxKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   status = ConfigurationImpl::AddPrimitiveGetter<Aead, AesEaxKey>(
       subtle::CreateAesEaxAead, config);
-  if (!status.ok()) {
-    return status;
-  }
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmKeyManager>(), config);
   if (!status.ok()) {
     return status;
   }
@@ -132,11 +111,6 @@ absl::Status AddAead2026(Configuration& config) {
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<CordAead, AesGcmKey>(
           subtle::CreateAesGcmCordAead, config)));
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmSivKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   status = ConfigurationImpl::AddPrimitiveGetter<Aead, AesGcmSivKey>(
       subtle::CreateAesGcmSivAead, config);
   if (!status.ok()) {
@@ -145,11 +119,6 @@ absl::Status AddAead2026(Configuration& config) {
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<CordAead, AesGcmSivKey>(
           subtle::CreateAesGcmSivCordAead, config)));
-  status =
-      ConfigurationImpl::AddKeyTypeManager(CreateXAesGcmKeyManager(), config);
-  if (!status.ok()) {
-    return status;
-  }
   status = ConfigurationImpl::AddPrimitiveGetter<Aead, XAesGcmKey>(
       subtle::CreateXAesGcmAead, config);
   if (!status.ok()) {
@@ -158,11 +127,6 @@ absl::Status AddAead2026(Configuration& config) {
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<CordAead, XAesGcmKey>(
           subtle::CreateXAesGcmCordAead, config)));
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<XChaCha20Poly1305KeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   return ConfigurationImpl::AddPrimitiveGetter<Aead, XChaCha20Poly1305Key>(
       subtle::CreateXChaCha20Poly1305Aead, config);
 }

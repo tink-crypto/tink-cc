@@ -27,13 +27,9 @@
 #include "absl/strings/cord.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_key_templates.h"
-#include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
-#include "tink/aead/aes_eax_key_manager.h"
 #include "tink/aead/aes_eax_parameters.h"
-#include "tink/aead/aes_gcm_key_manager.h"
 #include "tink/aead/aes_gcm_parameters.h"
-#include "tink/aead/aes_gcm_siv_key_manager.h"
 #include "tink/aead/aes_gcm_siv_parameters.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/aead/internal/key_gen_config_2026.h"
@@ -44,16 +40,13 @@
 #include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
 #include "tink/aead/internal/testing/x_aes_gcm_test_vectors.h"
 #include "tink/aead/internal/testing/xchacha20_poly1305_test_vectors.h"
-#include "tink/aead/x_aes_gcm_key_manager.h"
 #include "tink/aead/x_aes_gcm_parameters.h"
-#include "tink/aead/xchacha20_poly1305_key_manager.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_mode.h"
@@ -64,6 +57,7 @@
 #include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
+#include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/parameters.h"
 #include "proto/tink.pb.h"
@@ -94,22 +88,6 @@ TEST(Aead2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<CordAead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<CordAead>(),
               IsOkAndHolds(PrimitiveMode::kLegacyOnly));
-}
-
-TEST(Aead2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddAead2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(AesCtrHmacAeadKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(AesEaxKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(AesGcmKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(AesGcmSivKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(CreateXAesGcmKeyManager()->get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(XChaCha20Poly1305KeyManager().get_key_type()),
-              IsOk());
 }
 
 using Aead2026KeyTypesTest = TestWithParam<KeyTemplate>;
@@ -348,6 +326,40 @@ TEST_P(CordAead2026PrimitiveGetterTest, GetPrimitiveFromKey) {
   EXPECT_TRUE(ciphertext->StartsWith(vector.aead_key->GetOutputPrefix()));
   EXPECT_THAT((*aead)->Decrypt(*ciphertext, absl::Cord(vector.associated_data)),
               IsOkAndHolds(vector.plaintext));
+}
+
+using CordAead2026UnsupportedKeyTest = TestWithParam<NamedAeadTestVector>;
+
+INSTANTIATE_TEST_SUITE_P(
+    CordAead2026UnsupportedKeyTestSuite, CordAead2026UnsupportedKeyTest,
+    Values(NamedAeadTestVector{"AesCtrHmacAead",
+                               GetAesCtrHmacAeadTestVector(
+                                   /*aes_key_size_in_bytes=*/16,
+                                   AesCtrHmacAeadParameters::Variant::kTink)},
+           NamedAeadTestVector{"AesEax", GetAesEaxTestVector(
+                                             /*key_size_in_bytes=*/16,
+                                             AesEaxParameters::Variant::kTink)},
+           NamedAeadTestVector{
+               "XChaCha20Poly1305",
+               GetXChaCha20Poly1305TestVector(
+                   XChaCha20Poly1305Parameters::Variant::kTink)}),
+    [](const testing::TestParamInfo<NamedAeadTestVector>& info) {
+      return info.param.test_name;
+    });
+
+TEST_P(CordAead2026UnsupportedKeyTest, GetPrimitiveReturnsInvalidArgument) {
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              GetParam().vector.aead_key, KeyStatus::kEnabled,
+              /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(handle, IsOk());
+  EXPECT_THAT(handle->GetPrimitive<CordAead>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(Aead2026Test,

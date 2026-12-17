@@ -31,9 +31,9 @@
 #include "tink/config/tink_fips.h"
 #include "tink/internal/ec_util.h"
 #include "tink/internal/testing/ec_test_vectors.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/ecies_hkdf_recipient_kem_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 // TODO(quannguyen): Add extensive tests.
@@ -112,10 +112,8 @@ TEST_F(EciesHkdfSenderKemBoringSslTest, TestSenderRecipientBasic) {
         test::HexDecodeOrDie(test.salt_hex),
         test::HexDecodeOrDie(test.info_hex), test.out_len, test.point_format);
     ASSERT_THAT(status_or_shared_secret, IsOk());
-    EXPECT_EQ(test::HexEncode(
-                  util::SecretDataAsStringView(kem_key->get_symmetric_key())),
-              test::HexEncode(util::SecretDataAsStringView(
-                  status_or_shared_secret.value())));
+    EXPECT_EQ(test::HexEncode(kem_key->get_symmetric_key().AsStringView()),
+              test::HexEncode(status_or_shared_secret.value().AsStringView()));
   }
 }
 

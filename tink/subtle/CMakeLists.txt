@@ -668,10 +668,10 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    tink::core::secret_data
     tink::config::tink_fips
     tink::internal::ec_util
     tink::internal::testing::ec_test_vectors
-    tink::util::secret_data
     tink::util::test_util
 )
 

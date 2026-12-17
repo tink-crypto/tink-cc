@@ -29,7 +29,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
@@ -40,10 +39,7 @@
 #include "tink/key_gen_configuration.h"
 #include "tink/keyset_handle.h"
 #include "tink/parameters.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
 #include "tink/prf/hkdf_prf_parameters.h"
-#include "tink/prf/hmac_prf_key_manager.h"
 #include "tink/prf/hmac_prf_parameters.h"
 #include "tink/prf/internal/aes_cmac_prf_test_vectors.h"
 #include "tink/prf/internal/hkdf_prf_test_vectors.h"
@@ -74,18 +70,6 @@ TEST(Prf2026Test, PrimitiveWrapper) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<PrfSet>(), IsOk());
-}
-
-TEST(Prf2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddPrf2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(AesCmacPrfKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(HkdfPrfKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(HmacPrfKeyManager().get_key_type()), IsOk());
 }
 
 using Prf2026KeyTypesTest = TestWithParam<KeyTemplate>;
@@ -189,10 +173,9 @@ TEST_P(Prf2026KeysTest, CreateKey) {
   ASSERT_THAT(AddPrfKeyGen2026(key_gen_config), IsOk());
 
   const Key& expected_key = *GetParam().key;
-  absl::StatusOr<std::unique_ptr<Key>> key =
-      KeyGenConfigurationImpl::CreateKey(expected_key.GetParameters(),
-                                         expected_key.GetIdRequirement(),
-                                         key_gen_config);
+  absl::StatusOr<std::unique_ptr<Key>> key = KeyGenConfigurationImpl::CreateKey(
+      expected_key.GetParameters(), expected_key.GetIdRequirement(),
+      key_gen_config);
   ASSERT_THAT(key, IsOk());
   EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());

@@ -26,15 +26,12 @@
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/prf/aes_cmac_prf_key.h"
-#include "tink/prf/aes_cmac_prf_key_manager.h"
 #include "tink/prf/aes_cmac_prf_parameters.h"
 #include "tink/prf/aes_cmac_prf_proto_serialization.h"
 #include "tink/prf/hkdf_prf_key.h"
-#include "tink/prf/hkdf_prf_key_manager.h"
 #include "tink/prf/hkdf_prf_parameters.h"
 #include "tink/prf/hkdf_prf_proto_serialization.h"
 #include "tink/prf/hmac_prf_key.h"
-#include "tink/prf/hmac_prf_key_manager.h"
 #include "tink/prf/hmac_prf_proto_serialization.h"
 #include "tink/prf/internal/aes_cmac_prf_proto_serialization_impl.h"
 #include "tink/prf/internal/hkdf_prf_proto_serialization_impl.h"
@@ -105,23 +102,11 @@ absl::Status AddPrf2026(Configuration& config) {
     return status;
   }
 
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCmacPrfKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<Prf, AesCmacPrfKey>(
           CreateAesCmacPrfPrimitive, config)));
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<HkdfPrfKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR((ConfigurationImpl::AddPrimitiveGetter<Prf, HkdfPrfKey>(
       CreateHkdfPrfPrimitive, config)));
-  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<HmacPrfKeyManager>(), config));
   return ConfigurationImpl::AddPrimitiveGetter<Prf, HmacPrfKey>(
       subtle::CreateHmacPrf, config);
 }

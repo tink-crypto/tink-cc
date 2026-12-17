@@ -209,15 +209,12 @@ tink_cc_library(
     tink::internal::configuration_impl
     tink::internal::serialization_registry
     tink::prf::aes_cmac_prf_key
-    tink::prf::aes_cmac_prf_key_manager
     tink::prf::aes_cmac_prf_parameters
     tink::prf::aes_cmac_prf_proto_serialization
     tink::prf::hkdf_prf_key
-    tink::prf::hkdf_prf_key_manager
     tink::prf::hkdf_prf_parameters
     tink::prf::hkdf_prf_proto_serialization
     tink::prf::hmac_prf_key
-    tink::prf::hmac_prf_key_manager
     tink::prf::hmac_prf_proto_serialization
     tink::prf::prf_set
     tink::prf::prf_set_wrapper
@@ -249,17 +246,13 @@ tink_cc_test(
     tink::core::parameters
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
-    tink::prf::aes_cmac_prf_key_manager
-    tink::prf::hkdf_prf_key_manager
     tink::prf::hkdf_prf_parameters
-    tink::prf::hmac_prf_key_manager
     tink::prf::hmac_prf_parameters
     tink::prf::prf_key_templates
     tink::prf::prf_set

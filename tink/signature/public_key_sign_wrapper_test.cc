@@ -25,6 +25,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/base/optimization.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
@@ -98,6 +99,7 @@ absl::string_view PrimitiveModeName(PrimitiveMode mode) {
     case PrimitiveMode::kOnlyFull:
       return "OnlyFullPrimitives";
   }
+  ABSL_UNREACHABLE();
 }
 
 absl::StatusOr<OutputPrefixType> ToOutputPrefixType(

@@ -181,14 +181,14 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
     if (!full_serialization.ok()) {
       return full_serialization.status();
     }
-    absl::StatusOr<std::unique_ptr<const Key>> full_key =
-        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+    absl::StatusOr<std::unique_ptr<Key>> full_key =
+        internal::MutableSerializationRegistry::GlobalInstance().TryParseKey(
             *full_serialization,
             internal::GetInsecureSecretKeyAccessInternal());
     if (!full_key.ok()) {
-      if (full_key.status().code() != absl::StatusCode::kNotFound) {
-        return full_key.status();
-      }
+      return full_key.status();
+    }
+    if (*full_key == nullptr) {
       return nullptr;
     }
     return primitive_getter_from_key_(**full_key);
@@ -205,10 +205,10 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
     if (!serialization.ok()) {
       return serialization.status();
     }
-    absl::StatusOr<std::unique_ptr<const Key>> key =
-        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+    absl::StatusOr<std::unique_ptr<Key>> key =
+        internal::MutableSerializationRegistry::GlobalInstance().TryParseKey(
             *serialization, internal::GetInsecureSecretKeyAccessInternal());
-    if (key.ok()) {
+    if (key.ok() && *key != nullptr) {
       absl::StatusOr<std::unique_ptr<P>> from_raw_key =
           primitive_getter_from_key_(**key);
       if (!from_raw_key.ok()) {
@@ -228,10 +228,10 @@ class KeysetWrapperImpl : public KeysetWrapper<Q> {
     if (*from_key_data != nullptr) {
       return *std::move(from_key_data);
     }
-    // If `ParseKey` failed with a non-NotFound error (e.g., invalid key proto)
-    // and no legacy key manager was registered, propagate the parse error
-    // instead of returning `kNotFound`.
-    if (!key.ok() && key.status().code() != absl::StatusCode::kNotFound) {
+    // If a registered parser failed (e.g., invalid key proto) and no legacy key
+    // manager was registered, propagate the parse error instead of returning a
+    // generic `kNotFound`.
+    if (!key.ok()) {
       return key.status();
     }
     return absl::NotFoundError(absl::StrCat("No manager for type '",

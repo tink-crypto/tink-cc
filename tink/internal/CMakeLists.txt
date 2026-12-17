@@ -255,11 +255,15 @@ tink_cc_test(
     keyset_wrapper_impl_test.cc
   DEPS
     tink::internal::key_gen_configuration_impl
+    tink::internal::key_parser
     tink::internal::keyset_wrapper
     tink::internal::keyset_wrapper_impl
+    tink::internal::mutable_serialization_registry
     tink::internal::primitive_mode
     tink::internal::primitive_set
+    tink::internal::proto_key_serialization
     GTest::gmock
+    absl::cleanup
     absl::flat_hash_map
     absl::status
     absl::status_matchers
@@ -275,6 +279,7 @@ tink_cc_test(
     tink::core::primitive_wrapper
     tink::core::restricted_data
     tink::core::rtti
+    tink::core::secret_key_access_token
     tink::aead::aead_wrapper
     tink::internal::testing::test_only_key
     tink::util::test_keyset_handle

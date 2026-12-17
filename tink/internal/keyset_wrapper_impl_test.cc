@@ -24,6 +24,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/cleanup/cleanup.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
@@ -36,9 +37,12 @@
 #include "tink/aead/aead_wrapper.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/key_gen_configuration_impl.h"
+#include "tink/internal/key_parser.h"
 #include "tink/internal/keyset_wrapper.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_mode.h"
 #include "tink/internal/primitive_set.h"
+#include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/testing/test_only_key.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
@@ -48,6 +52,7 @@
 #include "tink/primitive_wrapper.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
+#include "tink/secret_key_access_token.h"
 #include "tink/util/test_keyset_handle.h"
 #include "tink/util/test_util.h"
 #include "proto/test_only_key.pb.h"
@@ -1214,6 +1219,74 @@ TEST_F(KeysetWrapperImplWithKeysTest,
                 /*annotations=*/{}),
       StatusIs(absl::StatusCode::kNotFound, HasSubstr("dependency missing")));
   EXPECT_THAT(received_keys_, SizeIs(1));
+}
+
+TEST(KeysetWrapperImpl2Test,
+     PreferFullPropagatesNotFoundFromRegisteredKeyParser) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  KeyParserImpl<ProtoKeySerialization, TestOnlySymmetricKey> failing_parser(
+      kTestOnlyKeyTypeUrl,
+      +[](const ProtoKeySerialization&, std::optional<SecretKeyAccessToken>)
+          -> absl::StatusOr<TestOnlySymmetricKey> {
+        return absl::NotFoundError("registered parser not found");
+      });
+  absl::Cleanup reset_registry = [] {
+    MutableSerializationRegistry::GlobalInstance().Reset();
+  };
+  ASSERT_THAT(MutableSerializationRegistry::GlobalInstance().RegisterKeyParser(
+                  &failing_parser),
+              IsOk());
+
+  int legacy_calls = 0;
+  MockWrapper<Aead, Aead> wrapper;
+  KeysetWrapperImpl<Aead, Aead> wrapper_impl(
+      &wrapper,
+      [&legacy_calls](const google::crypto::tink::KeyData& key_data) {
+        ++legacy_calls;
+        return GetPrimitiveFromTestOnlyKeyData(key_data);
+      },
+      &GetPrimitiveFromTestOnlyKey, PrimitiveMode::kPreferFull);
+
+  EXPECT_THAT(
+      wrapper_impl.Wrap(*keyset, /*annotations=*/{}).status(),
+      StatusIs(absl::StatusCode::kNotFound, "registered parser not found"));
+  EXPECT_EQ(legacy_calls, 0);
+}
+
+TEST(KeysetWrapperImpl2Test,
+     LegacyOnlyPropagatesNotFoundFromRegisteredKeyParserWhenNoLegacyManager) {
+  absl::StatusOr<Keyset> keyset =
+      CreateTestOnlyKeyset(TestOnlyParameters::Variant::kTink, {111});
+  ASSERT_THAT(keyset, IsOk());
+
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  KeyParserImpl<ProtoKeySerialization, TestOnlySymmetricKey> failing_parser(
+      kTestOnlyKeyTypeUrl,
+      +[](const ProtoKeySerialization&, std::optional<SecretKeyAccessToken>)
+          -> absl::StatusOr<TestOnlySymmetricKey> {
+        return absl::NotFoundError("registered parser not found");
+      });
+  absl::Cleanup reset_registry = [] {
+    MutableSerializationRegistry::GlobalInstance().Reset();
+  };
+  ASSERT_THAT(MutableSerializationRegistry::GlobalInstance().RegisterKeyParser(
+                  &failing_parser),
+              IsOk());
+
+  MockWrapper<Aead, Aead> wrapper;
+  KeysetWrapperImpl<Aead, Aead> wrapper_impl(
+      &wrapper,
+      [](const google::crypto::tink::KeyData&)
+          -> absl::StatusOr<std::unique_ptr<Aead>> { return nullptr; },
+      &GetPrimitiveFromTestOnlyKey, PrimitiveMode::kLegacyOnly);
+
+  EXPECT_THAT(
+      wrapper_impl.Wrap(*keyset, /*annotations=*/{}).status(),
+      StatusIs(absl::StatusCode::kNotFound, "registered parser not found"));
 }
 
 }  // namespace

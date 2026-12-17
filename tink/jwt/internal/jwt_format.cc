@@ -82,9 +82,10 @@ absl::optional<std::string> GetKid(uint32_t key_id,
   if (output_prefix_type != OutputPrefixType::TINK) {
     return std::nullopt;
   }
-  char buffer[4];
-  internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(buffer), key_id);
-  return absl::WebSafeBase64Escape(absl::string_view(buffer, 4));
+  const internal::BigEndian32 key_id_bytes =
+      internal::EncodeBigEndian32(key_id);
+  return absl::WebSafeBase64Escape(
+      internal::BigEndian32AsStringView(key_id_bytes));
 }
 
 absl::optional<uint32_t> GetKeyId(absl::string_view kid) {
@@ -92,12 +93,13 @@ absl::optional<uint32_t> GetKeyId(absl::string_view kid) {
   if (!StrictWebSafeBase64Unescape(kid, &decoded_kid)) {
     return std::nullopt;
   }
-  if (decoded_kid.size() != 4) {
+  const std::optional<internal::BigEndian32> key_id =
+      internal::BigEndian32FromBytes(decoded_kid);
+  if (!key_id.has_value() || decoded_kid.size() != 4) {
     return std::nullopt;
   }
 
-  return internal::LoadBigEndian32(
-      reinterpret_cast<const uint8_t*>(decoded_kid.data()));
+  return internal::LoadBigEndian32(*key_id);
 }
 
 absl::StatusOr<std::string> CreateHeader(

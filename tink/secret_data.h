@@ -89,8 +89,7 @@ class SecretData {
     if (!buffer_.empty()) {
       crypto::tink::internal::CallWithCoreDumpProtection([this] {
         absl::crc32c_t crc = absl::ComputeCrc32c(AsStringView());
-        crypto::tink::internal::StoreBigEndian32(crc32c_data(),
-                                                 static_cast<uint32_t>(crc));
+        StoreCrc32c(static_cast<uint32_t>(crc));
       });
     }
   }
@@ -121,8 +120,7 @@ class SecretData {
                       absl::crc32c_t crc32c)
       : buffer_(std::move(buffer)) {
     if (!buffer_.empty()) {
-      crypto::tink::internal::StoreBigEndian32(crc32c_data(),
-                                               static_cast<uint32_t>(crc32c));
+      StoreCrc32c(static_cast<uint32_t>(crc32c));
     }
   }
 
@@ -165,8 +163,9 @@ class SecretData {
     if (crc32c_data() == nullptr) {
       return absl::crc32c_t(/*crc=*/0);
     }
-    return absl::crc32c_t(
-        crypto::tink::internal::LoadBigEndian32(crc32c_data()));
+    crypto::tink::internal::BigEndian32 encoded_crc = {};
+    std::memcpy(encoded_crc.data(), crc32c_data(), encoded_crc.size());
+    return absl::crc32c_t(crypto::tink::internal::LoadBigEndian32(encoded_crc));
   }
 
   absl::Status ValidateCrc32c() const {
@@ -183,6 +182,17 @@ class SecretData {
   friend void swap(SecretData& lhs, SecretData& rhs) noexcept { lhs.swap(rhs); }
 
  private:
+  // Writes `crc` into the four-byte checksum area at the end of the buffer.
+  // Does nothing if the buffer is empty.
+  void StoreCrc32c(uint32_t crc) {
+    if (crc32c_data() == nullptr) {
+      return;
+    }
+    const crypto::tink::internal::BigEndian32 encoded =
+        crypto::tink::internal::EncodeBigEndian32(crc);
+    std::memcpy(crc32c_data(), encoded.data(), encoded.size());
+  }
+
   uint8_t* crc32c_data() {
     if (buffer_.empty()) {
       return nullptr;

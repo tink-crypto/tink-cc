@@ -71,11 +71,10 @@ using ::crypto::tink::subtle::StreamSegmentEncrypter;
 static std::string NonceForSegment(absl::string_view nonce_prefix,
                                    int64_t segment_number,
                                    bool is_last_segment) {
-  char segment_number_bytes[4];
-  internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(segment_number_bytes),
-                             static_cast<uint32_t>(segment_number));
+  const internal::BigEndian32 segment_number_bytes =
+      internal::EncodeBigEndian32(static_cast<uint32_t>(segment_number));
   return absl::StrCat(
-      nonce_prefix, absl::string_view(segment_number_bytes, 4),
+      nonce_prefix, internal::BigEndian32AsStringView(segment_number_bytes),
       is_last_segment ? std::string(1, '\x01') : std::string(1, '\x00'),
       std::string(4, '\x00'));
 }

@@ -1784,6 +1784,7 @@ cc_library(
     hdrs = ["prehash_format.h"],
     deps = [
         "//tink/internal:endian",
+        "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:optional",
     ],
 )

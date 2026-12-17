@@ -22,6 +22,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
@@ -29,8 +30,8 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
+#include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
@@ -44,9 +45,7 @@
 #include "tink/signature/chunked_prehash.h"
 #include "tink/signature/composite_ml_dsa_parameters.h"
 #include "tink/signature/ecdsa_parameters.h"
-#include "tink/signature/ecdsa_verify_key_manager.h"
 #include "tink/signature/ed25519_parameters.h"
-#include "tink/signature/ed25519_verify_key_manager.h"
 #include "tink/signature/internal/key_gen_config_2026.h"
 #include "tink/signature/internal/ml_dsa_key_creator.h"
 #include "tink/signature/internal/testing/composite_ml_dsa_test_vectors.h"
@@ -61,9 +60,7 @@
 #include "tink/signature/ml_dsa_private_key.h"
 #include "tink/signature/prehash.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
-#include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
-#include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
 #include "tink/signature/sign_prehash.h"
 #include "tink/signature/signature_private_key.h"
 #include "tink/signature/slh_dsa_parameters.h"
@@ -76,6 +73,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::Not;
 using ::testing::Pointee;
@@ -92,21 +90,6 @@ TEST(Signature2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<Prehash>(), IsOk());
   EXPECT_THAT((*store)->Get<SignPrehash>(), IsOk());
   EXPECT_THAT((*store)->Get<ChunkedPrehash>(), IsOk());
-}
-
-TEST(Signature2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddSignature2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(EcdsaVerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(Ed25519VerifyKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPkcs1VerifyKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*store)->Get(RsaSsaPssVerifyKeyManager().get_key_type()),
-              IsOk());
 }
 
 TEST(SignatureConfig2026Test, MlDsaPrehashPrimitiveCreatorWorks) {
@@ -502,6 +485,15 @@ absl::StatusOr<std::unique_ptr<Key>> RoundTripKey(
   return registry.ParseKey(*serialized_key, InsecureSecretKeyAccess::Get());
 }
 
+absl::StatusOr<std::unique_ptr<Key>> RoundTripGlobalKey(const Key& key) {
+  ABSL_ASSIGN_OR_RETURN(std::unique_ptr<ProtoKeySerialization> serialized_key,
+                        MutableSerializationRegistry::GlobalInstance()
+                            .SerializeKey<ProtoKeySerialization>(
+                                key, InsecureSecretKeyAccess::Get()));
+  return MutableSerializationRegistry::GlobalInstance().ParseKey(
+      *serialized_key, InsecureSecretKeyAccess::Get());
+}
+
 struct NamedSignatureTestVector {
   std::string test_name;
   internal::SignatureTestVector test_vector;
@@ -549,6 +541,20 @@ TEST_P(Signature2026KeysTest, SerializationRegistry) {
         RoundTripKey(*serialization_registry, private_key.GetPublicKey()),
         IsOkAndHolds(Pointee(Eq(std::cref(private_key.GetPublicKey())))));
   }
+}
+
+TEST_P(Signature2026KeysTest, GlobalSerializationRegistry) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  Configuration config;
+  ASSERT_THAT(AddSignature2026(config), IsOk());
+
+  const SignaturePrivateKey& private_key =
+      *GetParam().test_vector.signature_private_key;
+  EXPECT_THAT(RoundTripGlobalKey(private_key),
+              IsOkAndHolds(Pointee(Eq(std::cref(private_key)))));
+  EXPECT_THAT(
+      RoundTripGlobalKey(private_key.GetPublicKey()),
+      IsOkAndHolds(Pointee(Eq(std::cref(private_key.GetPublicKey())))));
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -603,6 +609,32 @@ TEST_P(Signature2026KeysTest, CreateKey) {
   EXPECT_THAT((*key)->GetParameters(),
               Eq(std::cref(expected_key.GetParameters())));
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());
+}
+
+TEST_P(Signature2026KeysTest, GetPrimitiveWrongKeyTypeReturnsInvalidArgument) {
+  Configuration config;
+  ASSERT_THAT(AddSignature2026(config), IsOk());
+
+  const std::shared_ptr<SignaturePrivateKey>& private_key =
+      GetParam().test_vector.signature_private_key;
+  absl::StatusOr<KeysetHandle> private_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(private_handle, IsOk());
+  EXPECT_THAT(private_handle->GetPrimitive<PublicKeyVerify>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<KeysetHandle> public_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key->GetPublicKey().Clone(), KeyStatus::kEnabled,
+              /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(public_handle, IsOk());
+  EXPECT_THAT(public_handle->GetPrimitive<PublicKeySign>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

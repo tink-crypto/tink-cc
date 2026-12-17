@@ -25,10 +25,8 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
-#include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_proto_serialization.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_key.h"
-#include "tink/streamingaead/aes_gcm_hkdf_streaming_key_manager.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_proto_serialization.h"
 #include "tink/streamingaead/internal/aes_ctr_hmac_streaming_proto_serialization_impl.h"
 #include "tink/streamingaead/internal/aes_gcm_hkdf_streaming_proto_serialization_impl.h"
@@ -58,17 +56,10 @@ absl::Status AddStreamingAead2026(Configuration& config) {
     return status;
   }
 
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCtrHmacStreamingKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<StreamingAead,
                                              AesCtrHmacStreamingKey>(
           subtle::CreateAesCtrHmacStreamingAead, config)));
-  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesGcmHkdfStreamingKeyManager>(), config));
   return ConfigurationImpl::AddPrimitiveGetter<StreamingAead,
                                                AesGcmHkdfStreamingKey>(
       subtle::CreateAesGcmHkdfStreamingAead, config);

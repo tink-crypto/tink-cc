@@ -32,7 +32,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
@@ -45,8 +44,6 @@
 #include "tink/output_stream.h"
 #include "tink/parameters.h"
 #include "tink/streaming_aead.h"
-#include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
-#include "tink/streamingaead/aes_gcm_hkdf_streaming_key_manager.h"
 #include "tink/streamingaead/internal/key_gen_config_2026.h"
 #include "tink/streamingaead/internal/testing/aes_ctr_hmac_streaming_test_vectors.h"
 #include "tink/streamingaead/internal/testing/aes_gcm_hkdf_streaming_test_vectors.h"
@@ -78,19 +75,6 @@ TEST(StreamingAeadV0Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<StreamingAead>(), IsOk());
-}
-
-TEST(StreamingAeadV0Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddStreamingAead2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(AesCtrHmacStreamingKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*store)->Get(AesGcmHkdfStreamingKeyManager().get_key_type()),
-              IsOk());
 }
 
 TEST(StreamingAeadV0Test, GetPrimitive) {

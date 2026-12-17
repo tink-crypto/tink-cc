@@ -1039,6 +1039,106 @@ TEST_P(CompositeMlDsaProtoSerializationTest,
                        HasSubstr("Only version 0 keys are accepted")));
 }
 
+TEST_F(CompositeMlDsaProtoSerializationTest,
+       ParsePublicKeyWithUnknownMlDsaTypeUrlFailsWithInvalidArgument) {
+  MutableSerializationRegistry registry;
+  ASSERT_THAT(
+      RegisterCompositeMlDsaProtoSerializationWithMutableRegistry(registry),
+      IsOk());
+
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kEd25519,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  CompositeMlDsaPrivateKey private_key =
+      GenerateCompositeMlDsaPrivateKeyForTestOrDie(
+          *parameters, /*id_requirement=*/std::nullopt);
+  absl::StatusOr<KeyData> ml_dsa_key =
+      SerializeKey(private_key.GetMlDsaPrivateKey().GetPublicKey());
+  ASSERT_THAT(ml_dsa_key, IsOk());
+  absl::StatusOr<KeyData> classical_key =
+      SerializeKey(private_key.GetClassicalPrivateKey().GetPublicKey());
+  ASSERT_THAT(classical_key, IsOk());
+
+  google::crypto::tink::CompositeMlDsaPublicKey key_proto;
+  key_proto.set_version(0);
+  key_proto.mutable_params()->set_ml_dsa_instance(MlDsaInstance::ML_DSA_65);
+  key_proto.mutable_params()->set_classical_algorithm(
+      CompositeMlDsaClassicalAlgorithm::CLASSICAL_ALGORITHM_ED25519);
+  *key_proto.mutable_ml_dsa_public_key() = *ml_dsa_key;
+  key_proto.mutable_ml_dsa_public_key()->set_type_url(
+      "type.googleapis.com/unknown.Key");
+  *key_proto.mutable_classical_public_key() = *classical_key;
+
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create(
+          kPublicTypeUrl,
+          RestrictedData(key_proto.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPublic,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+          /*id_requirement=*/std::nullopt);
+  ASSERT_THAT(serialization, IsOk());
+  EXPECT_THAT(
+      registry.ParseKey(*serialization, /*token=*/std::nullopt).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               HasSubstr("ML-DSA public key")));
+}
+
+TEST_F(CompositeMlDsaProtoSerializationTest,
+       ParsePublicKeyWithUnknownClassicalTypeUrlFailsWithInvalidArgument) {
+  MutableSerializationRegistry registry;
+  ASSERT_THAT(
+      RegisterCompositeMlDsaProtoSerializationWithMutableRegistry(registry),
+      IsOk());
+
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kEd25519,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  CompositeMlDsaPrivateKey private_key =
+      GenerateCompositeMlDsaPrivateKeyForTestOrDie(
+          *parameters, /*id_requirement=*/std::nullopt);
+  absl::StatusOr<KeyData> ml_dsa_key =
+      SerializeKey(private_key.GetMlDsaPrivateKey().GetPublicKey());
+  ASSERT_THAT(ml_dsa_key, IsOk());
+  absl::StatusOr<KeyData> classical_key =
+      SerializeKey(private_key.GetClassicalPrivateKey().GetPublicKey());
+  ASSERT_THAT(classical_key, IsOk());
+
+  google::crypto::tink::CompositeMlDsaPublicKey key_proto;
+  key_proto.set_version(0);
+  key_proto.mutable_params()->set_ml_dsa_instance(MlDsaInstance::ML_DSA_65);
+  key_proto.mutable_params()->set_classical_algorithm(
+      CompositeMlDsaClassicalAlgorithm::CLASSICAL_ALGORITHM_ED25519);
+  *key_proto.mutable_ml_dsa_public_key() = *ml_dsa_key;
+  *key_proto.mutable_classical_public_key() = *classical_key;
+  key_proto.mutable_classical_public_key()->set_type_url(
+      "type.googleapis.com/unknown.Key");
+
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create(
+          kPublicTypeUrl,
+          RestrictedData(key_proto.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPublic,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+          /*id_requirement=*/std::nullopt);
+  ASSERT_THAT(serialization, IsOk());
+  EXPECT_THAT(
+      registry.ParseKey(*serialization, /*token=*/std::nullopt).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               HasSubstr("classical public key")));
+}
+
 TEST_P(CompositeMlDsaProtoSerializationTest,
        SerializePublicKeyWorksWithMutableRegistry) {
   TestCase test_case = GetParam();
@@ -1632,6 +1732,106 @@ TEST_F(CompositeMlDsaProtoSerializationTest,
   absl::StatusOr<std::unique_ptr<Key>> key =
       registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get());
   EXPECT_THAT(key.status(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(CompositeMlDsaProtoSerializationTest,
+       ParsePrivateKeyWithUnknownMlDsaTypeUrlFailsWithInvalidArgument) {
+  MutableSerializationRegistry registry;
+  ASSERT_THAT(
+      RegisterCompositeMlDsaProtoSerializationWithMutableRegistry(registry),
+      IsOk());
+
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kEd25519,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  CompositeMlDsaPrivateKey private_key =
+      GenerateCompositeMlDsaPrivateKeyForTestOrDie(
+          *parameters, /*id_requirement=*/std::nullopt);
+  absl::StatusOr<KeyData> ml_dsa_key =
+      SerializeKey(private_key.GetMlDsaPrivateKey());
+  ASSERT_THAT(ml_dsa_key, IsOk());
+  absl::StatusOr<KeyData> classical_key =
+      SerializeKey(private_key.GetClassicalPrivateKey());
+  ASSERT_THAT(classical_key, IsOk());
+
+  google::crypto::tink::CompositeMlDsaPrivateKey key_proto;
+  key_proto.set_version(0);
+  key_proto.mutable_params()->set_ml_dsa_instance(MlDsaInstance::ML_DSA_65);
+  key_proto.mutable_params()->set_classical_algorithm(
+      CompositeMlDsaClassicalAlgorithm::CLASSICAL_ALGORITHM_ED25519);
+  *key_proto.mutable_ml_dsa_private_key() = *ml_dsa_key;
+  key_proto.mutable_ml_dsa_private_key()->set_type_url(
+      "type.googleapis.com/unknown.Key");
+  *key_proto.mutable_classical_private_key() = *classical_key;
+
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create(
+          kPrivateTypeUrl,
+          RestrictedData(key_proto.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPrivate,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+          /*id_requirement=*/std::nullopt);
+  ASSERT_THAT(serialization, IsOk());
+  EXPECT_THAT(registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("ML-DSA private key")));
+}
+
+TEST_F(CompositeMlDsaProtoSerializationTest,
+       ParsePrivateKeyWithUnknownClassicalTypeUrlFailsWithInvalidArgument) {
+  MutableSerializationRegistry registry;
+  ASSERT_THAT(
+      RegisterCompositeMlDsaProtoSerializationWithMutableRegistry(registry),
+      IsOk());
+
+  absl::StatusOr<CompositeMlDsaParameters> parameters =
+      CompositeMlDsaParameters::Create(
+          CompositeMlDsaParameters::MlDsaInstance::kMlDsa65,
+          CompositeMlDsaParameters::ClassicalAlgorithm::kEd25519,
+          CompositeMlDsaParameters::Variant::kNoPrefix);
+  ASSERT_THAT(parameters, IsOk());
+
+  CompositeMlDsaPrivateKey private_key =
+      GenerateCompositeMlDsaPrivateKeyForTestOrDie(
+          *parameters, /*id_requirement=*/std::nullopt);
+  absl::StatusOr<KeyData> ml_dsa_key =
+      SerializeKey(private_key.GetMlDsaPrivateKey());
+  ASSERT_THAT(ml_dsa_key, IsOk());
+  absl::StatusOr<KeyData> classical_key =
+      SerializeKey(private_key.GetClassicalPrivateKey());
+  ASSERT_THAT(classical_key, IsOk());
+
+  google::crypto::tink::CompositeMlDsaPrivateKey key_proto;
+  key_proto.set_version(0);
+  key_proto.mutable_params()->set_ml_dsa_instance(MlDsaInstance::ML_DSA_65);
+  key_proto.mutable_params()->set_classical_algorithm(
+      CompositeMlDsaClassicalAlgorithm::CLASSICAL_ALGORITHM_ED25519);
+  *key_proto.mutable_ml_dsa_private_key() = *ml_dsa_key;
+  *key_proto.mutable_classical_private_key() = *classical_key;
+  key_proto.mutable_classical_private_key()->set_type_url(
+      "type.googleapis.com/unknown.Key");
+
+  absl::StatusOr<ProtoKeySerialization> serialization =
+      ProtoKeySerialization::Create(
+          kPrivateTypeUrl,
+          RestrictedData(key_proto.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPrivate,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+          /*id_requirement=*/std::nullopt);
+  ASSERT_THAT(serialization, IsOk());
+  EXPECT_THAT(registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("classical private key")));
 }
 
 TEST_F(CompositeMlDsaProtoSerializationTest,

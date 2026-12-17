@@ -496,9 +496,14 @@ absl::StatusOr<CompositeMlDsaPublicKey> ParsePublicKey(
     return ml_dsa_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Key>> parsed_ml_dsa_key =
-      (*serialization_registry)->ParseKey(*ml_dsa_serialization, token);
+      (*serialization_registry)->TryParseKey(*ml_dsa_serialization, token);
   if (!parsed_ml_dsa_key.ok()) {
     return parsed_ml_dsa_key.status();
+  }
+  if (*parsed_ml_dsa_key == nullptr) {
+    return absl::InvalidArgumentError(
+        "Unsupported ML-DSA public key type URL when parsing "
+        "CompositeMlDsaPublicKey.");
   }
   absl::StatusOr<std::unique_ptr<MlDsaPublicKey>> ml_dsa_public_key =
       UniquePtrDynamicCast<MlDsaPublicKey>(std::move(*parsed_ml_dsa_key));
@@ -522,9 +527,14 @@ absl::StatusOr<CompositeMlDsaPublicKey> ParsePublicKey(
     return classical_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Key>> parsed_classical_key =
-      (*serialization_registry)->ParseKey(*classical_serialization, token);
+      (*serialization_registry)->TryParseKey(*classical_serialization, token);
   if (!parsed_classical_key.ok()) {
     return parsed_classical_key.status();
+  }
+  if (*parsed_classical_key == nullptr) {
+    return absl::InvalidArgumentError(
+        "Unsupported classical public key type URL when parsing "
+        "CompositeMlDsaPublicKey.");
   }
   absl::StatusOr<std::unique_ptr<SignaturePublicKey>> classical_public_key =
       UniquePtrDynamicCast<SignaturePublicKey>(
@@ -595,9 +605,14 @@ absl::StatusOr<CompositeMlDsaPrivateKey> ParsePrivateKey(
     return ml_dsa_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Key>> parsed_ml_dsa_key =
-      (*serialization_registry)->ParseKey(*ml_dsa_serialization, token);
+      (*serialization_registry)->TryParseKey(*ml_dsa_serialization, token);
   if (!parsed_ml_dsa_key.ok()) {
     return parsed_ml_dsa_key.status();
+  }
+  if (*parsed_ml_dsa_key == nullptr) {
+    return absl::InvalidArgumentError(
+        "Unsupported ML-DSA private key type URL when parsing "
+        "CompositeMlDsaPrivateKey.");
   }
   absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> ml_dsa_private_key =
       UniquePtrDynamicCast<MlDsaPrivateKey>(std::move(*parsed_ml_dsa_key));
@@ -621,9 +636,14 @@ absl::StatusOr<CompositeMlDsaPrivateKey> ParsePrivateKey(
     return classical_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Key>> parsed_classical_key =
-      (*serialization_registry)->ParseKey(*classical_serialization, token);
+      (*serialization_registry)->TryParseKey(*classical_serialization, token);
   if (!parsed_classical_key.ok()) {
     return parsed_classical_key.status();
+  }
+  if (*parsed_classical_key == nullptr) {
+    return absl::InvalidArgumentError(
+        "Unsupported classical private key type URL when parsing "
+        "CompositeMlDsaPrivateKey.");
   }
   absl::StatusOr<std::unique_ptr<SignaturePrivateKey>> classical_private_key =
       UniquePtrDynamicCast<SignaturePrivateKey>(

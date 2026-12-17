@@ -346,18 +346,10 @@ class PrimitiveSet {
   PrimitiveSet<P>& operator=(const PrimitiveSet&) = delete;
 
   // Constructs an empty PrimitiveSet.
-  // Note: This is equivalent to PrimitiveSet<P>(/*annotations=*/{}).
   ABSL_DEPRECATED(
       "Constructing PrimitiveSet using constructors is deprecated. Use "
       "PrimitiveSet<>::Builder instead.")
   PrimitiveSet() = default;
-  // Constructs an empty PrimitiveSet with `annotations`.
-  ABSL_DEPRECATED(
-      "Constructing PrimitiveSet using constructors is deprecated. Use "
-      "PrimitiveSet<>::Builder instead.")
-  explicit PrimitiveSet(
-      const absl::flat_hash_map<std::string, std::string>& annotations)
-      : annotations_(annotations) {}
 
   // Returns the entries with primitives identified by 'identifier'.
   absl::StatusOr<const Primitives*> get_primitives(
@@ -427,8 +419,6 @@ class PrimitiveSet {
   bool is_mutable() const { return primitives_mutex_ != nullptr; }
 
  private:
-  // Constructs an empty PrimitiveSet.
-  // Note: This is equivalent to PrimitiveSet<P>(/*annotations=*/{}).
   PrimitiveSet(CiphertextPrefixToPrimitivesMap primitives, Entry<P>* primary,
                std::vector<Entry<P>*> primitives_in_keyset_order,
                absl::flat_hash_map<std::string, std::string> annotations)

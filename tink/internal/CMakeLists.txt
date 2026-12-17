@@ -1699,7 +1699,6 @@ tink_cc_library(
   SRCS
     common_proto_enums.h
   DEPS
-    absl::core_headers
     tink::proto::common_cc_tinkpb
 )
 

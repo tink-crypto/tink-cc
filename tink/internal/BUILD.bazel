@@ -1702,10 +1702,7 @@ cc_test(
 cc_library(
     name = "common_proto_enums",
     hdrs = ["common_proto_enums.h"],
-    deps = [
-        "//proto:common_cc_tinkpb",
-        "@abseil-cpp//absl/base:core_headers",
-    ],
+    deps = ["//proto:common_cc_tinkpb"],
 )
 
 cc_library(

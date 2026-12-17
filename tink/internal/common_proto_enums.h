@@ -16,49 +16,7 @@
 #ifndef TINK_INTERNAL_COMMON_PROTO_ENUMS_H_
 #define TINK_INTERNAL_COMMON_PROTO_ENUMS_H_
 
-#include "absl/base/macros.h"
+// Kept temporarily for existing transitive includers of common.tinkpb.h.
 #include "proto/common.tinkpb.h"
-
-namespace crypto {
-namespace tink {
-namespace internal {
-
-using EllipticCurveTypeEnum
-    [[deprecated("Use google::crypto::tink::internal::EllipticCurveType "
-                 "instead.")]] ABSL_REFACTOR_INLINE =
-        ::google::crypto::tink::internal::EllipticCurveTypeTP;
-
-[[deprecated(
-    "Use google::crypto::tink::internal::EllipticCurveTypeTP_IsValid "
-    "instead.")]]
-ABSL_REFACTOR_INLINE inline bool EllipticCurveTypeEnumIsValid(int value) {
-  return ::google::crypto::tink::internal::EllipticCurveTypeTP_IsValid(value);
-}
-
-using EcPointFormatEnum
-    [[deprecated("Use google::crypto::tink::internal::EcPointFormat "
-                 "instead.")]] ABSL_REFACTOR_INLINE =
-        ::google::crypto::tink::internal::EcPointFormatTP;
-
-[[deprecated(
-    "Use google::crypto::tink::internal::EcPointFormatTP_IsValid instead.")]]
-ABSL_REFACTOR_INLINE inline bool EcPointFormatEnumIsValid(int c) {
-  return ::google::crypto::tink::internal::EcPointFormatTP_IsValid(c);
-}
-
-using HashTypeEnum
-    [[deprecated("Use google::crypto::tink::internal::HashType "
-                 "instead.")]] ABSL_REFACTOR_INLINE =
-        ::google::crypto::tink::internal::HashTypeTP;
-
-[[deprecated(
-    "Use google::crypto::tink::internal::HashTypeTP_IsValid instead.")]]
-ABSL_REFACTOR_INLINE inline bool HashTypeEnumIsValid(int c) {
-  return ::google::crypto::tink::internal::HashTypeTP_IsValid(c);
-}
-
-}  // namespace internal
-}  // namespace tink
-}  // namespace crypto
 
 #endif  // TINK_INTERNAL_COMMON_PROTO_ENUMS_H_

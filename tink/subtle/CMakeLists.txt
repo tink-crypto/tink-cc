@@ -819,7 +819,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     tink::core::aead
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util

@@ -833,7 +833,7 @@ cc_test(
         ":hmac_boringssl",
         ":random",
         "//tink:aead",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:statusor",
         "//tink/util:test_matchers",
         "//tink/util:test_util",

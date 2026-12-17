@@ -29,11 +29,11 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/aes_ctr_boringssl.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/hmac_boringssl.h"
 #include "tink/subtle/random.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -133,10 +133,8 @@ absl::StatusOr<std::unique_ptr<Aead>> createAead(int encryption_key_size,
 
 TEST(AesGcmBoringSslTest, testRfcVectors) {
   for (const TestVector& test : test_vectors) {
-    SecretData mac_key =
-        util::SecretDataFromStringView(test::HexDecodeOrDie(test.mac_key));
-    SecretData enc_key =
-        util::SecretDataFromStringView(test::HexDecodeOrDie(test.enc_key));
+    SecretData mac_key(test::HexDecodeOrDie(test.mac_key));
+    SecretData enc_key(test::HexDecodeOrDie(test.enc_key));
     std::string ct = test::HexDecodeOrDie(test.ciphertext);
     std::string associated_data = test::HexDecodeOrDie(test.associated_data);
     auto res = createAead2(std::move(enc_key), test.iv_size, std::move(mac_key),

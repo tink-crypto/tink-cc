@@ -444,30 +444,6 @@ TEST(SecretDataTest, SecretDataEqualsFalseSize) {
   EXPECT_THAT(util::SecretDataEquals(d1, d2), Eq(false));
 }
 
-TEST(SecretDataTest, UtilInternalAsSecretBuffer) {
-  SecretData data = util::SecretDataFromStringView("abc");
-  SecretBuffer buffer = util::internal::AsSecretBuffer(data);
-  EXPECT_THAT(buffer.AsStringView(), Eq("abc"));
-}
-
-TEST(SecretDataTest, ToSecretBufferRvalue) {
-  SecretData data = util::SecretDataFromStringView("abc");
-  SecretBuffer buffer = util::internal::AsSecretBuffer(std::move(data));
-  EXPECT_THAT(buffer.AsStringView(), Eq("abc"));
-}
-
-TEST(SecretDataTest, UtilInternalAsSecretData) {
-  SecretBuffer buffer = SecretBuffer("abc");
-  SecretData data = util::internal::AsSecretData(buffer);
-  EXPECT_THAT(util::SecretDataAsStringView(data), Eq("abc"));
-}
-
-TEST(SecretDataTest, FromSecretBufferRvalue) {
-  SecretBuffer buffer = SecretBuffer("abc");
-  SecretData data = util::internal::AsSecretData(std::move(buffer));
-  EXPECT_THAT(util::SecretDataAsStringView(data), Eq("abc"));
-}
-
 void BM_SecretDataFromSecretBuffer(benchmark::State& state) {
   for (auto s : state) {
     state.PauseTiming();

@@ -110,30 +110,6 @@ TEST(SecretDataTest, SecretDataEqualsFalseSize) {
   EXPECT_THAT(SecretDataEquals(d1, d2), Eq(false));
 }
 
-TEST(SecretDataTest, ToSecretBuffer) {
-  SecretData data = SecretDataFromStringView("abc");
-  SecretBuffer buffer = internal::AsSecretBuffer(data);
-  EXPECT_THAT(buffer.AsStringView(), Eq("abc"));
-}
-
-TEST(SecretDataTest, ToSecretBufferRvalue) {
-  SecretData data = SecretDataFromStringView("abc");
-  SecretBuffer buffer = internal::AsSecretBuffer(std::move(data));
-  EXPECT_THAT(buffer.AsStringView(), Eq("abc"));
-}
-
-TEST(SecretDataTest, FromSecretBuffer) {
-  SecretBuffer buffer = SecretBuffer("abc");
-  SecretData data = internal::AsSecretData(buffer);
-  EXPECT_THAT(SecretDataAsStringView(data), Eq("abc"));
-}
-
-TEST(SecretDataTest, FromSecretBufferRvalue) {
-  SecretBuffer buffer = SecretBuffer("abc");
-  SecretData data = internal::AsSecretData(std::move(buffer));
-  EXPECT_THAT(SecretDataAsStringView(data), Eq("abc"));
-}
-
 struct MyNonTrivialInt {
   explicit MyNonTrivialInt(int value = 0) : value(value) {}
   MyNonTrivialInt(const MyNonTrivialInt& other) { value = other.value; }

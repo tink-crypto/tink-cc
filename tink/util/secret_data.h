@@ -30,7 +30,6 @@
 #include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/safe_stringops.h"
 #include "tink/internal/sanitizing_allocator.h"
-#include "tink/internal/secret_buffer.h"
 #include "tink/secret_data.h"  // IWYU pragma: export
 
 namespace crypto {
@@ -139,38 +138,6 @@ ABSL_REFACTOR_INLINE inline ::crypto::tink::SecretData SecretDataFromSpan(
     absl::Span<const uint8_t> span) {
   return ::crypto::tink::SecretData(span);
 }
-
-namespace internal {
-
-[[deprecated(
-    "Use the ::crypto::tink::SecretData constructor instead")]]
-ABSL_REFACTOR_INLINE inline ::crypto::tink::SecretData AsSecretData(
-    const ::crypto::tink::internal::SecretBuffer& buffer) {
-  return ::crypto::tink::SecretData(buffer);
-}
-
-[[deprecated(
-    "Use the ::crypto::tink::SecretData constructor instead")]]
-ABSL_REFACTOR_INLINE inline ::crypto::tink::SecretData AsSecretData(
-    ::crypto::tink::internal::SecretBuffer&& buffer) {
-  return ::crypto::tink::SecretData(std::move(buffer));
-}
-
-[[deprecated(
-    "Use ::crypto::tink::SecretData::AsSecretBuffer instead")]]
-ABSL_REFACTOR_INLINE inline ::crypto::tink::internal::SecretBuffer
-AsSecretBuffer(const ::crypto::tink::SecretData& data) {
-  return data.AsSecretBuffer();
-}
-
-[[deprecated(
-    "Use ::crypto::tink::SecretData::AsSecretBuffer instead")]]
-ABSL_REFACTOR_INLINE inline ::crypto::tink::internal::SecretBuffer
-AsSecretBuffer(::crypto::tink::SecretData&& data) {
-  return std::move(data).AsSecretBuffer();
-}
-
-}  // namespace internal
 
 // The same as SecretUniquePtr, but with value semantics.
 //

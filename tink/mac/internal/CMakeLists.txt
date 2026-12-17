@@ -319,7 +319,6 @@ tink_cc_library(
     hmac_proto_serialization_impl.cc
     hmac_proto_serialization_impl.h
   DEPS
-    tink::mac::internal::hmac_proto_structs
     absl::status
     absl::statusor
     absl::string_view
@@ -376,21 +375,11 @@ tink_cc_test(
     tink::proto::tink_cc_tinkpb
 )
 
-tink_cc_library(
-  NAME hmac_proto_structs
-  SRCS
-    hmac_proto_structs.h
-  DEPS
-    absl::core_headers
-    tink::proto::hmac_cc_tinkpb
-)
-
 tink_cc_test(
   NAME hmac_proto_structs_test
   SRCS
     hmac_proto_structs_test.cc
   DEPS
-    tink::mac::internal::hmac_proto_structs
     GTest::gmock
     absl::strings
     tink::core::secret_data

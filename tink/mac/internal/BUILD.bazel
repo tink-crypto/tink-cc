@@ -418,7 +418,6 @@ cc_library(
     srcs = ["hmac_proto_serialization_impl.cc"],
     hdrs = ["hmac_proto_serialization_impl.h"],
     deps = [
-        ":hmac_proto_structs",
         "//proto:common_cc_tinkpb",
         "//proto:hmac_cc_tinkpb",
         "//proto:tink_cc_tinkpb",
@@ -476,20 +475,10 @@ cc_test(
     ],
 )
 
-cc_library(
-    name = "hmac_proto_structs",
-    hdrs = ["hmac_proto_structs.h"],
-    deps = [
-        "//proto:hmac_cc_tinkpb",
-        "@abseil-cpp//absl/base:core_headers",
-    ],
-)
-
 cc_test(
     name = "hmac_proto_structs_test",
     srcs = ["hmac_proto_structs_test.cc"],
     deps = [
-        ":hmac_proto_structs",
         "//proto:common_cc_tinkpb",
         "//proto:hmac_cc_tinkpb",
         "//tink:secret_data",

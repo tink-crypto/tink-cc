@@ -14,8 +14,6 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#include "tink/mac/internal/hmac_proto_structs.h"
-
 #include <string>
 
 #include "gmock/gmock.h"

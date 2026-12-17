@@ -26,7 +26,6 @@
 #include "tink/internal/proto_parser_message.h"
 #include "tink/internal/proto_parser_options.h"
 #include "tink/internal/proto_parser_secret_data_field.h"
-#include "tink/mac/internal/hmac_proto_structs.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
 #include "proto/hmac.tinkpb.h"

@@ -475,7 +475,6 @@ tink_cc_library(
     ecies_proto_serialization_impl.cc
     ecies_proto_serialization_impl.h
   DEPS
-    absl::core_headers
     absl::status
     absl::statusor
     absl::str_format
@@ -512,8 +511,6 @@ tink_cc_library(
     tink::internal::serialization_registry
     tink::internal::tink_proto_structs
     tink::internal::util
-    tink::mac::internal::hmac_proto_structs
-    tink::util::secret_data
 )
 
 tink_cc_test(

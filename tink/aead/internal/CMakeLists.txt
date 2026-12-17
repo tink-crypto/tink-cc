@@ -1157,7 +1157,6 @@ tink_cc_library(
     tink::internal::proto_parser_message
     tink::internal::proto_parser_options
     tink::internal::proto_parser_secret_data_field
-    tink::mac::internal::hmac_proto_structs
     tink::util::secret_data
     tink::proto::hmac_cc_tinkpb
 )

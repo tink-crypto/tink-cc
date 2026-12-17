@@ -34,7 +34,6 @@
 #include "tink/internal/tink_proto_structs.h"
 #include "tink/mac/hmac_key.h"
 #include "tink/mac/hmac_parameters.h"
-#include "tink/mac/internal/hmac_proto_structs.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"

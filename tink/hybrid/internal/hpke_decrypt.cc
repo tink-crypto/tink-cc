@@ -24,6 +24,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
@@ -34,6 +35,7 @@
 #include "tink/hybrid/internal/hpke_util.h"
 #include "tink/hybrid_decrypt.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/secret_data.h"
 #include "tink/util/secret_data.h"
@@ -163,6 +165,7 @@ absl::StatusOr<std::unique_ptr<HybridDecrypt>> HpkeDecrypt::New(
 absl::StatusOr<std::unique_ptr<HybridDecrypt>> HpkeDecrypt::New(
     const google::crypto::tink::HpkeParams& hpke_params,
     const SecretData& recipient_private_key, absl::string_view output_prefix) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   HpkeKemProto kem = hpke_params.kem();
   if (kem != HpkeKemProto::DHKEM_P256_HKDF_SHA256 &&
       kem != HpkeKemProto::DHKEM_P384_HKDF_SHA384 &&

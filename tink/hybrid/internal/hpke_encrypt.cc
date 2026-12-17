@@ -21,6 +21,7 @@
 
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
@@ -29,6 +30,7 @@
 #include "tink/hybrid/internal/hpke_context.h"
 #include "tink/hybrid/internal/hpke_util.h"
 #include "tink/hybrid_encrypt.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "proto/hpke.pb.h"
 
@@ -142,6 +144,7 @@ absl::StatusOr<std::unique_ptr<HybridEncrypt>> HpkeEncrypt::New(
 absl::StatusOr<std::unique_ptr<HybridEncrypt>> HpkeEncrypt::New(
     const HpkePublicKeyProto& recipient_public_key,
     absl::string_view output_prefix) {
+  ABSL_RETURN_IF_ERROR(ChecksFipsCompatibility(FipsCompatibility::kNotFips));
   if (recipient_public_key.public_key().empty()) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Recipient public key is empty.");

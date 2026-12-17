@@ -39,6 +39,7 @@
 #include "tink/hybrid/internal/testing/hybrid_test_vectors.h"
 #include "tink/hybrid_decrypt.h"
 #include "tink/hybrid_encrypt.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/partial_key_access.h"
 #include "tink/rtti.h"
 #include "proto/hpke.pb.h"
@@ -218,6 +219,29 @@ TEST(HpkeEncryptNewFromKeyObject, SHA512DoesNotWork) {
       GetPartialKeyAccess());
   ASSERT_THAT(public_key, IsOk());
   EXPECT_THAT(HpkeEncrypt::New(*public_key), Not(IsOk()));
+}
+
+TEST(HpkeEncryptFipsTest, NewFailsInFipsMode) {
+  const HybridTestVector& vector = GetHpkeTestVector(
+      HpkeParameters::KemId::kDhkemP256HkdfSha256,
+      HpkeParameters::KdfId::kHkdfSha256, HpkeParameters::AeadId::kAesGcm128,
+      HpkeParameters::Variant::kTink);
+  const HpkePrivateKey* hpke_key =
+      DynamicCast<HpkePrivateKey*>(vector.hybrid_private_key.get());
+  ASSERT_THAT(hpke_key, testing::NotNull());
+  HpkeParams hpke_params =
+      CreateHpkeParams(HpkeKem::DHKEM_X25519_HKDF_SHA256, HpkeKdf::HKDF_SHA256,
+                       HpkeAead::AES_128_GCM);
+  absl::StatusOr<HpkeTestParams> params = CreateHpkeTestParams(hpke_params);
+  ASSERT_THAT(params, IsOk());
+  HpkePublicKeyProto proto_key =
+      CreateHpkePublicKey(hpke_params, params->recipient_public_key);
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(HpkeEncrypt::New(hpke_key->GetPublicKey()),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(HpkeEncrypt::New(proto_key),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

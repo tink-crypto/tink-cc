@@ -50,6 +50,7 @@ tink_cc_library(
     absl::absl_check
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view
@@ -59,6 +60,7 @@ tink_cc_library(
     tink::core::secret_data
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
+    tink::internal::fips_utils
     tink::util::secret_data
     tink::util::statusor
     tink::proto::hpke_cc_proto
@@ -74,6 +76,7 @@ tink_cc_library(
     tink::hybrid::internal::hpke_util
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view
@@ -81,6 +84,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_public_key
+    tink::internal::fips_utils
     tink::util::statusor
     tink::proto::hpke_cc_proto
 )
@@ -276,6 +280,7 @@ tink_cc_test(
     tink::hybrid::hpke_public_key
     tink::hybrid::internal::testing::hpke_test_vectors
     tink::hybrid::internal::testing::hybrid_test_vectors
+    tink::internal::testing::scoped_fips_restriction
     tink::util::secret_data
     tink::util::test_util
     tink::proto::hpke_cc_proto
@@ -305,6 +310,7 @@ tink_cc_test(
     tink::hybrid::hpke_public_key
     tink::hybrid::internal::testing::hpke_test_vectors
     tink::hybrid::internal::testing::hybrid_test_vectors
+    tink::internal::testing::scoped_fips_restriction
     tink::proto::hpke_cc_proto
 )
 
@@ -641,9 +647,7 @@ tink_cc_library(
     tink::hybrid::internal::ecies_proto_serialization_impl
     tink::hybrid::internal::hpke_decrypt
     tink::hybrid::internal::hpke_encrypt
-    tink::hybrid::internal::hpke_private_key_manager
     tink::hybrid::internal::hpke_proto_serialization_impl
-    tink::hybrid::internal::hpke_public_key_manager
     absl::memory
     absl::status
     absl::status_macros
@@ -651,8 +655,6 @@ tink_cc_library(
     tink::core::configuration
     tink::core::hybrid_decrypt
     tink::core::hybrid_encrypt
-    tink::hybrid::ecies_aead_hkdf_private_key_manager
-    tink::hybrid::ecies_aead_hkdf_public_key_manager
     tink::hybrid::ecies_private_key
     tink::hybrid::ecies_proto_serialization
     tink::hybrid::ecies_public_key
@@ -671,9 +673,9 @@ tink_cc_test(
     config_2026_test.cc
   DEPS
     tink::hybrid::internal::config_2026
-    tink::hybrid::internal::hpke_private_key_manager
     tink::hybrid::internal::key_gen_config_2026
     GTest::gmock
+    absl::status
     absl::status_macros
     absl::status_matchers
     absl::statusor
@@ -686,7 +688,6 @@ tink_cc_test(
     tink::core::key_status
     tink::core::keyset_handle
     tink::core::parameters
-    tink::hybrid::ecies_aead_hkdf_private_key_manager
     tink::hybrid::ecies_parameters
     tink::hybrid::hpke_parameters
     tink::hybrid::hybrid_key_templates
@@ -696,13 +697,13 @@ tink_cc_test(
     tink::hybrid::internal::testing::hybrid_test_vectors
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::internal::testing::scoped_fips_restriction
     tink::subtle::common_enums
     tink::proto::tink_cc_proto
 )

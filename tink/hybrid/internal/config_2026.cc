@@ -23,8 +23,6 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "tink/configuration.h"
-#include "tink/hybrid/ecies_aead_hkdf_private_key_manager.h"
-#include "tink/hybrid/ecies_aead_hkdf_public_key_manager.h"
 #include "tink/hybrid/ecies_private_key.h"
 #include "tink/hybrid/ecies_proto_serialization.h"
 #include "tink/hybrid/ecies_public_key.h"
@@ -38,9 +36,7 @@
 #include "tink/hybrid/internal/ecies_proto_serialization_impl.h"
 #include "tink/hybrid/internal/hpke_decrypt.h"
 #include "tink/hybrid/internal/hpke_encrypt.h"
-#include "tink/hybrid/internal/hpke_private_key_manager.h"
 #include "tink/hybrid/internal/hpke_proto_serialization_impl.h"
-#include "tink/hybrid/internal/hpke_public_key_manager.h"
 #include "tink/hybrid_decrypt.h"
 #include "tink/hybrid_encrypt.h"
 #include "tink/internal/configuration_impl.h"
@@ -83,12 +79,6 @@ absl::Status AddHybrid2026(Configuration& config) {
     return status;
   }
 
-  status = ConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<HpkePrivateKeyManager>(),
-      std::make_unique<HpkePublicKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   status = RegisterHpkeProtoSerialization();
   if (!status.ok()) {
     return status;
@@ -103,9 +93,6 @@ absl::Status AddHybrid2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddAsymmetricKeyManagers(
-      std::make_unique<EciesAeadHkdfPrivateKeyManager>(),
-      std::make_unique<EciesAeadHkdfPublicKeyManager>(), config));
   ABSL_RETURN_IF_ERROR(RegisterEciesProtoSerialization());
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<HybridDecrypt, EciesPrivateKey>(

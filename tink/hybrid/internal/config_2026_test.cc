@@ -22,16 +22,15 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/configuration.h"
-#include "tink/hybrid/ecies_aead_hkdf_private_key_manager.h"
 #include "tink/hybrid/ecies_parameters.h"
 #include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hybrid_key_templates.h"
 #include "tink/hybrid/hybrid_private_key.h"
-#include "tink/hybrid/internal/hpke_private_key_manager.h"
 #include "tink/hybrid/internal/key_gen_config_2026.h"
 #include "tink/hybrid/internal/testing/ecies_aead_hkdf_test_vectors.h"
 #include "tink/hybrid/internal/testing/hpke_test_vectors.h"
@@ -41,13 +40,13 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -63,6 +62,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
+using ::absl_testing::StatusIs;
 using ::google::crypto::tink::KeyTemplate;
 using ::testing::Eq;
 using ::testing::Pointee;
@@ -152,18 +152,6 @@ TEST(Hybrid2026Test, PrimitiveWrappers) {
 
   EXPECT_THAT((*store)->Get<HybridEncrypt>(), IsOk());
   EXPECT_THAT((*store)->Get<HybridDecrypt>(), IsOk());
-}
-
-TEST(Hybrid2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddHybrid2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(EciesAeadHkdfPrivateKeyManager().get_key_type()),
-              IsOk());
-  EXPECT_THAT((*store)->Get(HpkePrivateKeyManager().get_key_type()), IsOk());
 }
 
 using Hybrid2026KeyTypesTest = TestWithParam<KeyTemplate>;
@@ -338,10 +326,9 @@ TEST_P(Hybrid2026KeysTest, CreateKey) {
   ASSERT_THAT(AddHybridKeyGen2026(key_gen_config), IsOk());
 
   const HybridPrivateKey& expected_key = *GetParam().private_key;
-  absl::StatusOr<std::unique_ptr<Key>> key =
-      KeyGenConfigurationImpl::CreateKey(expected_key.GetParameters(),
-                                         expected_key.GetIdRequirement(),
-                                         key_gen_config);
+  absl::StatusOr<std::unique_ptr<Key>> key = KeyGenConfigurationImpl::CreateKey(
+      expected_key.GetParameters(), expected_key.GetIdRequirement(),
+      key_gen_config);
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT((*key)->GetParameters(),
               Eq(std::cref(expected_key.GetParameters())));
@@ -367,6 +354,64 @@ TEST_P(Hybrid2026KeysTest, GlobalSerializationRegistry) {
               IsOkAndHolds(Pointee(Eq(std::cref(private_key)))));
   EXPECT_THAT(RoundTripGlobalKey(private_key.GetPublicKey()),
               IsOkAndHolds(Pointee(Eq(std::cref(private_key.GetPublicKey())))));
+}
+
+TEST_P(Hybrid2026KeysTest, GetPrimitiveWrongKeyTypeReturnsInvalidArgument) {
+  Configuration config;
+  ASSERT_THAT(AddHybrid2026(config), IsOk());
+
+  const HybridPrivateKey& private_key = *GetParam().private_key;
+  absl::StatusOr<KeysetHandle> private_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key.Clone(), KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(private_handle, IsOk());
+  EXPECT_THAT(private_handle->GetPrimitive<HybridEncrypt>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<KeysetHandle> public_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key.GetPublicKey().Clone(), KeyStatus::kEnabled,
+              /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(public_handle, IsOk());
+  EXPECT_THAT(public_handle->GetPrimitive<HybridDecrypt>(config),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_P(Hybrid2026KeysTest, GetPrimitiveFailsInFipsMode) {
+  Configuration config;
+  ASSERT_THAT(AddHybrid2026(config), IsOk());
+
+  const HybridPrivateKey& private_key = *GetParam().private_key;
+  absl::StatusOr<KeysetHandle> private_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key.Clone(), KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(private_handle, IsOk());
+
+  absl::StatusOr<KeysetHandle> public_handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              private_key.GetPublicKey().Clone(), KeyStatus::kEnabled,
+              /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(public_handle, IsOk());
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(private_handle->GetPrimitive<HybridDecrypt>(config),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(public_handle->GetPrimitive<HybridEncrypt>(config),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(Hybrid2026Test, AddHybrid2026SucceedsInFipsMode) {
+  ScopedFipsRestriction fips_restriction;
+  Configuration config;
+  EXPECT_THAT(AddHybrid2026(config), IsOk());
 }
 
 using Ecies2026PrimitiveGetterTest =

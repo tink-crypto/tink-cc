@@ -65,10 +65,10 @@ cc_test(
     deps = [
         ":equals_proto_key_serialization",
         ":field_with_number",
+        "//proto:tink_cc_tinkpb",
         "//tink:insecure_secret_key_access",
         "//tink:restricted_data",
         "//tink/internal:proto_key_serialization",
-        "//tink/internal:tink_proto_structs",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status:status_matchers",

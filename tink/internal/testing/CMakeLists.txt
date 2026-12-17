@@ -68,9 +68,9 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::restricted_data
     tink::internal::proto_key_serialization
-    tink::internal::tink_proto_structs
     tink::util::test_matchers
     tink::util::test_util
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

@@ -27,6 +27,7 @@
 #include "absl/base/no_destructor.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead/aead_parameters.h"
@@ -168,9 +169,10 @@ absl::StatusOr<std::unique_ptr<Parameters>> ParametersFromKeyTemplate(
     return proto_params_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Parameters>> parameters =
-      GetLegacyKmsEnvelopeAeadDekSerializationRegistry().ParseParameters(
+      GetLegacyKmsEnvelopeAeadDekSerializationRegistry().TryParseParameters(
           *proto_params_serialization);
-  if (absl::IsNotFound(parameters.status())) {
+  ABSL_RETURN_IF_ERROR(parameters.status());
+  if (*parameters == nullptr) {
     return absl::InvalidArgumentError(
         "Unsupported DEK parameters when parsing "
         "LegacyKmsEnvelopeAeadParameters.");

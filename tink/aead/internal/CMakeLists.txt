@@ -182,6 +182,7 @@ tink_cc_library(
     absl::no_destructor
     absl::absl_check
     absl::status
+    absl::status_macros
     absl::statusor
     absl::string_view
     tink::core::parameters

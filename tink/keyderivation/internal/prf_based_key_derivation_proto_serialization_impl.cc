@@ -230,9 +230,10 @@ absl::StatusOr<std::unique_ptr<Parameters>> DerivedKeyParametersFromKeyTemplate(
     return proto_params_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Parameters>> parameters =
-      GetDerivedKeySerializationRegistry().ParseParameters(
+      GetDerivedKeySerializationRegistry().TryParseParameters(
           *proto_params_serialization);
-  if (absl::IsNotFound(parameters.status())) {
+  ABSL_RETURN_IF_ERROR(parameters.status());
+  if (*parameters == nullptr) {
     return absl::InvalidArgumentError(
         "Unsupported derived key parameters when parsing "
         "PrfBasedKeyDerivationParameters.");
@@ -248,15 +249,13 @@ PrfParametersFromKeyTemplate(const KeyTemplateTP& key_template) {
     return proto_params_serialization.status();
   }
   absl::StatusOr<std::unique_ptr<Parameters>> parameters =
-      GetPrfSerializationRegistry().ParseParameters(
+      GetPrfSerializationRegistry().TryParseParameters(
           *proto_params_serialization);
-  if (absl::IsNotFound(parameters.status())) {
+  ABSL_RETURN_IF_ERROR(parameters.status());
+  if (*parameters == nullptr) {
     return absl::InvalidArgumentError(
         "Unsupported PRF parameters when parsing "
         "PrfBasedKeyDerivationParameters.");
-  }
-  if (!parameters.ok()) {
-    return parameters.status();
   }
   const PrfParameters* prf_parameters =
       DynamicCast<const PrfParameters*>(parameters->get());
@@ -299,13 +298,12 @@ absl::StatusOr<std::unique_ptr<const PrfKey>> PrfKeyFromKeyData(
   }
 
   absl::StatusOr<std::unique_ptr<Key>> key =
-      GetPrfSerializationRegistry().ParseKey(*proto_key_serialization, token);
-  if (absl::IsNotFound(key.status())) {
+      GetPrfSerializationRegistry().TryParseKey(*proto_key_serialization,
+                                                token);
+  ABSL_RETURN_IF_ERROR(key.status());
+  if (*key == nullptr) {
     return absl::InvalidArgumentError(
         "Unsupported PRF key when parsing PrfBasedKeyDerivationKey.");
-  }
-  if (!key.ok()) {
-    return key.status();
   }
 
   const PrfKey* prf_key = DynamicCast<const PrfKey*>(key->get());

@@ -31,7 +31,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_mode.h"
@@ -45,9 +44,7 @@
 #include "tink/keyset_handle.h"
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key.h"
-#include "tink/mac/aes_cmac_key_manager.h"
 #include "tink/mac/aes_cmac_parameters.h"
-#include "tink/mac/hmac_key_manager.h"
 #include "tink/mac/hmac_parameters.h"
 #include "tink/mac/internal/aes_cmac_test_vectors.h"
 #include "tink/mac/internal/hmac_test_vectors.h"
@@ -84,17 +81,6 @@ TEST(Mac2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<ChunkedMac>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedMac>(),
               IsOkAndHolds(PrimitiveMode::kPreferFull));
-}
-
-TEST(Mac2026Test, KeyManagers) {
-  Configuration config;
-  ASSERT_THAT(AddMac2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(AesCmacKeyManager().get_key_type()), IsOk());
-  EXPECT_THAT((*store)->Get(HmacKeyManager().get_key_type()), IsOk());
 }
 
 using Mac2026KeyTypesTest = TestWithParam<KeyTemplate>;

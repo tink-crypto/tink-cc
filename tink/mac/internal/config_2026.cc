@@ -29,11 +29,9 @@
 #include "tink/internal/serialization_registry.h"
 #include "tink/mac.h"
 #include "tink/mac/aes_cmac_key.h"
-#include "tink/mac/aes_cmac_key_manager.h"
 #include "tink/mac/aes_cmac_parameters.h"
 #include "tink/mac/aes_cmac_proto_serialization.h"
 #include "tink/mac/hmac_key.h"
-#include "tink/mac/hmac_key_manager.h"
 #include "tink/mac/hmac_proto_serialization.h"
 #include "tink/mac/internal/aes_cmac_proto_serialization_impl.h"
 #include "tink/mac/internal/chunked_mac_wrapper.h"
@@ -98,19 +96,12 @@ absl::Status AddMac2026(Configuration& config) {
     return status;
   }
 
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesCmacKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   ABSL_RETURN_IF_ERROR((ConfigurationImpl::AddPrimitiveGetter<Mac, AesCmacKey>(
       CreateAesCmacPrimitive, config)));
   ABSL_RETURN_IF_ERROR(
       (ConfigurationImpl::AddPrimitiveGetter<ChunkedMac, AesCmacKey>(
           CreateAesCmacChunkedPrimitive, config)));
 
-  ABSL_RETURN_IF_ERROR(ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<HmacKeyManager>(), config));
   ABSL_RETURN_IF_ERROR((ConfigurationImpl::AddPrimitiveGetter<Mac, HmacKey>(
       subtle::CreateHmacMac, config)));
   return ConfigurationImpl::AddPrimitiveGetter<ChunkedMac, HmacKey>(

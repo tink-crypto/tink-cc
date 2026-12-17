@@ -30,7 +30,6 @@
 #include "tink/parameters.h"
 #include "tink/rtti.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -43,7 +42,6 @@ using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::crypto::tink::test::EqualsSecretData;
 using ::crypto::tink::test::HexDecodeOrDie;
-using ::crypto::tink::util::SecretDataFromStringView;
 using ::testing::Eq;
 using ::testing::IsFalse;
 using ::testing::IsNull;
@@ -260,14 +258,10 @@ TEST(UtilTest, ParseBigIntToFixedLengthSuccessesWithZeros) {
 }
 
 TEST(UtilTest, ParseBigIntToFixedLengthSuccesses) {
-  SecretData padded_data =
-      SecretDataFromStringView(HexDecodeOrDie("000011223344"));
-  absl::string_view padded_data_view =
-      util::SecretDataAsStringView(padded_data);
-  SecretData non_padded_data =
-      SecretDataFromStringView(HexDecodeOrDie("11223344"));
-  absl::string_view non_padded_data_view =
-      util::SecretDataAsStringView(non_padded_data);
+  SecretData padded_data(HexDecodeOrDie("000011223344"));
+  absl::string_view padded_data_view = padded_data.AsStringView();
+  SecretData non_padded_data(HexDecodeOrDie("11223344"));
+  absl::string_view non_padded_data_view = non_padded_data.AsStringView();
 
   EXPECT_THAT(ParseBigIntToFixedLength(non_padded_data_view, 4),
               absl_testing::IsOkAndHolds(EqualsSecretData(non_padded_data)));

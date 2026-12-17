@@ -244,7 +244,6 @@ tink_cc_test(
     tink::core::parameters
     tink::core::rtti
     tink::core::secret_data
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

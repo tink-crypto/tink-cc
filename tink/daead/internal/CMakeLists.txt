@@ -101,7 +101,6 @@ tink_cc_library(
     tink::core::configuration
     tink::core::deterministic_aead
     tink::daead::aes_siv_key
-    tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::daead::aes_siv_proto_serialization
     tink::daead::deterministic_aead_wrapper
@@ -133,12 +132,10 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::parameters
     tink::daead::aes_siv_key
-    tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::daead::deterministic_aead_key_templates
     tink::internal::configuration_impl
     tink::internal::key_gen_configuration_impl
-    tink::internal::key_type_info_store
     tink::internal::keyset_wrapper_store
     tink::internal::mutable_serialization_registry
     tink::internal::primitive_mode

@@ -26,7 +26,6 @@
 #include "absl/status/statusor.h"
 #include "tink/configuration.h"
 #include "tink/daead/aes_siv_key.h"
-#include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/deterministic_aead_key_templates.h"
 #include "tink/daead/internal/aes_siv_test_vectors.h"
@@ -35,7 +34,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
 #include "tink/internal/key_gen_configuration_impl.h"
-#include "tink/internal/key_type_info_store.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
 #include "tink/internal/primitive_mode.h"
@@ -71,16 +69,6 @@ TEST(DeterministicAead2026Test, PrimitiveWrapper) {
   EXPECT_THAT((*store)->Get<DeterministicAead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<DeterministicAead>(),
               IsOkAndHolds(PrimitiveMode::kPreferFull));
-}
-
-TEST(DeterministicAead2026Test, KeyManager) {
-  Configuration config;
-  ASSERT_THAT(AddDeterministicAead2026(config), IsOk());
-  absl::StatusOr<const KeyTypeInfoStore*> store =
-      ConfigurationImpl::GetKeyTypeInfoStore(config);
-  ASSERT_THAT(store, IsOk());
-
-  EXPECT_THAT((*store)->Get(AesSivKeyManager().get_key_type()), IsOk());
 }
 
 TEST(DeterministicAead2026Test, GetPrimitive) {
@@ -236,11 +224,10 @@ TEST_P(DeterministicAead2026InvalidKeySizeTest,
 
 INSTANTIATE_TEST_SUITE_P(
     InvalidKeySizes, DeterministicAead2026InvalidKeySizeTest,
-    ::testing::Values(
-        InvalidKeySizeTestCase{/*test_name=*/"AesSiv32",
-                               /*key_size_in_bytes=*/32},
-        InvalidKeySizeTestCase{/*test_name=*/"AesSiv48",
-                               /*key_size_in_bytes=*/48}),
+    ::testing::Values(InvalidKeySizeTestCase{/*test_name=*/"AesSiv32",
+                                             /*key_size_in_bytes=*/32},
+                      InvalidKeySizeTestCase{/*test_name=*/"AesSiv48",
+                                             /*key_size_in_bytes=*/48}),
     [](const ::testing::TestParamInfo<InvalidKeySizeTestCase>& info) {
       return info.param.test_name;
     });
@@ -253,10 +240,9 @@ TEST(DeterministicAead2026Test, CreateKey) {
       GetAesSivTestVector(/*key_size_in_bytes=*/64,
                           AesSivParameters::Variant::kTink)
           .key;
-  absl::StatusOr<std::unique_ptr<Key>> key =
-      KeyGenConfigurationImpl::CreateKey(expected_key.GetParameters(),
-                                         expected_key.GetIdRequirement(),
-                                         key_gen_config);
+  absl::StatusOr<std::unique_ptr<Key>> key = KeyGenConfigurationImpl::CreateKey(
+      expected_key.GetParameters(), expected_key.GetIdRequirement(),
+      key_gen_config);
   ASSERT_THAT(key, IsOk());
   EXPECT_EQ((*key)->GetParameters(), expected_key.GetParameters());
   EXPECT_EQ((*key)->GetIdRequirement(), expected_key.GetIdRequirement());

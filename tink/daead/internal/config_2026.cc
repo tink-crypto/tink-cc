@@ -24,7 +24,6 @@
 #include "absl/strings/str_cat.h"
 #include "tink/configuration.h"
 #include "tink/daead/aes_siv_key.h"
-#include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/aes_siv_proto_serialization.h"
 #include "tink/daead/deterministic_aead_wrapper.h"
@@ -70,11 +69,6 @@ absl::Status AddDeterministicAead2026(Configuration& config) {
     return status;
   }
 
-  status = ConfigurationImpl::AddKeyTypeManager(
-      std::make_unique<AesSivKeyManager>(), config);
-  if (!status.ok()) {
-    return status;
-  }
   return ConfigurationImpl::AddPrimitiveGetter<DeterministicAead, AesSivKey>(
       CreateAesSivPrimitive, config);
 }

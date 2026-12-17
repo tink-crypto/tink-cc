@@ -458,7 +458,6 @@ tink_cc_test(
     tink::aead::aes_gcm_key_manager
     tink::daead::aes_siv_key_manager
     tink::daead::subtle::aead_or_daead
-    tink::util::secret_data
     tink::util::test_util
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto

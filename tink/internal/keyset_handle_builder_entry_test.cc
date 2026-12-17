@@ -660,7 +660,7 @@ TEST(CreateKeysetKeyCustomConfigTest,
   entry.SetStatus(KeyStatus::kEnabled);
   entry.SetFixedId(123);
 
-  // Config has parser + KeyTypeManager, but no key creator (kUnimplemented).
+  // Config has parser + KeyTypeManager, but no key creator.
   KeyGenConfiguration config_with_parser;
   absl::StatusOr<SerializationRegistry*> registry =
       internal::KeyGenConfigurationImpl::GetSerializationRegistry(
@@ -683,7 +683,7 @@ TEST(CreateKeysetKeyCustomConfigTest,
   EXPECT_THAT((*key_with_parser)->key_data().type_url(),
               Eq(kTestOnlyKeyTypeUrl));
 
-  // Config has only KeyTypeManager and no parameters parser (kNotFound).
+  // Config has only KeyTypeManager and no parameters parser.
   KeyGenConfiguration config_without_parser;
   ASSERT_THAT(
       internal::KeyGenConfigurationImpl::AddKeyTypeManager(
@@ -769,6 +769,203 @@ TEST(CreateKeysetKeyCustomConfigTest,
 
   EXPECT_THAT(entry.CreateKeysetKey(/*id=*/123, config).status(),
               StatusIs(absl::StatusCode::kInternal, "key creator failure"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromParametersPropagatesConfigSerializerNotFound) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  ParametersEntry entry(std::make_unique<TestOnlyParameters>(*params));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  ParametersSerializerImpl<TestOnlyParameters, ProtoParametersSerialization>
+      failing_serializer(
+          kTestOnlyKeyTypeUrl,
+          [](const TestOnlyParameters&)
+              -> absl::StatusOr<ProtoParametersSerialization> {
+            return absl::NotFoundError("config serializer not found");
+          });
+  KeyGenConfiguration config;
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterParametersSerializer(&failing_serializer),
+              IsOk());
+
+  EXPECT_THAT(
+      entry.CreateKeysetKey(/*id=*/123, config).status(),
+      StatusIs(absl::StatusCode::kNotFound, "config serializer not found"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromParametersPropagatesGlobalSerializerNotFound) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+
+  ParametersEntry entry(std::make_unique<TestOnlyParameters>(*params));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  ParametersSerializerImpl<TestOnlyParameters, ProtoParametersSerialization>
+      failing_serializer(
+          kTestOnlyKeyTypeUrl,
+          [](const TestOnlyParameters&)
+              -> absl::StatusOr<ProtoParametersSerialization> {
+            return absl::NotFoundError("global serializer not found");
+          });
+  ASSERT_THAT(MutableSerializationRegistry::GlobalInstance()
+                  .RegisterParametersSerializer(&failing_serializer),
+              IsOk());
+
+  KeyGenConfiguration config;
+  absl::Status status = entry.CreateKeysetKey(/*id=*/123, config).status();
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  EXPECT_THAT(status, StatusIs(absl::StatusCode::kNotFound,
+                               "global serializer not found"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromKeyPropagatesConfigSerializerNotFound) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  ASSERT_THAT(RegisterTestOnlyProtoSerialization(), IsOk());
+
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(32), /*id_requirement=*/123,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  KeyEntry entry(std::make_unique<TestOnlySymmetricKey>(*key));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeySerializerImpl<TestOnlySymmetricKey, ProtoKeySerialization>
+      failing_serializer(
+          +[](const TestOnlySymmetricKey&, absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<ProtoKeySerialization> {
+            return absl::NotFoundError("config key serializer not found");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeySerializer(&failing_serializer), IsOk());
+
+  EXPECT_THAT(
+      entry.CreateKeysetKey(/*id=*/123, config).status(),
+      StatusIs(absl::StatusCode::kNotFound, "config key serializer not found"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromKeyPropagatesGlobalSerializerNotFound) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  absl::StatusOr<TestOnlyParameters> params =
+      TestOnlyParameters::Create(TestOnlyParameters::Variant::kTink);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<TestOnlySymmetricKey> key = TestOnlySymmetricKey::Create(
+      *params, RestrictedData(32), /*id_requirement=*/123,
+      GetPartialKeyAccess());
+  ASSERT_THAT(key, IsOk());
+
+  KeyEntry entry(std::make_unique<TestOnlySymmetricKey>(*key));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeySerializerImpl<TestOnlySymmetricKey, ProtoKeySerialization>
+      failing_serializer(
+          +[](const TestOnlySymmetricKey&, absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<ProtoKeySerialization> {
+            return absl::NotFoundError("global key serializer not found");
+          });
+  ASSERT_THAT(
+      MutableSerializationRegistry::GlobalInstance().RegisterKeySerializer(
+          &failing_serializer),
+      IsOk());
+
+  KeyGenConfiguration config;
+  absl::Status status = entry.CreateKeysetKey(/*id=*/123, config).status();
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  EXPECT_THAT(status, StatusIs(absl::StatusCode::kNotFound,
+                               "global key serializer not found"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromLegacyProtoParametersPropagatesParseNotFound) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters();
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  ParametersParserImpl<ProtoParametersSerialization, TestOnlyParameters>
+      failing_parser(
+          kTestOnlyKeyTypeUrl,
+          [](const ProtoParametersSerialization&)
+              -> absl::StatusOr<TestOnlyParameters> {
+            return absl::NotFoundError("config parameters parser not found");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterParametersParser(&failing_parser), IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(entry.CreateKeysetKey(/*id=*/123, config).status(),
+              StatusIs(absl::StatusCode::kNotFound,
+                       "config parameters parser not found"));
+}
+
+TEST(CreateKeysetKeyCustomConfigTest,
+     CreateKeysetKeyFromLegacyProtoParametersPropagatesKeyCreatorUnimpl) {
+  MutableSerializationRegistry::GlobalInstance().Reset();
+  absl::StatusOr<LegacyProtoParameters> parameters =
+      CreateLegacyProtoParameters();
+  ASSERT_THAT(parameters, IsOk());
+
+  ParametersEntry entry(std::make_unique<LegacyProtoParameters>(*parameters));
+  entry.SetStatus(KeyStatus::kEnabled);
+  entry.SetFixedId(123);
+
+  KeyGenConfiguration config;
+  absl::StatusOr<SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+              IsOk());
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&,
+             absl::optional<int>) -> absl::StatusOr<std::unique_ptr<Key>> {
+            return absl::UnimplementedError("key creator unimplemented");
+          },
+          config),
+      IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(
+      entry.CreateKeysetKey(/*id=*/123, config).status(),
+      StatusIs(absl::StatusCode::kUnimplemented, "key creator unimplemented"));
 }
 
 }  // namespace

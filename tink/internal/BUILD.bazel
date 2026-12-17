@@ -938,7 +938,6 @@ cc_library(
         ":mutable_serialization_registry",
         ":proto_key_serialization",
         ":proto_parameters_serialization",
-        ":serialization",
         ":serialization_registry",
         "//proto:tink_cc_proto",
         "//proto:tink_cc_tinkpb",

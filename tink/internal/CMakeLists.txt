@@ -930,7 +930,6 @@ tink_cc_library(
     tink::internal::mutable_serialization_registry
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
-    tink::internal::serialization
     tink::internal::serialization_registry
     absl::status
     absl::status_macros

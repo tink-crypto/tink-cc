@@ -1785,6 +1785,56 @@ TEST_F(KeysetHandleKeyClassTest,
               StatusIs(absl::StatusCode::kInternal, "key creator failure"));
 }
 
+TEST_F(KeysetHandleKeyClassTest,
+       GenerateNewFromKeyTemplatePropagatesParametersParseNotFound) {
+  internal::ParametersParserImpl<internal::ProtoParametersSerialization,
+                                 TestOnlyParameters>
+      failing_parser(
+          kTestOnlyKeyTypeUrl,
+          [](const internal::ProtoParametersSerialization&)
+              -> absl::StatusOr<TestOnlyParameters> {
+            return absl::NotFoundError("config parameters parser not found");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterParametersParser(&failing_parser), IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
+              StatusIs(absl::StatusCode::kNotFound,
+                       "config parameters parser not found"));
+}
+
+TEST_F(KeysetHandleKeyClassTest,
+       GenerateNewFromKeyTemplatePropagatesKeyCreatorUnimplemented) {
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT(
+      internal::RegisterTestOnlyProtoSerializationWithRegistry(**registry),
+      IsOk());
+  ASSERT_THAT(
+      internal::KeyGenConfigurationImpl::AddKeyCreator<TestOnlyParameters>(
+          [](const TestOnlyParameters&,
+             absl::optional<int>) -> absl::StatusOr<std::unique_ptr<Key>> {
+            return absl::UnimplementedError("key creator unimplemented");
+          },
+          config),
+      IsOk());
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+
+  EXPECT_THAT(
+      KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
+      StatusIs(absl::StatusCode::kUnimplemented, "key creator unimplemented"));
+}
+
 TEST_P(KeysetHandleKeyClassPrefixTest,
        GetPrimitiveWithBespokeConfigUsingPrimitiveGettersSucceeds) {
   TestOnlyParameters::Variant variant = GetParam();
@@ -2306,6 +2356,61 @@ TEST_F(KeysetHandleKeyClassTest,
                        "config public key serializer failure"));
 }
 
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandlePropagatesConfigSerializationNotFound) {
+  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder(*TestKeysetHandle::GetKeysetHandle(keyset)).Build();
+  ASSERT_THAT(handle, IsOk());
+
+  internal::KeySerializerImpl<internal::TestOnlyPublicKey,
+                              internal::ProtoKeySerialization>
+      failing_serializer(
+          +[](const internal::TestOnlyPublicKey&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<internal::ProtoKeySerialization> {
+            return absl::NotFoundError(
+                "config public key serializer not found");
+          });
+  KeyGenConfiguration config;
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeySerializer(&failing_serializer), IsOk());
+
+  EXPECT_THAT(handle->GetPublicKeysetHandle(config).status(),
+              StatusIs(absl::StatusCode::kNotFound,
+                       "config public key serializer not found"));
+}
+
+TEST_F(KeysetHandleKeyClassTest,
+       GetPublicKeysetHandlePropagatesGlobalSerializationNotFound) {
+  Keyset keyset = CreateTestOnlyPrivateMultiKeyset();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder(*TestKeysetHandle::GetKeysetHandle(keyset)).Build();
+  ASSERT_THAT(handle, IsOk());
+
+  internal::MutableSerializationRegistry::GlobalInstance().Reset();
+  internal::KeySerializerImpl<internal::TestOnlyPublicKey,
+                              internal::ProtoKeySerialization>
+      failing_serializer(
+          +[](const internal::TestOnlyPublicKey&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<internal::ProtoKeySerialization> {
+            return absl::NotFoundError(
+                "global public key serializer not found");
+          });
+  ASSERT_THAT(internal::MutableSerializationRegistry::GlobalInstance()
+                  .RegisterKeySerializer(&failing_serializer),
+              IsOk());
+
+  KeyGenConfiguration config;
+  absl::Status status = handle->GetPublicKeysetHandle(config).status();
+  internal::MutableSerializationRegistry::GlobalInstance().Reset();
+  EXPECT_THAT(status, StatusIs(absl::StatusCode::kNotFound,
+                               "global public key serializer not found"));
+}
+
 // A `PrivateKey` whose public key is a `LegacyProtoKey` (with no registered
 // key serializer), exercising the legacy fallback in `GetPublicKeysetHandle`.
 class FakePrivateKeyWithLegacyPublicKey final : public PrivateKey {
@@ -2665,6 +2770,31 @@ TEST_F(KeysetHandleLegacyTest, GenerateNewPropagatesConfigKeyParserError) {
   EXPECT_THAT(
       KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
       StatusIs(absl::StatusCode::kInternal, "config key parser failure"));
+}
+
+TEST_F(KeysetHandleLegacyTest, GenerateNewPropagatesConfigKeyParserNotFound) {
+  ASSERT_THAT(internal::RegisterTestOnlyProtoSerialization(), IsOk());
+
+  internal::KeyParserImpl<internal::ProtoKeySerialization, TestOnlySymmetricKey>
+      failing_parser(
+          kTestOnlyKeyTypeUrl,
+          +[](const internal::ProtoKeySerialization&,
+              absl::optional<SecretKeyAccessToken>)
+              -> absl::StatusOr<TestOnlySymmetricKey> {
+            return absl::NotFoundError("config key parser not found");
+          });
+  KeyGenConfiguration config;
+  ASSERT_THAT(internal::KeyGenConfigurationImpl::AddKeyTypeManager(
+                  std::make_unique<TestOnlyKeyTypeManager>(), config),
+              IsOk());
+  absl::StatusOr<internal::SerializationRegistry*> registry =
+      internal::KeyGenConfigurationImpl::GetSerializationRegistry(config);
+  ASSERT_THAT(registry, IsOk());
+  ASSERT_THAT((*registry)->RegisterKeyParser(&failing_parser), IsOk());
+
+  EXPECT_THAT(
+      KeysetHandle::GenerateNew(TestOnlyKeyTemplate(), config),
+      StatusIs(absl::StatusCode::kNotFound, "config key parser not found"));
 }
 
 TEST_F(KeysetHandleLegacyTest, GenerateNewWithGlobalRegistryConfig) {

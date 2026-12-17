@@ -42,7 +42,6 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -61,7 +60,6 @@ using ::crypto::tink::internal::TestOnlyAsymmetricParameters;
 using ::crypto::tink::internal::TestOnlyParameters;
 using ::crypto::tink::internal::TestOnlySymmetricKey;
 using ::crypto::tink::test::DummyAead;
-using ::crypto::tink::util::SecretDataAsStringView;
 using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::Not;
@@ -100,7 +98,7 @@ TEST_F(SerializeKeysetToProtoKeysetFormatTest, SerializeAndParseSingleKey) {
   ASSERT_THAT(serialization, IsOk());
 
   absl::StatusOr<KeysetHandle> parsed_handle = ParseKeysetFromProtoKeysetFormat(
-      SecretDataAsStringView(*serialization), InsecureSecretKeyAccess::Get());
+      serialization->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(1));
   ASSERT_THAT(*parsed_handle, SizeIs(1));
@@ -133,7 +131,7 @@ TEST_F(SerializeKeysetToProtoKeysetFormatTest, SerializeAndParseMultipleKeys) {
   ASSERT_THAT(serialization, IsOk());
 
   absl::StatusOr<KeysetHandle> parsed_handle = ParseKeysetFromProtoKeysetFormat(
-      SecretDataAsStringView(*serialization), InsecureSecretKeyAccess::Get());
+      serialization->AsStringView(), InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle, IsOk());
   ASSERT_THAT(*handle, SizeIs(3));
   ASSERT_THAT(*parsed_handle, SizeIs(3));
@@ -180,7 +178,7 @@ TEST_F(SerializeKeysetToProtoKeysetFormatTest, ParseNoAccessFails) {
 
   absl::StatusOr<KeysetHandle> parsed_handle =
       ParseKeysetWithoutSecretFromProtoKeysetFormat(
-          SecretDataAsStringView(*serialization));
+          serialization->AsStringView());
   ASSERT_THAT(parsed_handle, Not(IsOk()));
 }
 
@@ -266,12 +264,12 @@ TEST_F(SerializeKeysetToProtoKeysetFormatTest, SerializeAndParsePublicKey) {
   ASSERT_THAT(serialization2, IsOk());
 
   absl::StatusOr<KeysetHandle> parsed_handle1 =
-      ParseKeysetFromProtoKeysetFormat(SecretDataAsStringView(*serialization1),
+      ParseKeysetFromProtoKeysetFormat(serialization1->AsStringView(),
                                        InsecureSecretKeyAccess::Get());
   ASSERT_THAT(parsed_handle1, IsOk());
   absl::StatusOr<KeysetHandle> parsed_handle2 =
       ParseKeysetWithoutSecretFromProtoKeysetFormat(
-          SecretDataAsStringView(*serialization1));
+          serialization1->AsStringView());
   ASSERT_THAT(parsed_handle2, IsOk());
   absl::StatusOr<KeysetHandle> parsed_handle3 =
       ParseKeysetFromProtoKeysetFormat(*serialization2,

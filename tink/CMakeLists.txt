@@ -1212,7 +1212,6 @@ tink_cc_test(
     tink::internal::key_gen_configuration_impl
     tink::internal::serialization_registry
     tink::internal::testing::test_only_key
-    tink::util::secret_data
     tink::util::test_util
 )
 

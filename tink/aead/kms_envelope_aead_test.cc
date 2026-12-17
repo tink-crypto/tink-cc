@@ -139,8 +139,8 @@ TEST_F(KmsEnvelopeAeadTest, DecryptFailsWithInvalidCiphertextOrAad) {
       StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("too short")));
 
   // Ciphertext is smaller than the size of the key.
-  const int dek_encrypted_key_size = internal::LoadBigEndian32(
-      reinterpret_cast<const uint8_t*>(ciphertext.data()));
+  const int dek_encrypted_key_size =
+      internal::LoadBigEndian32(*internal::BigEndian32FromBytes(ciphertext));
   // We leave only key size and key truncated by one.
   EXPECT_THAT(
       (*aead)
@@ -183,8 +183,8 @@ TEST_F(KmsEnvelopeAeadTest, DekMaintainsCorrectKeyFormat) {
 
   // Recover DEK from ciphertext (see
   // https://developers.google.com/tink/wire-format#envelope_encryption).
-  auto enc_dek_size = internal::LoadBigEndian32(
-      reinterpret_cast<const uint8_t*>(ciphertext->data()));
+  auto enc_dek_size =
+      internal::LoadBigEndian32(*internal::BigEndian32FromBytes(*ciphertext));
   DummyAead remote_aead = DummyAead(kRemoteAeadName);
   absl::string_view encrypted_dek =
       absl::string_view(*ciphertext)
@@ -217,8 +217,8 @@ TEST_F(KmsEnvelopeAeadTest, MultipleEncryptionsProduceDifferentDeks) {
     absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(message, aad);
     ASSERT_THAT(ciphertext, IsOk());
 
-    auto enc_dek_size = internal::LoadBigEndian32(
-        reinterpret_cast<const uint8_t*>(ciphertext->data()));
+    auto enc_dek_size =
+        internal::LoadBigEndian32(*internal::BigEndian32FromBytes(*ciphertext));
     DummyAead remote_aead = DummyAead(kRemoteAeadName);
     absl::StatusOr<std::string> dek_proto_bytes = remote_aead.Decrypt(
         ciphertext->substr(kEncryptedDekPrefixSize, enc_dek_size),

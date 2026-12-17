@@ -1600,6 +1600,7 @@ tink_cc_library(
     output_prefix_util.h
   DEPS
     tink::internal::endian
+    absl::strings
     absl::string_view
 )
 
@@ -1760,6 +1761,8 @@ tink_cc_library(
   NAME endian
   SRCS
     endian.h
+  DEPS
+    absl::string_view
 )
 
 tink_cc_test(

@@ -1604,6 +1604,7 @@ cc_library(
     hdrs = ["output_prefix_util.h"],
     deps = [
         ":endian",
+        "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/strings:string_view",
     ],
 )
@@ -1797,6 +1798,7 @@ cc_test(
 cc_library(
     name = "endian",
     hdrs = ["endian.h"],
+    deps = ["@abseil-cpp//absl/strings:string_view"],
 )
 
 cc_test(
@@ -1804,6 +1806,7 @@ cc_test(
     srcs = ["endian_test.cc"],
     deps = [
         ":endian",
+        "@abseil-cpp//absl/strings:string_view",
         "@googletest//:gtest_main",
     ],
 )

@@ -850,6 +850,7 @@ tink_cc_test(
     tink::signature::failing_signature
     tink::signature::public_key_verify_wrapper
     GTest::gmock
+    absl::core_headers
     absl::flat_hash_map
     absl::absl_check
     absl::status

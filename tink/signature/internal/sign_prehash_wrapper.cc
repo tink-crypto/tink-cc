@@ -50,10 +50,11 @@ absl::Status Validate(PrimitiveSet<SignPrehash>* prehash_sign_set) {
   }
 
   for (const auto& primitive : prehash_sign_set->get_all()) {
-    if (!primitive->has_primitive()) {
+    if (!primitive->has_primitive() && !primitive->has_full_primitive()) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
-          "prehash_sign_set contains an entry without a primitive");
+          "prehash_sign_set contains an entry without a primitive or "
+          "full_primitive");
     }
     if (primitive->get_output_prefix_type() == OutputPrefixType::RAW) {
       return absl::Status(
@@ -107,6 +108,10 @@ absl::StatusOr<std::string> PrehashSignSetWrapper::Sign(
     return absl::Status(
         absl::StatusCode::kNotFound,
         "Could not find prehash signing key that matches prehash key id.");
+  }
+
+  if (primitive->has_full_primitive()) {
+    return primitive->get_full_primitive().Sign(prehash);
   }
 
   prehash = prehash.substr(kPrehashPrefixSize);

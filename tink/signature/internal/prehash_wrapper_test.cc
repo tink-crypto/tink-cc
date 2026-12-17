@@ -16,6 +16,7 @@
 
 #include "tink/signature/internal/prehash_wrapper.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -240,6 +241,129 @@ TEST(PrehashWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
 
   EXPECT_THAT(PrehashWrapper().Wrap(std::move(prehash_set)).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+class FailingPrehash : public Prehash {
+ public:
+  absl::StatusOr<std::string> Compute(
+      absl::string_view /*data*/) const override {
+    return absl::InternalError("FailingPrehash");
+  }
+};
+
+class FullPrehash : public Prehash {
+ public:
+  absl::StatusOr<std::string> Compute(absl::string_view data) const override {
+    return absl::StrCat("full:", data);
+  }
+};
+
+KeysetInfo::KeyInfo PopulateKeyInfo(uint32_t key_id,
+                                    OutputPrefixType output_prefix_type) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(output_prefix_type);
+  key_info.set_key_id(key_id);
+  key_info.set_status(KeyStatusType::ENABLED);
+  return key_info;
+}
+
+TEST(PrehashWrapperTest, WrapWithRawFullPrimitiveFails) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullPrehash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::RAW));
+  absl::StatusOr<PrimitiveSet<Prehash>> prehash_set = std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  EXPECT_THAT(PrehashWrapper()
+                  .Wrap(std::make_unique<PrimitiveSet<Prehash>>(
+                      *std::move(prehash_set)))
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PrehashWrapperTest, WrapFailsWhenPrimaryFullPrimitiveIsMissing) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullPrehash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<Prehash>> built_set = std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(built_set));
+  prehash_set->get_all()[0]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(PrehashWrapper().Wrap(std::move(prehash_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PrehashWrapperTest, WrapFailsWhenNonPrimaryEntryHasNoPrimitive) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimaryPrimitive(std::make_unique<ReverseHash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::TINK));
+  builder.AddPrimitive(/*primitive=*/nullptr, std::make_unique<FullPrehash>(),
+                       PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  absl::StatusOr<PrimitiveSet<Prehash>> built_set = std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(built_set));
+  prehash_set->get_all_in_keyset_order()[1]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(PrehashWrapper().Wrap(std::move(prehash_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PrehashWrapperTest, WrapWithOnlyFullPrimitive) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullPrehash>(),
+                              PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  absl::StatusOr<PrimitiveSet<Prehash>> prehash_set = std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Prehash>> prehash = PrehashWrapper().Wrap(
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+  EXPECT_THAT((*prehash)->Compute("abcde"), IsOkAndHolds("full:abcde"));
+  EXPECT_THAT((*prehash)->Compute(""), IsOkAndHolds("full:"));
+}
+
+TEST(PrehashWrapperTest, FullPrimitiveTakesPrecedenceOverLegacyPrimitive) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimitive(
+      std::make_unique<ReverseHash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(std::make_unique<FailingPrehash>(),
+                              std::make_unique<FullPrehash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<Prehash>> prehash_set = std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Prehash>> prehash = PrehashWrapper().Wrap(
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+  EXPECT_THAT((*prehash)->Compute("abcde"), IsOkAndHolds("full:abcde"));
+}
+
+TEST(PrehashWrapperTest, LegacyPrimaryWithFullNonPrimaryUsesLegacyPath) {
+  PrimitiveSet<Prehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(std::make_unique<ReverseHash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<Prehash>> prehash_set = std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Prehash>> prehash = PrehashWrapper().Wrap(
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+  EXPECT_THAT(
+      (*prehash)->Compute("abcde"),
+      IsOkAndHolds(absl::StrCat(HexDecodeOrDie("ff00000315"), "edcba")));
 }
 
 }  // namespace

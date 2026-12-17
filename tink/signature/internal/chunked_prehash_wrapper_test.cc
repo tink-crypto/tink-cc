@@ -16,6 +16,7 @@
 
 #include "tink/signature/internal/chunked_prehash_wrapper.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -286,6 +287,177 @@ TEST(ChunkedPrehashWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
 
   EXPECT_THAT(ChunkedPrehashWrapper().Wrap(std::move(prehash_set)).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+class FailingChunkedPrehash : public ChunkedPrehash {
+ public:
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> CreateComputation()
+      const override {
+    return absl::InternalError("FailingChunkedPrehash");
+  }
+};
+
+class FullChunkedPrehashComputation : public ChunkedPrehashComputation {
+ public:
+  absl::Status Update(absl::string_view data) override {
+    absl::StrAppend(&data_, data);
+    return absl::OkStatus();
+  }
+
+  absl::StatusOr<std::string> GetPrehash() override {
+    return absl::StrCat("full:", data_);
+  }
+
+ private:
+  std::string data_;
+};
+
+class FullChunkedPrehash : public ChunkedPrehash {
+ public:
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> CreateComputation()
+      const override {
+    return std::make_unique<FullChunkedPrehashComputation>();
+  }
+};
+
+KeysetInfo::KeyInfo PopulateKeyInfo(uint32_t key_id,
+                                    OutputPrefixType output_prefix_type) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(output_prefix_type);
+  key_info.set_key_id(key_id);
+  key_info.set_status(KeyStatusType::ENABLED);
+  return key_info;
+}
+
+TEST(ChunkedPrehashWrapperTest, WrapWithRawFullPrimitiveFails) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullChunkedPrehash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::RAW));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> prehash_set =
+      std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  EXPECT_THAT(
+      ChunkedPrehashWrapper()
+          .Wrap(std::make_unique<PrimitiveSet<ChunkedPrehash>>(
+              *std::move(prehash_set)))
+          .status(),
+      StatusIs(
+          absl::StatusCode::kInvalidArgument,
+          HasSubstr(
+              "Chunked prehash primitive does not allow raw output prefixes")));
+}
+
+TEST(ChunkedPrehashWrapperTest, WrapFailsWhenPrimaryFullPrimitiveIsMissing) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullChunkedPrehash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<ChunkedPrehash>>(*std::move(built_set));
+  prehash_set->get_all()[0]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(ChunkedPrehashWrapper().Wrap(std::move(prehash_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(ChunkedPrehashWrapperTest, WrapFailsWhenNonPrimaryEntryHasNoPrimitive) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(std::make_unique<ReverseChunkedHash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::TINK));
+  builder.AddPrimitive(/*primitive=*/nullptr,
+                       std::make_unique<FullChunkedPrehash>(),
+                       PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<ChunkedPrehash>>(*std::move(built_set));
+  prehash_set->get_all_in_keyset_order()[1]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(ChunkedPrehashWrapper().Wrap(std::move(prehash_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(ChunkedPrehashWrapperTest, WrapWithOnlyFullPrimitive) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullChunkedPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullChunkedPrehash>(),
+                              PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> prehash_set =
+      std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehash>> prehash =
+      ChunkedPrehashWrapper().Wrap(
+          std::make_unique<PrimitiveSet<ChunkedPrehash>>(
+              *std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> computation =
+      (*prehash)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("ab"), IsOk());
+  ASSERT_THAT((*computation)->Update("cde"), IsOk());
+  EXPECT_THAT((*computation)->GetPrehash(), IsOkAndHolds("full:abcde"));
+}
+
+TEST(ChunkedPrehashWrapperTest, FullPrimitiveTakesPrecedenceOverLegacy) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimitive(
+      std::make_unique<ReverseChunkedHash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(std::make_unique<FailingChunkedPrehash>(),
+                              std::make_unique<FullChunkedPrehash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> prehash_set =
+      std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehash>> prehash =
+      ChunkedPrehashWrapper().Wrap(
+          std::make_unique<PrimitiveSet<ChunkedPrehash>>(
+              *std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> computation =
+      (*prehash)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("abcde"), IsOk());
+  EXPECT_THAT((*computation)->GetPrehash(), IsOkAndHolds("full:abcde"));
+}
+
+TEST(ChunkedPrehashWrapperTest, LegacyPrimaryWithFullNonPrimaryUsesLegacyPath) {
+  PrimitiveSet<ChunkedPrehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullChunkedPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimaryPrimitive(std::make_unique<ReverseChunkedHash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<ChunkedPrehash>> prehash_set =
+      std::move(builder).Build();
+  ASSERT_THAT(prehash_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehash>> prehash =
+      ChunkedPrehashWrapper().Wrap(
+          std::make_unique<PrimitiveSet<ChunkedPrehash>>(
+              *std::move(prehash_set)));
+  ASSERT_THAT(prehash, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> computation =
+      (*prehash)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  ASSERT_THAT((*computation)->Update("abcde"), IsOk());
+  EXPECT_THAT(
+      (*computation)->GetPrehash(),
+      IsOkAndHolds(absl::StrCat(HexDecodeOrDie("ff00000315"), "edcba")));
 }
 
 }  // namespace

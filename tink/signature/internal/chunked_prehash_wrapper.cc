@@ -88,9 +88,10 @@ absl::Status Validate(PrimitiveSet<ChunkedPrehash>* prehash_set) {
                         "prehash_set must have a primary");
   }
   for (const auto& primitive : prehash_set->get_all()) {
-    if (!primitive->has_primitive()) {
+    if (!primitive->has_primitive() && !primitive->has_full_primitive()) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "prehash_set contains an entry without a primitive");
+                          "prehash_set contains an entry without a primitive "
+                          "or full_primitive");
     }
     if (primitive->get_output_prefix_type() == OutputPrefixType::RAW) {
       return absl::Status(
@@ -120,6 +121,9 @@ absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>>
 ChunkedPrehashSetWrapper::CreateComputation() const {
   const PrimitiveSet<ChunkedPrehash>::Entry<ChunkedPrehash>* primary =
       prehash_set_->get_primary();
+  if (primary->has_full_primitive()) {
+    return primary->get_full_primitive().CreateComputation();
+  }
   absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> computation =
       primary->get_primitive().CreateComputation();
   if (!computation.ok()) {

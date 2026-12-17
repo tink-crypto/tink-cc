@@ -455,6 +455,153 @@ TEST(SignPrehashWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+class FailingSignPrehash : public SignPrehash {
+ public:
+  absl::StatusOr<std::string> Sign(
+      absl::string_view /*prehash*/) const override {
+    return absl::InternalError("FailingSignPrehash");
+  }
+};
+
+class FullEchoSignPrehash : public SignPrehash {
+ public:
+  absl::StatusOr<std::string> Sign(absl::string_view prehash) const override {
+    return absl::StrCat("full:", prehash);
+  }
+};
+
+KeysetInfo::KeyInfo PopulateKeyInfo(uint32_t key_id,
+                                    OutputPrefixType output_prefix_type) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_output_prefix_type(output_prefix_type);
+  key_info.set_key_id(key_id);
+  key_info.set_status(KeyStatusType::ENABLED);
+  return key_info;
+}
+
+TEST(SignPrehashWrapperTest, WrapWithRawFullPrimitiveFails) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullEchoSignPrehash>(),
+                              PopulateKeyInfo(0x7b, OutputPrefixType::RAW));
+  absl::StatusOr<PrimitiveSet<SignPrehash>> sign_set =
+      std::move(builder).Build();
+  ASSERT_THAT(sign_set, IsOk());
+
+  EXPECT_THAT(SignPrehashWrapper()
+                  .Wrap(std::make_unique<PrimitiveSet<SignPrehash>>(
+                      *std::move(sign_set)))
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(SignPrehashWrapperTest, WrapFailsWhenPrimaryFullPrimitiveIsMissing) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullEchoSignPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  absl::StatusOr<PrimitiveSet<SignPrehash>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto sign_set =
+      std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(built_set));
+  sign_set->get_all()[0]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(SignPrehashWrapper().Wrap(std::move(sign_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(SignPrehashWrapperTest, WrapFailsWhenNonPrimaryEntryHasNoPrimitive) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  builder.AddPrimaryPrimitive(
+      std::make_unique<ReverseSign>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimitive(/*primitive=*/nullptr,
+                       std::make_unique<FullEchoSignPrehash>(),
+                       PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<SignPrehash>> built_set =
+      std::move(builder).Build();
+  ASSERT_THAT(built_set, IsOk());
+  auto sign_set =
+      std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(built_set));
+  sign_set->get_all_in_keyset_order()[1]->ReleaseFullPrimitive();
+
+  EXPECT_THAT(SignPrehashWrapper().Wrap(std::move(sign_set)).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(SignPrehashWrapperTest, WrapWithOnlyFullPrimitives) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullEchoSignPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimitive(/*primitive=*/nullptr,
+                       std::make_unique<FullEchoSignPrehash>(),
+                       PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  builder.AddPrimaryPrimitive(/*primitive=*/nullptr,
+                              std::make_unique<FullEchoSignPrehash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<SignPrehash>> sign_set =
+      std::move(builder).Build();
+  ASSERT_THAT(sign_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<SignPrehash>> signer =
+      SignPrehashWrapper().Wrap(
+          std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(sign_set)));
+  ASSERT_THAT(signer, IsOk());
+
+  std::string tink_prehash = absl::StrCat(HexDecodeOrDie("ff00000315"), "abcde");
+  EXPECT_THAT((*signer)->Sign(tink_prehash),
+              IsOkAndHolds(absl::StrCat("full:", tink_prehash)));
+
+  std::string legacy_prehash =
+      absl::StrCat(HexDecodeOrDie("ff000001c8"), "abcde");
+  EXPECT_THAT((*signer)->Sign(legacy_prehash),
+              IsOkAndHolds(absl::StrCat("full:", legacy_prehash)));
+
+  std::string id_req_prehash = HexDecodeOrDie("ff0000007b");
+  EXPECT_THAT((*signer)->Sign(id_req_prehash),
+              IsOkAndHolds(absl::StrCat("full:", id_req_prehash)));
+
+  EXPECT_THAT((*signer)->Sign(absl::StrCat(HexDecodeOrDie("0100000315"), "a")),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*signer)->Sign(absl::StrCat(HexDecodeOrDie("ffdeadbeef"), "a")),
+              StatusIs(absl::StatusCode::kNotFound));
+}
+
+TEST(SignPrehashWrapperTest, FullPrimitivePrecedenceAndMixedKeyset) {
+  PrimitiveSet<SignPrehash>::Builder builder;
+  builder.AddPrimitive(
+      /*primitive=*/nullptr, std::make_unique<FullEchoSignPrehash>(),
+      PopulateKeyInfo(0x7b, OutputPrefixType::WITH_ID_REQUIREMENT));
+  builder.AddPrimitive(std::make_unique<ReverseSign>(),
+                       PopulateKeyInfo(0x1c8, OutputPrefixType::LEGACY));
+  builder.AddPrimaryPrimitive(std::make_unique<FailingSignPrehash>(),
+                              std::make_unique<FullEchoSignPrehash>(),
+                              PopulateKeyInfo(0x315, OutputPrefixType::TINK));
+  absl::StatusOr<PrimitiveSet<SignPrehash>> sign_set =
+      std::move(builder).Build();
+  ASSERT_THAT(sign_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<SignPrehash>> signer =
+      SignPrehashWrapper().Wrap(
+          std::make_unique<PrimitiveSet<SignPrehash>>(*std::move(sign_set)));
+  ASSERT_THAT(signer, IsOk());
+
+  std::string tink_prehash = absl::StrCat(HexDecodeOrDie("ff00000315"), "abcde");
+  EXPECT_THAT((*signer)->Sign(tink_prehash),
+              IsOkAndHolds(absl::StrCat("full:", tink_prehash)));
+
+  EXPECT_THAT(
+      (*signer)->Sign(absl::StrCat(HexDecodeOrDie("ff000001c8"), "abcde")),
+      IsOkAndHolds(absl::StrCat(HexDecodeOrDie("00000001c8"), "edcba")));
+
+  std::string id_req_prehash =
+      absl::StrCat(HexDecodeOrDie("ff0000007b"), "abcde");
+  EXPECT_THAT((*signer)->Sign(id_req_prehash),
+              IsOkAndHolds(absl::StrCat("full:", id_req_prehash)));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

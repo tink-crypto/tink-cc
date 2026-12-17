@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/crypto_format.h"
@@ -47,9 +48,10 @@ absl::Status Validate(PrimitiveSet<Prehash>* prehash_set) {
                         "prehash_set must have a primary");
   }
   for (const auto& primitive : prehash_set->get_all()) {
-    if (!primitive->has_primitive()) {
+    if (!primitive->has_primitive() && !primitive->has_full_primitive()) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "prehash_set contains an entry without a primitive");
+                          "prehash_set contains an entry without a primitive "
+                          "or full_primitive");
     }
     if (primitive->get_output_prefix_type() == OutputPrefixType::RAW) {
       return absl::Status(
@@ -81,6 +83,9 @@ absl::StatusOr<std::string> PrehashSetWrapper::Compute(
 
   const PrimitiveSet<Prehash>::Entry<Prehash>* primary =
       prehash_set_->get_primary();
+  if (primary->has_full_primitive()) {
+    return primary->get_full_primitive().Compute(data);
+  }
   std::string legacy_data;
   if (primary->get_output_prefix_type() == OutputPrefixType::LEGACY) {
     legacy_data = std::string(data);

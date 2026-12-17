@@ -263,6 +263,7 @@ tink_cc_test(
     tink::core::partial_key_access_token
     tink::core::registry
     tink::core::restricted_data
+    tink::core::secret_data
     tink::core::secret_key_access_token
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_parameters
@@ -321,7 +322,6 @@ tink_cc_test(
     tink::streamingaead::aes_gcm_hkdf_streaming_parameters
     tink::streamingaead::aes_gcm_hkdf_streaming_proto_serialization
     tink::subtle::common_enums
-    tink::util::secret_data
     tink::util::test_util
 )
 

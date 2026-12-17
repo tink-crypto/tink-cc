@@ -82,6 +82,7 @@
 #include "tink/prf/hmac_prf_proto_serialization.h"
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
@@ -104,7 +105,6 @@
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_parameters.h"
 #include "tink/streamingaead/aes_gcm_hkdf_streaming_proto_serialization.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -294,7 +294,7 @@ std::unique_ptr<EcdsaPrivateKey> CreateEcdsaPrivateKey(
   internal::EcKey key_pair =
       internal::NewEcKeyFromSeed(
           proto_curve_type,
-          util::SecretDataFromStringView(test::HexDecodeOrDie(secret_seed)))
+          SecretData(test::HexDecodeOrDie(secret_seed)))
           .value();
   EcPoint public_point(BigInteger(key_pair.pub_x), BigInteger(key_pair.pub_y));
   EcdsaPublicKey public_key =
@@ -309,7 +309,7 @@ std::unique_ptr<EcdsaPrivateKey> CreateEcdsaPrivateKey(
                              GetPartialKeyAccess())
           .value();
   RestrictedData private_key_bytes =
-      RestrictedData(util::SecretDataAsStringView(key_pair.priv),
+      RestrictedData(key_pair.priv.AsStringView(),
                      InsecureSecretKeyAccess::Get());
   return std::make_unique<EcdsaPrivateKey>(
       EcdsaPrivateKey::Create(public_key, private_key_bytes,
@@ -322,7 +322,7 @@ std::unique_ptr<Ed25519PrivateKey> CreateEd25519PrivateKey(
     std::optional<int> id_requirement) {
   std::unique_ptr<internal::Ed25519Key> key_pair =
       internal::NewEd25519Key(
-          util::SecretDataFromStringView(test::HexDecodeOrDie(secret_seed)))
+          SecretData(test::HexDecodeOrDie(secret_seed)))
           .value();
   Ed25519PublicKey public_key =
       Ed25519PublicKey::Create(Ed25519Parameters::Create(variant).value(),

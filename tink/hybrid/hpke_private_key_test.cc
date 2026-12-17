@@ -40,7 +40,7 @@
 #include "tink/private_key.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -405,11 +405,12 @@ TEST_P(HpkePrivateKeyTest, CreateNistPrivateKeyWithInvalidKeyLengthFails) {
                             test_case.id_requirement, GetPartialKeyAccess());
   ASSERT_THAT(public_key, IsOk());
 
-  internal::SecretBuffer private_key_input = util::internal::AsSecretBuffer(
-      key_pair_bytes->private_key_bytes.Get(InsecureSecretKeyAccess::Get()));
+  internal::SecretBuffer private_key_input =
+      key_pair_bytes->private_key_bytes.Get(InsecureSecretKeyAccess::Get())
+          .AsSecretBuffer();
   private_key_input.resize(private_key_input.size() + 1);
   RestrictedData expanded_private_key_bytes(
-      util::internal::AsSecretData(std::move(private_key_input)),
+      SecretData(std::move(private_key_input)),
       InsecureSecretKeyAccess::Get());
 
   EXPECT_THAT(HpkePrivateKey::Create(*public_key, expanded_private_key_bytes,

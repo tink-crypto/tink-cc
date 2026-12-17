@@ -33,7 +33,6 @@
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/internal/util.h"
 #include "tink/mac/internal/stateful_mac.h"
-#include "tink/util/secret_data.h"
 #include "tink/secret_data.h"
 
 namespace crypto {
@@ -94,7 +93,7 @@ absl::StatusOr<SecretData> StatefulCmacBoringSsl::FinalizeAsSecretData() {
     return absl::Status(absl::StatusCode::kInternal,
                         "CMAC finalization failed");
   }
-  return util::internal::AsSecretData(std::move(buf).substr(0, tag_size_));
+  return SecretData(std::move(buf).substr(0, tag_size_));
 }
 
 StatefulCmacBoringSslFactory::StatefulCmacBoringSslFactory(

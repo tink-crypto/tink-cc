@@ -67,11 +67,12 @@ tink_cc_library(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::experimental::pqcrypto::kem::ml_kem_public_key
     tink::internal::fips_utils
+    tink::internal::secret_buffer
     tink::kem::internal::raw_kem_encapsulate
     tink::subtle::subtle_util
-    tink::util::secret_data
     tink::util::status
     tink::util::statusor
 )

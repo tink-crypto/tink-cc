@@ -31,11 +31,12 @@
 #include "tink/experimental/pqcrypto/kem/ml_kem_public_key.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/secret_buffer.h"
 #include "tink/kem/internal/raw_kem_encapsulate.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/subtle_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 
@@ -107,7 +108,7 @@ absl::StatusOr<RawKemEncapsulation> MlKemRawEncapsulateBoringSsl::Encapsulate()
 
   return RawKemEncapsulation{
       std::move(ciphertext),
-      RestrictedData(util::internal::AsSecretData(std::move(shared_secret)),
+      RestrictedData(SecretData(std::move(shared_secret)),
                      InsecureSecretKeyAccess::Get()),
   };
 }

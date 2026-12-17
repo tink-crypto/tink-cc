@@ -62,7 +62,6 @@
 #include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/signature/rsa_ssa_pss_private_key.h"
 #include "tink/signature/rsa_ssa_pss_public_key.h"
-#include "tink/util/secret_data.h"
 
 ABSL_POINTERS_DEFAULT_NONNULL
 
@@ -323,8 +322,7 @@ absl::StatusOr<Ed25519PrivateKey> ParseEd25519PrivateKey(
   }
 
   // Convert SecretBuffer to SecretData.
-  SecretData raw_priv_key = crypto::tink::util::internal::AsSecretData(
-      std::move(raw_priv_key_buffer));
+  SecretData raw_priv_key(std::move(raw_priv_key_buffer));
 
   ABSL_ASSIGN_OR_RETURN(
       Ed25519PublicKey public_key,

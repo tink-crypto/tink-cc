@@ -36,7 +36,6 @@ cc_library(
         "//tink/signature:rsa_ssa_pss_private_key",
         "//tink/signature:rsa_ssa_pss_public_key",
         "//tink/signature/internal:ml_dsa_pem",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/status",

@@ -85,9 +85,8 @@ absl::StatusOr<KeyPair> GenerateKeyPair() {
 
   return KeyPair{
       public_key_bytes,
-      RestrictedData(
-          util::internal::AsSecretData(std::move(private_seed_bytes)),
-          InsecureSecretKeyAccess::Get()),
+      RestrictedData(SecretData(std::move(private_seed_bytes)),
+                     InsecureSecretKeyAccess::Get()),
   };
 }
 

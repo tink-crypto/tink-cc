@@ -766,9 +766,9 @@ tink_cc_test(
     tink::core::private_key
     tink::core::restricted_data
     tink::core::rtti
+    tink::core::secret_data
     tink::hybrid::internal::testing::hpke_test_vectors
     tink::internal::secret_buffer
-    tink::util::secret_data
     tink::util::test_util
 )
 

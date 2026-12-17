@@ -91,7 +91,7 @@ absl::StatusOr<SecretData> Hkdf::ComputeHkdf(HashType hash,
   if (!result.ok()) {
     return result;
   }
-  return util::internal::AsSecretData(std::move(out_key));
+  return SecretData(std::move(out_key));
 }
 
 absl::StatusOr<std::string> Hkdf::ComputeHkdf(HashType hash,
@@ -121,8 +121,8 @@ absl::StatusOr<SecretData> Hkdf::ComputeEciesHkdfSymmetricKey(
   internal::SafeMemCopy(ikm.data(), kem_bytes.data(), kem_bytes.size());
   internal::SafeMemCopy(ikm.data() + kem_bytes.size(), shared_secret.data(),
                         shared_secret.size());
-  return Hkdf::ComputeHkdf(hash, util::internal::AsSecretData(std::move(ikm)),
-                           salt, info, out_len);
+  return Hkdf::ComputeHkdf(hash, SecretData(std::move(ikm)), salt, info,
+                           out_len);
 }
 
 }  // namespace subtle

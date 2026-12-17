@@ -122,7 +122,7 @@ absl::StatusOr<RestrictedData> MlKemRawDecapsulateBoringSsl::Decapsulate(
         MLKEM768_CIPHERTEXT_BYTES, boringssl_private_key_.get());
   });
 
-  return RestrictedData(util::internal::AsSecretData(shared_secret),
+  return RestrictedData(SecretData(std::move(shared_secret)),
                         InsecureSecretKeyAccess::Get());
 }
 

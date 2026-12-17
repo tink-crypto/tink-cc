@@ -189,7 +189,7 @@ absl::StatusOr<SecretData> HpkeContextBoringSsl::Export(
       })) {
     return absl::Status(absl::StatusCode::kUnknown, "Unable to export secret.");
   }
-  return util::internal::AsSecretData(std::move(secret));
+  return SecretData(std::move(secret));
 }
 
 }  // namespace internal

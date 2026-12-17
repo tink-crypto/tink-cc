@@ -38,7 +38,6 @@ tink_cc_library(
     tink::signature::rsa_ssa_pss_private_key
     tink::signature::rsa_ssa_pss_public_key
     tink::signature::internal::ml_dsa_pem
-    tink::util::secret_data
 )
 
 tink_cc_test(

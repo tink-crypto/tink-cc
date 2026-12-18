@@ -34,7 +34,6 @@
 #include "tink/secret_data.h"
 #include "tink/subtle/prf/streaming_prf.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 
 namespace crypto {
@@ -102,7 +101,7 @@ class PrfFromStatefulMacFactoryTest : public ::testing::Test {
     absl::StatusOr<SecretData> finalize_result_secret_data =
         finalize_result.ok()
             ? static_cast<absl::StatusOr<SecretData>>(
-                  util::SecretDataFromStringView(*finalize_result))
+                  SecretData(*finalize_result))
             : static_cast<absl::StatusOr<SecretData>>(finalize_result.status());
     prf_ = CreatePrfFromStatefulMacFactory(
         std::make_unique<FakeStatefulMacFactory>(update_status,

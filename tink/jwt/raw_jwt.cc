@@ -170,6 +170,7 @@ absl::StatusOr<RawJwt> RawJwt::FromJson(std::optional<std::string> type_header,
   }
   if (ClaimIsNotAString(*proto, kJwtClaimIssuer) ||
       ClaimIsNotAString(*proto, kJwtClaimSubject) ||
+      ClaimIsNotAString(*proto, kJwtClaimJwtId) ||
       ClaimIsNotATimestamp(*proto, kJwtClaimExpiration) ||
       ClaimIsNotATimestamp(*proto, kJwtClaimNotBefore) ||
       ClaimIsNotATimestamp(*proto, kJwtClaimIssuedAt)) {
@@ -253,7 +254,7 @@ absl::StatusOr<std::vector<std::string>> RawJwt::GetAudiences() const {
     return absl::Status(absl::StatusCode::kNotFound, "No Audiences found");
   }
   Value list = it->second;
-  if (list.kind_case() != Value::kListValue) {
+  if (list.kind_case() == Value::kStringValue) {
     std::vector<std::string> audiences;
     audiences.push_back(list.string_value());
     return audiences;
@@ -525,6 +526,13 @@ RawJwtBuilder& RawJwtBuilder::SetAudiences(std::vector<std::string> audiences) {
     error_ = absl::Status(
         absl::StatusCode::kInvalidArgument,
         "SetAudiences() and SetAudience() must not be called together");
+    return *this;
+  }
+  if (audiences.empty()) {
+    if (!error_.has_value()) {
+      error_ = absl::Status(absl::StatusCode::kInvalidArgument,
+                            "audiences must not be empty");
+    }
     return *this;
   }
   auto fields = json_proto_.mutable_fields();

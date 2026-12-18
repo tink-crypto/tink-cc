@@ -183,6 +183,12 @@ TEST(RawJwt, SetAudiencesAndGetAudiencesOK) {
   EXPECT_THAT(jwt->GetAudiences(), IsOkAndHolds(expected));
 }
 
+TEST(RawJwt, SetEmptyAudiencesFails) {
+  EXPECT_THAT(
+      RawJwtBuilder().SetAudiences({}).WithoutExpiration().Build(),
+      Not(IsOk()));
+}
+
 TEST(RawJwt, AddGetAudiencesOK) {
   absl::StatusOr<RawJwt> jwt = RawJwtBuilder()
                                    .AddAudience("audience1")

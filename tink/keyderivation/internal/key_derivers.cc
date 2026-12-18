@@ -17,6 +17,7 @@
 #include "tink/keyderivation/internal/key_derivers.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "absl/container/flat_hash_map.h"
@@ -27,7 +28,6 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/optional.h"
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
 #include "tink/aead/aes_ctr_hmac_aead_proto_serialization.h"
@@ -107,11 +107,12 @@ constexpr int kMlDsaPrivKeyLen = 32;
 constexpr int kXChaCha20Poly1305KeyLen = 32;
 
 using KeyDeriverFn = absl::AnyInvocable<absl::StatusOr<std::unique_ptr<Key>>(
-    const Parameters&, InputStream*) const>;
+    const Parameters&, InputStream*, std::optional<int>) const>;
 using KeyDeriverFnMap = absl::flat_hash_map<TypeIndex, KeyDeriverFn>;
 
 absl::StatusOr<std::unique_ptr<AesCtrHmacAeadKey>> DeriveAesCtrHmacAeadKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   // To ensure the resulting key provides key commitment, derive the AES key
   // first, then the HMAC key.
   //
@@ -148,7 +149,7 @@ absl::StatusOr<std::unique_ptr<AesCtrHmacAeadKey>> DeriveAesCtrHmacAeadKey(
               RestrictedData(*aes_key_bytes, InsecureSecretKeyAccess::Get()))
           .SetHmacKeyBytes(
               RestrictedData(*hmac_key_bytes, InsecureSecretKeyAccess::Get()))
-          .SetIdRequirement(std::nullopt)
+          .SetIdRequirement(id_requirement)
           .Build(GetPartialKeyAccess());
   if (!key.ok()) {
     return key.status();
@@ -157,7 +158,8 @@ absl::StatusOr<std::unique_ptr<AesCtrHmacAeadKey>> DeriveAesCtrHmacAeadKey(
 }
 
 absl::StatusOr<std::unique_ptr<AesGcmKey>> DeriveAesGcmKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const AesGcmParameters* params =
       DynamicCast<const AesGcmParameters*>(&generic_params);
   if (params == nullptr) {
@@ -171,7 +173,7 @@ absl::StatusOr<std::unique_ptr<AesGcmKey>> DeriveAesGcmKey(
   }
   absl::StatusOr<AesGcmKey> key = AesGcmKey::Create(
       *params, RestrictedData(*rand, InsecureSecretKeyAccess::Get()),
-      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      id_requirement, GetPartialKeyAccess());
   if (!key.ok()) {
     return key.status();
   }
@@ -180,7 +182,8 @@ absl::StatusOr<std::unique_ptr<AesGcmKey>> DeriveAesGcmKey(
 
 absl::StatusOr<std::unique_ptr<XChaCha20Poly1305Key>>
 DeriveXChaCha20Poly1305Key(const Parameters& generic_params,
-                           InputStream* rand_stream) {
+                           InputStream* rand_stream,
+                           std::optional<int> id_requirement) {
   const XChaCha20Poly1305Parameters* params =
       DynamicCast<const XChaCha20Poly1305Parameters*>(&generic_params);
   if (params == nullptr) {
@@ -194,8 +197,8 @@ DeriveXChaCha20Poly1305Key(const Parameters& generic_params,
   }
   absl::StatusOr<XChaCha20Poly1305Key> key = XChaCha20Poly1305Key::Create(
       params->GetVariant(),
-      RestrictedData(*rand, InsecureSecretKeyAccess::Get()),
-      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      RestrictedData(*rand, InsecureSecretKeyAccess::Get()), id_requirement,
+      GetPartialKeyAccess());
   if (!key.ok()) {
     return key.status();
   }
@@ -203,7 +206,8 @@ DeriveXChaCha20Poly1305Key(const Parameters& generic_params,
 }
 
 absl::StatusOr<std::unique_ptr<AesSivKey>> DeriveAesSivKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const AesSivParameters* params =
       DynamicCast<const AesSivParameters*>(&generic_params);
   if (params == nullptr) {
@@ -217,7 +221,7 @@ absl::StatusOr<std::unique_ptr<AesSivKey>> DeriveAesSivKey(
   }
   absl::StatusOr<AesSivKey> key = AesSivKey::Create(
       *params, RestrictedData(*rand, InsecureSecretKeyAccess::Get()),
-      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      id_requirement, GetPartialKeyAccess());
   if (!key.ok()) {
     return key.status();
   }
@@ -225,7 +229,8 @@ absl::StatusOr<std::unique_ptr<AesSivKey>> DeriveAesSivKey(
 }
 
 absl::StatusOr<std::unique_ptr<HpkePrivateKey>> DeriveHpkePrivateKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const HpkeParameters* params =
       DynamicCast<const HpkeParameters*>(&generic_params);
   if (params == nullptr) {
@@ -252,8 +257,7 @@ absl::StatusOr<std::unique_ptr<HpkePrivateKey>> DeriveHpkePrivateKey(
       reinterpret_cast<const char*>(xwing_key->public_key.data()),
       xwing_key->public_key.size());
   absl::StatusOr<HpkePublicKey> public_key = HpkePublicKey::Create(
-      *params, public_key_bytes, /*id_requirement=*/std::nullopt,
-      GetPartialKeyAccess());
+      *params, public_key_bytes, id_requirement, GetPartialKeyAccess());
   if (!public_key.ok()) {
     return public_key.status();
   }
@@ -268,7 +272,8 @@ absl::StatusOr<std::unique_ptr<HpkePrivateKey>> DeriveHpkePrivateKey(
 }
 
 absl::StatusOr<std::unique_ptr<HmacKey>> DeriveHmacKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const HmacParameters* params =
       DynamicCast<const HmacParameters*>(&generic_params);
   if (params == nullptr) {
@@ -282,7 +287,7 @@ absl::StatusOr<std::unique_ptr<HmacKey>> DeriveHmacKey(
   }
   absl::StatusOr<HmacKey> key = HmacKey::Create(
       *params, RestrictedData(*rand, InsecureSecretKeyAccess::Get()),
-      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      id_requirement, GetPartialKeyAccess());
   if (!key.ok()) {
     return key.status();
   }
@@ -290,7 +295,8 @@ absl::StatusOr<std::unique_ptr<HmacKey>> DeriveHmacKey(
 }
 
 absl::StatusOr<std::unique_ptr<AesCmacPrfKey>> DeriveAesCmacPrfKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> /*id_requirement*/) {
   const AesCmacPrfParameters* params =
       DynamicCast<const AesCmacPrfParameters*>(&generic_params);
   if (params == nullptr) {
@@ -312,7 +318,8 @@ absl::StatusOr<std::unique_ptr<AesCmacPrfKey>> DeriveAesCmacPrfKey(
 }
 
 absl::StatusOr<std::unique_ptr<HkdfPrfKey>> DeriveHkdfPrfKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> /*id_requirement*/) {
   const HkdfPrfParameters* params =
       DynamicCast<const HkdfPrfParameters*>(&generic_params);
   if (params == nullptr) {
@@ -334,7 +341,8 @@ absl::StatusOr<std::unique_ptr<HkdfPrfKey>> DeriveHkdfPrfKey(
 }
 
 absl::StatusOr<std::unique_ptr<HmacPrfKey>> DeriveHmacPrfKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> /*id_requirement*/) {
   const HmacPrfParameters* params =
       DynamicCast<const HmacPrfParameters*>(&generic_params);
   if (params == nullptr) {
@@ -356,7 +364,8 @@ absl::StatusOr<std::unique_ptr<HmacPrfKey>> DeriveHmacPrfKey(
 }
 
 absl::StatusOr<std::unique_ptr<EcdsaPrivateKey>> DeriveEcdsaPrivateKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const EcdsaParameters* params =
       DynamicCast<const EcdsaParameters*>(&generic_params);
   if (params == nullptr) {
@@ -396,8 +405,7 @@ absl::StatusOr<std::unique_ptr<EcdsaPrivateKey>> DeriveEcdsaPrivateKey(
 
   EcPoint public_point(BigInteger(ec_key->pub_x), BigInteger(ec_key->pub_y));
   absl::StatusOr<EcdsaPublicKey> public_key = EcdsaPublicKey::Create(
-      *params, public_point, /*id_requirement=*/std::nullopt,
-      GetPartialKeyAccess());
+      *params, public_point, id_requirement, GetPartialKeyAccess());
   if (!public_key.ok()) {
     return public_key.status();
   }
@@ -414,7 +422,8 @@ absl::StatusOr<std::unique_ptr<EcdsaPrivateKey>> DeriveEcdsaPrivateKey(
 }
 
 absl::StatusOr<std::unique_ptr<Ed25519PrivateKey>> DeriveEd25519PrivateKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const Ed25519Parameters* params =
       DynamicCast<const Ed25519Parameters*>(&generic_params);
   if (params == nullptr) {
@@ -434,8 +443,7 @@ absl::StatusOr<std::unique_ptr<Ed25519PrivateKey>> DeriveEd25519PrivateKey(
   }
 
   absl::StatusOr<Ed25519PublicKey> public_key = Ed25519PublicKey::Create(
-      *params, (*key_pair)->public_key,
-      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      *params, (*key_pair)->public_key, id_requirement, GetPartialKeyAccess());
   if (!public_key.ok()) {
     return public_key.status();
   }
@@ -451,7 +459,8 @@ absl::StatusOr<std::unique_ptr<Ed25519PrivateKey>> DeriveEd25519PrivateKey(
 }
 
 absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> DeriveMlDsaPrivateKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const MlDsaParameters* params =
       DynamicCast<const MlDsaParameters*>(&generic_params);
   if (params == nullptr) {
@@ -467,8 +476,7 @@ absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> DeriveMlDsaPrivateKey(
   RestrictedData private_seed_data =
       RestrictedData(*secret_seed_status, InsecureSecretKeyAccess::Get());
   absl::StatusOr<MlDsaPrivateKey> private_key = MlDsaPrivateKey::Create(
-      *params, private_seed_data, /*id_requirement=*/std::nullopt,
-      GetPartialKeyAccess());
+      *params, private_seed_data, id_requirement, GetPartialKeyAccess());
   if (!private_key.ok()) {
     return private_key.status();
   }
@@ -476,7 +484,8 @@ absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> DeriveMlDsaPrivateKey(
 }
 
 absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> DeriveSlhDsaPrivateKey(
-    const Parameters& generic_params, InputStream* rand_stream) {
+    const Parameters& generic_params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   const SlhDsaParameters* params =
       DynamicCast<const SlhDsaParameters*>(&generic_params);
   if (params == nullptr) {
@@ -500,8 +509,7 @@ absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> DeriveSlhDsaPrivateKey(
       RestrictedData(*secret_seed_bytes_status, InsecureSecretKeyAccess::Get());
   absl::StatusOr<SlhDsaPrivateKey> private_key =
       SlhDsaPrivateKey::CreateFromSeed(*params, secret_seed_bytes,
-                                       /*id_requirement=*/std::nullopt,
-                                       GetPartialKeyAccess());
+                                       id_requirement, GetPartialKeyAccess());
   if (!private_key.ok()) {
     return private_key.status();
   }
@@ -510,7 +518,8 @@ absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> DeriveSlhDsaPrivateKey(
 
 absl::StatusOr<std::unique_ptr<AesCtrHmacStreamingKey>>
 DeriveAesCtrHmacStreamingKey(const Parameters& generic_params,
-                             InputStream* rand_stream) {
+                             InputStream* rand_stream,
+                             std::optional<int> /*id_requirement*/) {
   const AesCtrHmacStreamingParameters* params =
       DynamicCast<const AesCtrHmacStreamingParameters*>(&generic_params);
   if (params == nullptr) {
@@ -533,7 +542,8 @@ DeriveAesCtrHmacStreamingKey(const Parameters& generic_params,
 
 absl::StatusOr<std::unique_ptr<AesGcmHkdfStreamingKey>>
 DeriveAesGcmHkdfStreamingKey(const Parameters& generic_params,
-                             InputStream* rand_stream) {
+                             InputStream* rand_stream,
+                             std::optional<int> /*id_requirement*/) {
   const AesGcmHkdfStreamingParameters* params =
       DynamicCast<const AesGcmHkdfStreamingParameters*>(&generic_params);
   if (params == nullptr) {
@@ -618,8 +628,9 @@ const KeyDeriverFnMap& ParametersToKeyDeriver() {
 
 }  // namespace
 
-absl::StatusOr<std::unique_ptr<Key>> DeriveKey(const Parameters& params,
-                                               InputStream* rand_stream) {
+absl::StatusOr<std::unique_ptr<Key>> DeriveKey(
+    const Parameters& params, InputStream* rand_stream,
+    std::optional<int> id_requirement) {
   TypeIndex type_index = GetTypeIndex(params);
   auto it = ParametersToKeyDeriver().find(type_index);
   if (it == ParametersToKeyDeriver().end()) {
@@ -627,7 +638,15 @@ absl::StatusOr<std::unique_ptr<Key>> DeriveKey(const Parameters& params,
         absl::StatusCode::kUnimplemented,
         absl::StrCat("Key deriver not found for ", type_index.name()));
   }
-  return it->second(params, rand_stream);
+  if (params.HasIdRequirement() != id_requirement.has_value()) {
+    return absl::InvalidArgumentError(
+        params.HasIdRequirement()
+            ? "Cannot derive a key without an ID requirement for parameters "
+              "with an ID requirement."
+            : "Cannot derive a key with an ID requirement for parameters "
+              "without an ID requirement.");
+  }
+  return it->second(params, rand_stream, id_requirement);
 }
 
 }  // namespace internal

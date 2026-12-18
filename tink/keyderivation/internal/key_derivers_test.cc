@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -31,7 +32,6 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
-#include "absl/types/optional.h"
 #include "tink/aead/aes_ctr_hmac_aead_key.h"
 #include "tink/aead/aes_ctr_hmac_aead_key_manager.h"
 #include "tink/aead/aes_ctr_hmac_aead_parameters.h"
@@ -42,6 +42,9 @@
 #include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/internal/aes_ctr_hmac_aead_proto_serialization_impl.h"
 #include "tink/aead/internal/aes_gcm_proto_serialization_impl.h"
+#include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
+#include "tink/aead/internal/testing/aes_gcm_test_vectors.h"
+#include "tink/aead/internal/testing/xchacha20_poly1305_test_vectors.h"
 #include "tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.h"
 #include "tink/aead/xchacha20_poly1305_key.h"
 #include "tink/aead/xchacha20_poly1305_key_manager.h"
@@ -50,6 +53,7 @@
 #include "tink/daead/aes_siv_key_manager.h"
 #include "tink/daead/aes_siv_parameters.h"
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
+#include "tink/daead/internal/aes_siv_test_vectors.h"
 #include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hpke_private_key.h"
 #include "tink/hybrid/hpke_public_key.h"
@@ -67,6 +71,7 @@
 #include "tink/mac/hmac_key_manager.h"
 #include "tink/mac/hmac_parameters.h"
 #include "tink/mac/internal/hmac_proto_serialization_impl.h"
+#include "tink/mac/internal/hmac_test_vectors.h"
 #include "tink/parameters.h"
 #include "tink/partial_key_access.h"
 #include "tink/prf/aes_cmac_prf_key.h"
@@ -93,6 +98,12 @@
 #include "tink/signature/ed25519_sign_key_manager.h"
 #include "tink/signature/internal/ecdsa_proto_serialization_impl.h"
 #include "tink/signature/internal/ed25519_proto_serialization_impl.h"
+#include "tink/signature/internal/testing/ecdsa_test_vectors.h"
+#include "tink/signature/internal/testing/ed25519_test_vectors.h"
+#include "tink/signature/internal/testing/ml_dsa_test_vectors.h"
+#include "tink/signature/internal/testing/slh_dsa_test_vectors.h"
+#include "tink/signature/ml_dsa_parameters.h"
+#include "tink/signature/slh_dsa_parameters.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key_manager.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_parameters.h"
@@ -137,6 +148,7 @@ using ::testing::Eq;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::Test;
+using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::ValuesIn;
 
@@ -270,7 +282,7 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(KeyDeriversTest, DeriveKey) {
   std::shared_ptr<Parameters> params = GetParam();
   absl::StatusOr<std::shared_ptr<Key>> key =
-      DeriveKey(*params, Randomness().get());
+      DeriveKey(*params, Randomness().get(), /*id_requirement=*/std::nullopt);
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT((*key)->GetParameters(), Eq(std::ref(*params)));
   EXPECT_THAT((*key)->GetIdRequirement(), Eq(std::nullopt));
@@ -281,11 +293,18 @@ TEST_P(KeyDeriversTest, DeriveKey) {
   EXPECT_THAT(KeysetHandleBuilder().AddEntry(std::move(entry)).Build(), IsOk());
 }
 
+TEST_P(KeyDeriversTest, UnexpectedIdRequirementFails) {
+  EXPECT_THAT(
+      DeriveKey(*GetParam(), Randomness().get(), /*id_requirement=*/0x01020304)
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 TEST_P(KeyDeriversTest, InsufficientRandomness) {
   util::IstreamInputStream insufficient_randomness{
       std::make_unique<std::stringstream>("0123456789")};
   absl::StatusOr<std::unique_ptr<Key>> key =
-      DeriveKey(*GetParam().get(), &insufficient_randomness);
+      DeriveKey(*GetParam().get(), &insufficient_randomness, std::nullopt);
   ASSERT_THAT(key.status(), StatusIs(absl::StatusCode::kOutOfRange));
 }
 
@@ -308,7 +327,7 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(KeyDeriversBoringSslTest, DeriveKey) {
   std::shared_ptr<Parameters> params = GetParam();
   absl::StatusOr<std::shared_ptr<Key>> key =
-      DeriveKey(*params, Randomness().get());
+      DeriveKey(*params, Randomness().get(), /*id_requirement=*/std::nullopt);
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT((*key)->GetParameters(), Eq(std::ref(*params)));
   EXPECT_THAT((*key)->GetIdRequirement(), Eq(std::nullopt));
@@ -317,6 +336,122 @@ TEST_P(KeyDeriversBoringSslTest, DeriveKey) {
       KeysetHandleBuilder::Entry::CreateFromKey(*key, KeyStatus::kEnabled,
                                                 /*is_primary=*/true);
   EXPECT_THAT(KeysetHandleBuilder().AddEntry(std::move(entry)).Build(), IsOk());
+}
+
+TEST_P(KeyDeriversBoringSslTest, UnexpectedIdRequirementFails) {
+  EXPECT_THAT(
+      DeriveKey(*GetParam(), Randomness().get(), /*id_requirement=*/0x01020304)
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+struct IdRequirementTestCase {
+  std::string name;
+  const Key* key;
+};
+
+using KeyDeriversWithIdRequirementTest = TestWithParam<IdRequirementTestCase>;
+
+INSTANTIATE_TEST_SUITE_P(
+    KeyDeriversWithIdRequirementTests, KeyDeriversWithIdRequirementTest,
+    ValuesIn(std::vector<IdRequirementTestCase>{
+        {
+            "AesCtrHmacAead",
+            GetAesCtrHmacAeadTestVector(
+                /*aes_key_size_in_bytes=*/16,
+                AesCtrHmacAeadParameters::Variant::kTink)
+                .aead_key.get(),
+        },
+        {
+            "AesGcm",
+            GetAesGcmTestVector(/*key_size_in_bytes=*/16,
+                                AesGcmParameters::Variant::kTink)
+                .aead_key.get(),
+        },
+        {
+            "XChaCha20Poly1305",
+            GetXChaCha20Poly1305TestVector(
+                XChaCha20Poly1305Parameters::Variant::kTink)
+                .aead_key.get(),
+        },
+        {
+            "AesSiv",
+            &GetAesSivTestVector(/*key_size_in_bytes=*/64,
+                                 AesSivParameters::Variant::kTink)
+                 .key,
+        },
+        {
+            "HpkeXWing",
+            GetHpkeTestVector(HpkeParameters::KemId::kXWing,
+                              HpkeParameters::KdfId::kHkdfSha256,
+                              HpkeParameters::AeadId::kAesGcm128,
+                              HpkeParameters::Variant::kTink)
+                .hybrid_private_key.get(),
+        },
+        {
+            "Hmac",
+            &GetHmacTestVector(/*key_size_in_bytes=*/40,
+                               HmacParameters::HashType::kSha256,
+                               HmacParameters::Variant::kTink)
+                 .key,
+        },
+        {
+            "Ecdsa",
+            GetEcdsaTestVector(EcdsaParameters::CurveType::kNistP256,
+                               EcdsaParameters::HashType::kSha256,
+                               EcdsaParameters::SignatureEncoding::kIeeeP1363,
+                               EcdsaParameters::Variant::kTink)
+                .signature_private_key.get(),
+        },
+        {
+            "Ed25519",
+            GetEd25519TestVector(Ed25519Parameters::Variant::kTink)
+                .signature_private_key.get(),
+        },
+        {
+            "MlDsa65",
+            GetMlDsaTestVector(MlDsaParameters::Instance::kMlDsa65,
+                               MlDsaParameters::Variant::kTink)
+                .signature_private_key.get(),
+        },
+        {
+            "SlhDsaSha2_128s",
+            GetSlhDsaTestVector(
+                SlhDsaParameters::HashType::kSha2,
+                SlhDsaParameters::SignatureType::kSmallSignature,
+                SlhDsaParameters::Variant::kTink)
+                .signature_private_key.get(),
+        },
+    }),
+    [](const TestParamInfo<IdRequirementTestCase>& info) {
+      return info.param.name;
+    });
+
+TEST_P(KeyDeriversWithIdRequirementTest, DeriveKey) {
+  const IdRequirementTestCase& test_case = GetParam();
+  ASSERT_THAT(test_case.key, NotNull());
+  const Parameters& params = test_case.key->GetParameters();
+  std::optional<int> id_requirement = test_case.key->GetIdRequirement();
+  ASSERT_TRUE(id_requirement.has_value());
+
+  absl::StatusOr<std::shared_ptr<Key>> key =
+      DeriveKey(params, Randomness().get(), id_requirement);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT((*key)->GetParameters(), Eq(std::ref(params)));
+  EXPECT_THAT((*key)->GetIdRequirement(), Eq(id_requirement));
+
+  KeysetHandleBuilder::Entry entry =
+      KeysetHandleBuilder::Entry::CreateFromKey(*key, KeyStatus::kEnabled,
+                                                /*is_primary=*/true);
+  EXPECT_THAT(KeysetHandleBuilder().AddEntry(std::move(entry)).Build(), IsOk());
+}
+
+TEST_P(KeyDeriversWithIdRequirementTest, MissingIdRequirementFails) {
+  ASSERT_THAT(GetParam().key, NotNull());
+  EXPECT_THAT(DeriveKey(GetParam().key->GetParameters(), Randomness().get(),
+                        /*id_requirement=*/std::nullopt)
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(MissingKeyDeriversTest, MissingKeyDeriver) {
@@ -330,8 +465,12 @@ TEST(MissingKeyDeriversTest, MissingKeyDeriver) {
           .Build();
   ASSERT_THAT(params, IsOk());
 
-  EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
+  EXPECT_THAT(DeriveKey(*params, Randomness().get(), std::nullopt).status(),
               StatusIs(absl::StatusCode::kUnimplemented));
+  EXPECT_THAT(
+      DeriveKey(*params, Randomness().get(), /*id_requirement=*/0x01020304)
+          .status(),
+      StatusIs(absl::StatusCode::kUnimplemented));
 }
 
 TEST(KeyDeriversHpkeTest, UnsupportedKemFails) {
@@ -351,22 +490,9 @@ TEST(KeyDeriversHpkeTest, UnsupportedKemFails) {
             .SetVariant(HpkeParameters::Variant::kNoPrefix)
             .Build();
     ASSERT_THAT(params, IsOk());
-    EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
+    EXPECT_THAT(DeriveKey(*params, Randomness().get(), std::nullopt).status(),
                 StatusIs(absl::StatusCode::kInvalidArgument));
   }
-}
-
-TEST(KeyDeriversHpkeTest, NonNoPrefixVariantFails) {
-  absl::StatusOr<HpkeParameters> params =
-      HpkeParameters::Builder()
-          .SetKemId(HpkeParameters::KemId::kXWing)
-          .SetKdfId(HpkeParameters::KdfId::kHkdfSha256)
-          .SetAeadId(HpkeParameters::AeadId::kAesGcm256)
-          .SetVariant(HpkeParameters::Variant::kTink)
-          .Build();
-  ASSERT_THAT(params, IsOk());
-  EXPECT_THAT(DeriveKey(*params, Randomness().get()).status(),
-              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 TEST(KeyDeriversHpkeTest, DeriveXWingMatchesTestVector) {
@@ -383,7 +509,7 @@ TEST(KeyDeriversHpkeTest, DeriveXWingMatchesTestVector) {
   util::IstreamInputStream randomness(std::make_unique<std::stringstream>(
       std::string(seed.GetSecret(InsecureSecretKeyAccess::Get()))));
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, &randomness);
+      DeriveKey(*params, &randomness, std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const HpkePrivateKey* key =
       DynamicCast<const HpkePrivateKey*>(generic_key->get());
@@ -462,7 +588,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesCtrHmac) {
           .Build();
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const AesCtrHmacAeadKey* key =
       DynamicCast<const AesCtrHmacAeadKey*>(&**std::move(generic_key));
@@ -525,7 +651,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesGcm) {
           .Build();
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const AesGcmKey* key =
       DynamicCast<const AesGcmKey*>(&**std::move(generic_key));
@@ -573,7 +699,7 @@ TEST_F(KeyDeriversRfcVectorTest, XChaCha20Poly1305) {
           XChaCha20Poly1305Parameters::Variant::kNoPrefix);
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const XChaCha20Poly1305Key* key =
       DynamicCast<const XChaCha20Poly1305Key*>(&**std::move(generic_key));
@@ -614,7 +740,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesSiv) {
       /*key_size_in_bytes=*/64, AesSivParameters::Variant::kNoPrefix);
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const AesSivKey* key =
       DynamicCast<const AesSivKey*>(&**std::move(generic_key));
@@ -656,7 +782,7 @@ TEST_F(KeyDeriversRfcVectorTest, Hmac) {
       HmacParameters::HashType::kSha256, HmacParameters::Variant::kNoPrefix);
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
 
   const HmacKey* key = DynamicCast<const HmacKey*>(&**std::move(generic_key));
@@ -698,7 +824,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesCmacPrf) {
       /*key_size_in_bytes=*/32);
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
 
   const AesCmacPrfKey* key =
@@ -741,7 +867,7 @@ TEST_F(KeyDeriversRfcVectorTest, HkdfPrf) {
       /*salt=*/test::HexDecodeOrDie("2025"));
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
 
   const HkdfPrfKey* key =
@@ -784,7 +910,7 @@ TEST_F(KeyDeriversRfcVectorTest, HmacPrf) {
       /*key_size_in_bytes=*/32, HmacPrfParameters::HashType::kSha256);
   ASSERT_THAT(params, IsOk());
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const HmacPrfKey* key =
       DynamicCast<const HmacPrfKey*>(&**std::move(generic_key));
@@ -832,7 +958,7 @@ TEST_F(KeyDeriversRfcVectorTest, Ecdsa) {
 
   // Derive key with local map.
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const EcdsaPrivateKey* key =
       DynamicCast<const EcdsaPrivateKey*>(&**std::move(generic_key));
@@ -869,7 +995,7 @@ TEST_F(KeyDeriversRfcVectorTest, Ed25519) {
 
   // Derive key with local map.
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const Ed25519PrivateKey* key =
       DynamicCast<const Ed25519PrivateKey*>(&**std::move(generic_key));
@@ -912,7 +1038,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesCtrHmacStreaming) {
   ASSERT_THAT(params, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const AesCtrHmacStreamingKey* key =
       DynamicCast<const AesCtrHmacStreamingKey*>(&**std::move(generic_key));
@@ -968,7 +1094,7 @@ TEST_F(KeyDeriversRfcVectorTest, AesGcmHkdfStreaming) {
   ASSERT_THAT(params, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const AesGcmHkdfStreamingKey* key =
       DynamicCast<const AesGcmHkdfStreamingKey*>(&**std::move(generic_key));
@@ -1022,7 +1148,7 @@ TEST_F(KeyDeriversRfcVectorTest, HpkeXWing) {
   ASSERT_THAT(params, IsOk());
 
   absl::StatusOr<std::unique_ptr<Key>> generic_key =
-      DeriveKey(*params, randomness_from_rfc_vector_.get());
+      DeriveKey(*params, randomness_from_rfc_vector_.get(), std::nullopt);
   ASSERT_THAT(generic_key, IsOk());
   const HpkePrivateKey* key =
       DynamicCast<const HpkePrivateKey*>(generic_key->get());

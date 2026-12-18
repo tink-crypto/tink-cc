@@ -17,6 +17,7 @@
 #include "tink/keyderivation/internal/prf_based_deriver.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "absl/memory/memory.h"
@@ -112,7 +113,8 @@ absl::StatusOr<std::unique_ptr<KeysetHandle>> DeriveWithParametersMap(
   }
 
   absl::StatusOr<std::unique_ptr<Key>> key =
-      DeriveKey(**std::move(params), &randomness);
+      DeriveKey(**std::move(params), &randomness,
+                /*id_requirement=*/std::nullopt);
   if (!key.ok()) {
     return key.status();
   }

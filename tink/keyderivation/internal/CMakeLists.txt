@@ -139,7 +139,6 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::string_view
-    absl::optional
     tink::core::big_integer
     tink::core::ec_point
     tink::core::input_stream
@@ -222,7 +221,6 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
-    absl::optional
     tink::core::input_stream
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
@@ -249,10 +247,14 @@ tink_cc_test(
     tink::aead::internal::aes_ctr_hmac_aead_proto_serialization_impl
     tink::aead::internal::aes_gcm_proto_serialization_impl
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
+    tink::aead::internal::testing::aes_ctr_hmac_aead_test_vectors
+    tink::aead::internal::testing::aes_gcm_test_vectors
+    tink::aead::internal::testing::xchacha20_poly1305_test_vectors
     tink::daead::aes_siv_key
     tink::daead::aes_siv_key_manager
     tink::daead::aes_siv_parameters
     tink::daead::internal::aes_siv_proto_serialization_impl
+    tink::daead::internal::aes_siv_test_vectors
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
@@ -265,6 +267,7 @@ tink_cc_test(
     tink::mac::hmac_key_manager
     tink::mac::hmac_parameters
     tink::mac::internal::hmac_proto_serialization_impl
+    tink::mac::internal::hmac_test_vectors
     tink::prf::aes_cmac_prf_key
     tink::prf::aes_cmac_prf_key_manager
     tink::prf::aes_cmac_prf_parameters
@@ -283,8 +286,14 @@ tink_cc_test(
     tink::signature::ed25519_parameters
     tink::signature::ed25519_private_key
     tink::signature::ed25519_sign_key_manager
+    tink::signature::ml_dsa_parameters
+    tink::signature::slh_dsa_parameters
     tink::signature::internal::ecdsa_proto_serialization_impl
     tink::signature::internal::ed25519_proto_serialization_impl
+    tink::signature::internal::testing::ecdsa_test_vectors
+    tink::signature::internal::testing::ed25519_test_vectors
+    tink::signature::internal::testing::ml_dsa_test_vectors
+    tink::signature::internal::testing::slh_dsa_test_vectors
     tink::streamingaead::aes_ctr_hmac_streaming_key
     tink::streamingaead::aes_ctr_hmac_streaming_key_manager
     tink::streamingaead::aes_ctr_hmac_streaming_parameters

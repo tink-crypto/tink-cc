@@ -18,6 +18,7 @@
 #define TINK_KEYDERIVATION_INTERNAL_KEY_DERIVERS_H_
 
 #include <memory>
+#include <optional>
 
 #include "absl/status/statusor.h"
 #include "tink/input_stream.h"
@@ -31,6 +32,9 @@ namespace internal {
 
 // Derives a key from the given parameters and randomness.
 //
+// `id_requirement` must be set if and only if `params.HasIdRequirement()` is
+// true; otherwise returns `kInvalidArgument`.
+//
 // The following key types are supported:
 // - AEAD: AES-CTR-HMAC, AES-GCM, XChaCha20-Poly1305
 // - Deterministic AEAD: AES-SIV
@@ -41,7 +45,7 @@ namespace internal {
 // - Streaming AEAD: AES-CTR-HMAC, AES-GCM-HKDF
 absl::StatusOr<std::unique_ptr<crypto::tink::Key>> DeriveKey(
     const crypto::tink::Parameters& params,
-    crypto::tink::InputStream* rand_stream);
+    crypto::tink::InputStream* rand_stream, std::optional<int> id_requirement);
 
 }  // namespace internal
 }  // namespace tink

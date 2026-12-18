@@ -46,7 +46,6 @@
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/secret_data.h"
 #include "proto/tink.tinkpb.h"
 
 ABSL_POINTERS_DEFAULT_NONNULL
@@ -86,7 +85,7 @@ class AesCmacKeyProto : public Message {
   const SecretData& key_value() const { return key_value_.value(); }
   SecretData* mutable_key_value() { return key_value_.mutable_value(); }
   void set_key_value(absl::string_view value) {
-    *key_value_.mutable_value() = util::SecretDataFromStringView(value);
+    *key_value_.mutable_value() = SecretData(value);
   }
 
   const AesCmacParamProto& params() const { return params_.value(); }

@@ -199,7 +199,6 @@ cc_library(
         "//tink/internal:tink_proto_structs",
         "//tink/mac:aes_cmac_key",
         "//tink/mac:aes_cmac_parameters",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",

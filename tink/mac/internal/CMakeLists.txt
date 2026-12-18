@@ -145,7 +145,6 @@ tink_cc_library(
     tink::internal::tink_proto_structs
     tink::mac::aes_cmac_key
     tink::mac::aes_cmac_parameters
-    tink::util::secret_data
     tink::proto::tink_cc_tinkpb
 )
 

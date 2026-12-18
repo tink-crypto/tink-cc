@@ -33,7 +33,6 @@
 #include "tink/secret_data.h"
 #include "tink/subtle/ecies_hkdf_recipient_kem_boringssl.h"
 #include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
 #include "proto/ecies_aead_hkdf.pb.h"
 
 using ::google::crypto::tink::EciesAeadHkdfPrivateKey;
@@ -77,7 +76,7 @@ absl::StatusOr<std::unique_ptr<HybridDecrypt>> EciesAeadHkdfHybridDecrypt::New(
   auto kem_result = subtle::EciesHkdfRecipientKemBoringSsl::New(
       util::Enums::ProtoToSubtle(
           recipient_key.public_key().params().kem_params().curve_type()),
-      util::SecretDataFromStringView(recipient_key.key_value()));
+      SecretData(recipient_key.key_value()));
   if (!kem_result.ok()) return kem_result.status();
 
   auto dem_result = internal::EciesAeadHkdfDemHelper::New(

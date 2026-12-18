@@ -122,7 +122,6 @@ cc_library(
         "//tink/internal:ec_util",
         "//tink/subtle:ecies_hkdf_recipient_kem_boringssl",
         "//tink/util:enums",
-        "//tink/util:secret_data",
         "//tink/util:statusor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/memory",

@@ -118,7 +118,6 @@ tink_cc_library(
     tink::internal::ec_util
     tink::subtle::ecies_hkdf_recipient_kem_boringssl
     tink::util::enums
-    tink::util::secret_data
     tink::util::statusor
     tink::proto::ecies_aead_hkdf_cc_proto
 )

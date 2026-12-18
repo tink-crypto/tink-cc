@@ -61,7 +61,6 @@ tink_cc_library(
     tink::internal::call_with_core_dump_protection
     tink::internal::secret_buffer
     tink::json::internal::tink_type_resolver
-    tink::util::secret_data
     tink::proto::tink_cc_proto
 )
 

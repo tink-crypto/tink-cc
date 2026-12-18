@@ -34,7 +34,6 @@
 #include "tink/proto_keyset_format.h"
 #include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
-#include "tink/util/secret_data.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -141,7 +140,7 @@ absl::StatusOr<SecretData> SerializeKeysetToJsonProtoKeysetFormat(
   if (!result.ok()) {
     return result.status();
   }
-  return util::SecretDataFromStringView(result.value());
+  return SecretData(result.value());
 }
 
 absl::StatusOr<std::string> SerializeKeysetWithoutSecretToJsonProtoKeysetFormat(

@@ -57,7 +57,6 @@ cc_library(
         "//tink/internal:call_with_core_dump_protection",
         "//tink/internal:secret_buffer",
         "//tink/json/internal:tink_type_resolver",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",

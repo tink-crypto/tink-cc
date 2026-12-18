@@ -660,3 +660,64 @@ tink_cc_test(
     tink::prf::hkdf_prf_key
     tink::prf::hkdf_prf_parameters
 )
+
+tink_cc_library(
+  NAME create_prf_based_deriver
+  SRCS
+    create_prf_based_deriver.cc
+    create_prf_based_deriver.h
+  DEPS
+    tink::keyderivation::internal::key_derivers
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::strings
+    absl::string_view
+    tink::core::input_stream
+    tink::core::key
+    tink::core::key_status
+    tink::core::keyset_handle
+    tink::core::parameters
+    tink::core::rtti
+    tink::internal::fips_utils
+    tink::keyderivation::keyset_deriver
+    tink::keyderivation::prf_based_key_derivation_key
+    tink::prf::hkdf_prf_key
+    tink::prf::hkdf_prf_parameters
+    tink::prf::prf_key
+    tink::prf::internal::create_hkdf_streaming_prf
+    tink::subtle::prf::streaming_prf
+)
+
+tink_cc_test(
+  NAME create_prf_based_deriver_test
+  SRCS
+    create_prf_based_deriver_test.cc
+  DEPS
+    tink::keyderivation::internal::create_prf_based_deriver
+    tink::keyderivation::internal::prf_based_key_derivation_test_vectors
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::string_view
+    tink::core::insecure_secret_key_access_testonly
+    tink::core::key_status
+    tink::core::keyset_handle
+    tink::core::parameters
+    tink::core::partial_key_access
+    tink::core::restricted_data
+    tink::core::rtti
+    tink::aead::aes_eax_parameters
+    tink::aead::aes_gcm_key
+    tink::aead::aes_gcm_parameters
+    tink::aead::xchacha20_poly1305_parameters
+    tink::internal::fips_utils
+    tink::internal::testing::scoped_fips_restriction
+    tink::keyderivation::keyset_deriver
+    tink::keyderivation::prf_based_key_derivation_key
+    tink::keyderivation::prf_based_key_derivation_parameters
+    tink::prf::hkdf_prf_key
+    tink::prf::hkdf_prf_parameters
+    tink::prf::internal::hkdf_prf_test_vectors
+)

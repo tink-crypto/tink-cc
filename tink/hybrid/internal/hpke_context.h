@@ -57,6 +57,13 @@ absl::StatusOr<HpkePayloadView> SplitPayload(const HpkeKem& kem,
                                              absl::string_view payload);
 
 // Represents an HPKE context for either a sender or a recipient.
+//
+// Not thread-safe. Seal() and Open() advance a sequence number stored in the
+// context, so they must not be called concurrently on the same context. Two
+// concurrent Seal() calls can encrypt different messages under the same nonce,
+// which breaks the security of the AEAD. Use one context per thread, or guard
+// a shared context with a mutex. HpkeEncrypt and HpkeDecrypt set up a new
+// context for every call and are not affected.
 class HpkeContext {
  public:
   // Sets up an HPKE sender context.  Returns an error if initialization

@@ -34,12 +34,12 @@
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization_test_util.h"
-#include "tink/internal/tink_proto_structs.h"
 #include "tink/key.h"
 #include "tink/parameters.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
 #include "tink/secret_key_access_token.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
@@ -48,8 +48,6 @@ namespace internal {
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
-using ::crypto::tink::internal::KeyMaterialTypeTP;
-using ::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
 using ::testing::HasSubstr;
 using ::testing::IsFalse;
@@ -95,7 +93,8 @@ TEST(MutableSerializationRegistryTest, ParseParametersWithLegacyFallback) {
   // Parse parameters without registered parameters parser.
   absl::StatusOr<ProtoParametersSerialization> serialization =
       ProtoParametersSerialization::Create(
-          "type_url", OutputPrefixTypeTP::kTink, "serialized_proto");
+          "type_url", google::crypto::tink::internal::OutputPrefixTypeTP::kTink,
+          "serialized_proto");
   ASSERT_THAT(serialization, IsOk());
   EXPECT_THAT(registry.ParseParameters(*serialization).status(),
               StatusIs(absl::StatusCode::kNotFound));
@@ -233,10 +232,12 @@ TEST(MutableSerializationRegistryTest, ParseKeyWithLegacyFallback) {
   RestrictedData serialized_key =
       RestrictedData("serialized_key", InsecureSecretKeyAccess::Get());
   absl::StatusOr<ProtoKeySerialization> serialization =
-      ProtoKeySerialization::Create("type_url", serialized_key,
-                                    KeyMaterialTypeTP::kSymmetric,
-                                    OutputPrefixTypeTP::kTink,
-                                    /*id_requirement=*/456);
+      ProtoKeySerialization::Create(
+          "type_url", serialized_key,
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kSymmetric,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kTink,
+          /*id_requirement=*/456);
   ASSERT_THAT(serialization, IsOk());
   EXPECT_THAT(registry.ParseKey(*serialization, InsecureSecretKeyAccess::Get())
                   .status(),

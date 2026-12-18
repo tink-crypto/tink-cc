@@ -1091,7 +1091,6 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization_test_util
-    tink::internal::tink_proto_structs
     GTest::gmock
     absl::status
     absl::status_matchers
@@ -1103,6 +1102,7 @@ tink_cc_test(
     tink::core::restricted_data
     tink::core::rtti
     tink::core::secret_key_access_token
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_library(

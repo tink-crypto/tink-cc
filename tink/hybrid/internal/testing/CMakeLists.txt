@@ -22,6 +22,7 @@ tink_cc_library(
     absl::absl_check
     absl::status
     absl::statusor
+    absl::strings
     absl::string_view
     absl::optional
     tink::core::insecure_secret_key_access

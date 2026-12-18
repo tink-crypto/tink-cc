@@ -28,6 +28,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/hybrid/hpke_parameters.h"
 #include "tink/hybrid/hpke_private_key.h"
@@ -175,6 +176,50 @@ constexpr absl::string_view kMlKem1024PublicKeyHex =
     "6d195581d173854b53d2293df3e9a822756cd8f212b325ca29b4f9f8cfbadf2e41869abf"
     "bad10738ad04cc752bc20c394746850e0c4847db";
 
+constexpr absl::string_view kXWingAes128GcmPlaintextHex =
+    "4265617574792069732074727574682c20747275746820626561757479";
+constexpr absl::string_view kXWingAes128GcmContextInfoHex =
+    "4f6465206f6e2061204772656369616e2055726e";
+constexpr absl::string_view kXWingAes128GcmCiphertextHex =
+    "c326b0c0a30963f331a4212415476bfbd888c8bcaa1b9cb9ed4975d54b0541"
+    "a05753f5b7cc62df29cf09152061f1dff1294e50ffa9efdf57ab0fd024a447"
+    "150d1c152dda8bfd2cb613f603823c67cfd20282ddecb7c4d8b676f33c8645"
+    "40317d5134c76c52959a26c037f09f9c3d74bb58bf969890398bfa71320e0a"
+    "96e49c78f11dd5f2dc48bc0b7b5a1bc0f66f9a4e85add8ac3a2f29c85689f8"
+    "3035a2a8586240c513354c860700c9811af61c8ec6a384b5b00f385b9983ba"
+    "cf8a32c3fbb71ad56112844bdcc83a1b4be754b5b550b4e2d2c712ba85dab3"
+    "de4c079547eb68d85b405fffc1bdfa5e163ceb54653c440e5bc6e34b454f71"
+    "0853edc704c1232cfa6042a5d7482c880bcc762ab269467e198171280a9d9b"
+    "db37d450983a4f3f81b70f6848117a2c9667e8429f1976819e94760f5d8cfe"
+    "4ef909c705cec742a6ef06426c9c7f498ce24e52415b3adcd28ef0e3347936"
+    "7baa43979c295e88fd532b777ab48e9beb3e4374e8eeadba103edd5e250f92"
+    "c96242d6a18f811bbcbb67fc958f18a58d35cc37475bd384574fb69559b057"
+    "faa8175b6f436cb1751bfaccd7829db42be19c3e6f89f6db506a1f28a10c80"
+    "6b0df33fb1b8e789c6c7537400afafb3a3beccdce24d47bc658e882f97ceb1"
+    "a87ce0852a9e6db426b8fce667870412908f05b9768570dca927ddb05fb80f"
+    "1242c5208434c83ffd8c20cb661fb5c47b89017ecda1fa54cec5a7204d2092"
+    "f57b7176fbbe3b8d0275337135a8cbf7d773042085d93348b6f622d19be146"
+    "71fba1953fc6ba3df38a4fe317270efc3b1ed631784bf2aaf777786f44a8b0"
+    "677050f130a9b3377c5c269cbe83ded94aab71f6915c76b307c623058020bb"
+    "c498bf6f31b923454729a46286cad4eb2a1fbf7efe16c505abd49ad5a055ad"
+    "0bd1ca405b1f7145c477f7f4903b90cd474618bb50aead90a3c88fcca75ebd"
+    "8f1fa6274c3604c27374e4ea31973394d555442def7c222d2da4678c083771"
+    "b08500d460906def458e1121e5d575ae8b21f2b0c6d99439ec39724f65debb"
+    "bba504ecfd9f957f8148a5d44db32cadfb6c81e931222080449f100a2f290b"
+    "16a56eaa48ce437d6340ec0ba8519869aeff37f3dbefd7d67fb631132029fa"
+    "880be3f59560d6d5b6f1c84551d11acc02a0e2706c306936f578ac35f00440"
+    "eeb593fc8efb6d387b1452e013488bb6e0966ecd8ee0364bd16ad1df89bc1a"
+    "6676b96ead983181d451ea2376a063b685d97e73d4d868552654690482e55f"
+    "4547caafb0ea60634bc5b513216cb640b6baebd98d64e786b2f4972d6711b7"
+    "e2995908ba43dd855f5fe4d59ee92efb87b59d120dedc8bee364b713c32469"
+    "533729ea37492890cab69099586082ce90cddff25aee36467109f41b611ba0"
+    "d4a5839e41f3a957a155d0a91eec26a5d51c651b22b259f4b4d23cc8c3d5b8"
+    "a4b1c324feb36d93d8a9a97bde22ffd8d3a934dd2154799fd34d0dc17b3e9e"
+    "45203e45257376ba800c2abe091ac424c6bebae649533603de6ccb51ed1044"
+    "12d7398423a93e0301795d0074249828434d8252d3aa18cd6b428682e02051"
+    "e6d2df08463d106aaf2aa3f5528e1392d3b25bb52977b36af81bca74ec1a2a"
+    "3b65cd14a8040c43f046d02f877aae69e2a8";
+
 struct HpkeTestVectorParams {
   HpkeParameters::KemId kem_id;
   HpkeParameters::KdfId kdf_id;
@@ -185,7 +230,7 @@ struct HpkeTestVectorParams {
   RestrictedData private_key_bytes;
   absl::string_view plaintext_hex;
   absl::string_view context_info_hex;
-  absl::string_view ciphertext_hex;
+  std::string ciphertext_hex;
 };
 
 HybridTestVector MakeHpkeTestVector(const HpkeTestVectorParams& params) {
@@ -383,48 +428,27 @@ const HpkeTestVectorMap& CreateHpkeTestVectorsMap() {
                /*id_requirement=*/std::nullopt,
                /*public_key_bytes=*/XWingPublicValue(),
                /*private_key_bytes=*/XWingSecretValue(),
-               /*plaintext_hex=*/
-               "4265617574792069732074727574682c20747275746820626561757479",
-               /*context_info_hex=*/"4f6465206f6e2061204772656369616e2055726e",
+               /*plaintext_hex=*/kXWingAes128GcmPlaintextHex,
+               /*context_info_hex=*/kXWingAes128GcmContextInfoHex,
+               /*ciphertext_hex=*/std::string(kXWingAes128GcmCiphertextHex),
+           })},
+          // X-Wing, HKDF-SHA256, AES-128-GCM, TINK
+          // Same ciphertext as vector 12 above with the 5-byte TINK prefix
+          // (0x01 || key ID 0x886688aa).
+          {{HpkeParameters::KemId::kXWing, HpkeParameters::KdfId::kHkdfSha256,
+            HpkeParameters::AeadId::kAesGcm128, HpkeParameters::Variant::kTink},
+           MakeHpkeTestVector(HpkeTestVectorParams{
+               /*kem_id=*/HpkeParameters::KemId::kXWing,
+               /*kdf_id=*/HpkeParameters::KdfId::kHkdfSha256,
+               /*aead_id=*/HpkeParameters::AeadId::kAesGcm128,
+               /*variant=*/HpkeParameters::Variant::kTink,
+               /*id_requirement=*/0x886688aa,
+               /*public_key_bytes=*/XWingPublicValue(),
+               /*private_key_bytes=*/XWingSecretValue(),
+               /*plaintext_hex=*/kXWingAes128GcmPlaintextHex,
+               /*context_info_hex=*/kXWingAes128GcmContextInfoHex,
                /*ciphertext_hex=*/
-               "c326b0c0a30963f331a4212415476bfbd888c8bcaa1b9cb9ed4975d54b0541"
-               "a05753f5b7cc62df29cf09152061f1dff1294e50ffa9efdf57ab0fd024a447"
-               "150d1c152dda8bfd2cb613f603823c67cfd20282ddecb7c4d8b676f33c8645"
-               "40317d5134c76c52959a26c037f09f9c3d74bb58bf969890398bfa71320e0a"
-               "96e49c78f11dd5f2dc48bc0b7b5a1bc0f66f9a4e85add8ac3a2f29c85689f8"
-               "3035a2a8586240c513354c860700c9811af61c8ec6a384b5b00f385b9983ba"
-               "cf8a32c3fbb71ad56112844bdcc83a1b4be754b5b550b4e2d2c712ba85dab3"
-               "de4c079547eb68d85b405fffc1bdfa5e163ceb54653c440e5bc6e34b454f71"
-               "0853edc704c1232cfa6042a5d7482c880bcc762ab269467e198171280a9d9b"
-               "db37d450983a4f3f81b70f6848117a2c9667e8429f1976819e94760f5d8cfe"
-               "4ef909c705cec742a6ef06426c9c7f498ce24e52415b3adcd28ef0e3347936"
-               "7baa43979c295e88fd532b777ab48e9beb3e4374e8eeadba103edd5e250f92"
-               "c96242d6a18f811bbcbb67fc958f18a58d35cc37475bd384574fb69559b057"
-               "faa8175b6f436cb1751bfaccd7829db42be19c3e6f89f6db506a1f28a10c80"
-               "6b0df33fb1b8e789c6c7537400afafb3a3beccdce24d47bc658e882f97ceb1"
-               "a87ce0852a9e6db426b8fce667870412908f05b9768570dca927ddb05fb80f"
-               "1242c5208434c83ffd8c20cb661fb5c47b89017ecda1fa54cec5a7204d2092"
-               "f57b7176fbbe3b8d0275337135a8cbf7d773042085d93348b6f622d19be146"
-               "71fba1953fc6ba3df38a4fe317270efc3b1ed631784bf2aaf777786f44a8b0"
-               "677050f130a9b3377c5c269cbe83ded94aab71f6915c76b307c623058020bb"
-               "c498bf6f31b923454729a46286cad4eb2a1fbf7efe16c505abd49ad5a055ad"
-               "0bd1ca405b1f7145c477f7f4903b90cd474618bb50aead90a3c88fcca75ebd"
-               "8f1fa6274c3604c27374e4ea31973394d555442def7c222d2da4678c083771"
-               "b08500d460906def458e1121e5d575ae8b21f2b0c6d99439ec39724f65debb"
-               "bba504ecfd9f957f8148a5d44db32cadfb6c81e931222080449f100a2f290b"
-               "16a56eaa48ce437d6340ec0ba8519869aeff37f3dbefd7d67fb631132029fa"
-               "880be3f59560d6d5b6f1c84551d11acc02a0e2706c306936f578ac35f00440"
-               "eeb593fc8efb6d387b1452e013488bb6e0966ecd8ee0364bd16ad1df89bc1a"
-               "6676b96ead983181d451ea2376a063b685d97e73d4d868552654690482e55f"
-               "4547caafb0ea60634bc5b513216cb640b6baebd98d64e786b2f4972d6711b7"
-               "e2995908ba43dd855f5fe4d59ee92efb87b59d120dedc8bee364b713c32469"
-               "533729ea37492890cab69099586082ce90cddff25aee36467109f41b611ba0"
-               "d4a5839e41f3a957a155d0a91eec26a5d51c651b22b259f4b4d23cc8c3d5b8"
-               "a4b1c324feb36d93d8a9a97bde22ffd8d3a934dd2154799fd34d0dc17b3e9e"
-               "45203e45257376ba800c2abe091ac424c6bebae649533603de6ccb51ed1044"
-               "12d7398423a93e0301795d0074249828434d8252d3aa18cd6b428682e02051"
-               "e6d2df08463d106aaf2aa3f5528e1392d3b25bb52977b36af81bca74ec1a2a"
-               "3b65cd14a8040c43f046d02f877aae69e2a8",
+               absl::StrCat("01886688aa", kXWingAes128GcmCiphertextHex),
            })},
           // ML-KEM-768, HKDF-SHA256, AES-128-GCM, NO_PREFIX
           // From NIST FIPS 203 and Tink Java (HpkeTestUtil.java vector 13).

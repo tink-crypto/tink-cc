@@ -16,6 +16,7 @@
 
 #include "tink/streamingaead/aes_ctr_hmac_streaming_proto_serialization.h"
 
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -665,6 +666,34 @@ TEST_F(AesCtrHmacStreamingProtoSerializationTest,
   ASSERT_THAT(serialization.status(),
               StatusIs(absl::StatusCode::kPermissionDenied,
                        HasSubstr("SecretKeyAccess is required")));
+}
+
+TEST_F(AesCtrHmacStreamingProtoSerializationTest,
+       ParseParametersWithOverflowingTagSizeFails) {
+  ASSERT_THAT(RegisterAesCtrHmacStreamingProtoSerialization(), IsOk());
+
+  HmacParams proto_hmac_params;
+  proto_hmac_params.set_tag_size(std::numeric_limits<int>::max());
+  proto_hmac_params.set_hash(HashType::SHA256);
+  AesCtrHmacStreamingParams proto_params;
+  proto_params.set_ciphertext_segment_size(1024);
+  proto_params.set_derived_key_size(16);
+  proto_params.set_hkdf_hash_type(HashType::SHA256);
+  *proto_params.mutable_hmac_params() = proto_hmac_params;
+  AesCtrHmacStreamingKeyFormat format;
+  format.set_version(0);
+  format.set_key_size(19);
+  *format.mutable_params() = proto_params;
+
+  absl::StatusOr<internal::ProtoParametersSerialization> serialization =
+      internal::ProtoParametersSerialization::Create(
+          kTypeUrl, OutputPrefixTypeTP::kRaw, format.SerializeAsString());
+  ASSERT_THAT(serialization, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Parameters>> params =
+      internal::MutableSerializationRegistry::GlobalInstance().ParseParameters(
+          *serialization);
+  EXPECT_THAT(params.status(), StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

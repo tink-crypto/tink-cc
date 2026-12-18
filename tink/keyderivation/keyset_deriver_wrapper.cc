@@ -50,9 +50,11 @@ absl::Status Validate(internal::PrimitiveSet<KeysetDeriver>* deriver_set) {
                         "deriver_set has no primary");
   }
   for (const auto* entry : deriver_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "deriver_set contains an entry without a primitive");
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "deriver_set contains an entry without a primitive or "
+          "full_primitive");
     }
   }
   return absl::OkStatus();
@@ -94,8 +96,10 @@ KeysetDeriverSetWrapper::DeriveKeyset(absl::string_view salt) const {
   for (const auto* entry : deriver_set_->get_all_in_keyset_order()) {
     Keyset::Key* key = keyset.add_key();
 
-    absl::StatusOr<KeyData> key_data_or =
-        DeriveAndGetKeyData(salt, entry->get_primitive());
+    const KeysetDeriver& deriver = entry->has_full_primitive()
+                                       ? entry->get_full_primitive()
+                                       : entry->get_primitive();
+    absl::StatusOr<KeyData> key_data_or = DeriveAndGetKeyData(salt, deriver);
     if (!key_data_or.ok()) return key_data_or.status();
     *key->mutable_key_data() = key_data_or.value();
     key->set_status(entry->get_status());

@@ -187,6 +187,92 @@ TEST(KeysetDeriverWrapperTest, WrapMultiple) {
   }
 }
 
+TEST(KeysetDeriverWrapperTest, WrapFullPrimitive) {
+  PrimitiveSet<KeysetDeriver>::Builder deriver_set_builder;
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1234);
+  key_info.set_status(KeyStatusType::ENABLED);
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  key_info.set_type_url(
+      "type.googleapis.com/google.crypto.tink.PrfBasedDeriverKey");
+
+  deriver_set_builder.AddPrimaryPrimitive(
+      /*primitive=*/nullptr,
+      std::make_unique<test::FakeKeysetDeriver>("wrap_full_key"), key_info);
+  absl::StatusOr<PrimitiveSet<KeysetDeriver>> deriver_set =
+      std::move(deriver_set_builder).Build();
+  ASSERT_THAT(deriver_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetDeriver>> wrapper_deriver =
+      KeysetDeriverWrapper().Wrap(std::make_unique<PrimitiveSet<KeysetDeriver>>(
+          *std::move(deriver_set)));
+  ASSERT_THAT(wrapper_deriver, IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> derived_keyset =
+      (*wrapper_deriver)->DeriveKeyset("wrap_full_salt");
+  ASSERT_THAT(derived_keyset, IsOk());
+
+  absl::StatusOr<Keyset> keyset = CleartextKeysetHandle::GetKeysetOrError(
+      **derived_keyset, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(keyset, IsOk());
+
+  EXPECT_THAT(keyset->primary_key_id(), Eq(1234));
+  ASSERT_THAT(keyset->key_size(), Eq(1));
+  EXPECT_THAT(keyset->key(0).key_data().type_url(),
+              Eq("13:wrap_full_keywrap_full_salt"));
+  EXPECT_THAT(keyset->key(0).status(), Eq(KeyStatusType::ENABLED));
+  EXPECT_THAT(keyset->key(0).key_id(), Eq(1234));
+  EXPECT_THAT(keyset->key(0).output_prefix_type(), Eq(OutputPrefixType::TINK));
+}
+
+TEST(KeysetDeriverWrapperTest, WrapMixedAndPrefersFullPrimitive) {
+  PrimitiveSet<KeysetDeriver>::Builder pset_builder;
+
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(1010101);
+  key_info.set_status(KeyStatusType::ENABLED);
+  key_info.set_output_prefix_type(OutputPrefixType::RAW);
+  key_info.set_type_url(
+      "type.googleapis.com/google.crypto.tink.PrfBasedDeriverKey");
+  pset_builder.AddPrimitive(std::make_unique<test::FakeKeysetDeriver>("legacy"),
+                            key_info);
+
+  key_info.set_key_id(2020202);
+  key_info.set_output_prefix_type(OutputPrefixType::TINK);
+  pset_builder.AddPrimaryPrimitive(
+      /*primitive=*/nullptr,
+      std::make_unique<test::FakeKeysetDeriver>("full_only"), key_info);
+
+  key_info.set_key_id(3030303);
+  key_info.set_output_prefix_type(OutputPrefixType::CRUNCHY);
+  pset_builder.AddPrimitive(
+      std::make_unique<test::FakeKeysetDeriver>("unused_legacy"),
+      std::make_unique<test::FakeKeysetDeriver>("preferred_full"), key_info);
+
+  absl::StatusOr<PrimitiveSet<KeysetDeriver>> pset =
+      std::move(pset_builder).Build();
+  ASSERT_THAT(pset, IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetDeriver>> wrapper_deriver =
+      KeysetDeriverWrapper().Wrap(
+          std::make_unique<PrimitiveSet<KeysetDeriver>>(*std::move(pset)));
+  ASSERT_THAT(wrapper_deriver, IsOk());
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> derived_keyset =
+      (*wrapper_deriver)->DeriveKeyset("salt");
+  ASSERT_THAT(derived_keyset, IsOk());
+  absl::StatusOr<Keyset> keyset = CleartextKeysetHandle::GetKeysetOrError(
+      **derived_keyset, InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(keyset, IsOk());
+
+  EXPECT_THAT(keyset->primary_key_id(), Eq(2020202));
+  ASSERT_THAT(keyset->key_size(), Eq(3));
+  EXPECT_THAT(keyset->key(0).key_data().type_url(), Eq("6:legacysalt"));
+  EXPECT_THAT(keyset->key(1).key_data().type_url(), Eq("9:full_onlysalt"));
+  EXPECT_THAT(keyset->key(2).key_data().type_url(),
+              Eq("14:preferred_fullsalt"));
+}
+
 TEST(KeysetDeriverWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
   KeysetInfo::KeyInfo key_info;
   key_info.set_key_id(1010101);

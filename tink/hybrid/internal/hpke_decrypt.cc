@@ -38,7 +38,6 @@
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "proto/hpke.pb.h"
 
 namespace crypto {
@@ -158,7 +157,7 @@ absl::StatusOr<std::unique_ptr<HybridDecrypt>> HpkeDecrypt::New(
   }
   return New(
       recipient_private_key.public_key().params(),
-      util::SecretDataFromStringView(recipient_private_key.private_key()),
+      SecretData(recipient_private_key.private_key()),
       /*output_prefix=*/"");
 }
 

@@ -25,13 +25,13 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
+#include "tink/secret_data.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_key.h"
 #include "tink/streamingaead/aes_ctr_hmac_streaming_parameters.h"
 #include "tink/streamingaead/internal/aes_ctr_hmac_streaming.h"
 #include "tink/subtle/random.h"
 #include "tink/util/input_stream_util.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/validation.h"
 #include "proto/common.pb.h"
 
@@ -153,7 +153,7 @@ AesCtrHmacStreamingKeyManager::DeriveKey(
   }
   google::crypto::tink::AesCtrHmacStreamingKey key;
   key.set_version(get_version());
-  key.set_key_value(util::SecretDataAsStringView(*randomness_or));
+  key.set_key_value(randomness_or->AsStringView());
   *key.mutable_params() = key_format.params();
   return key;
 }

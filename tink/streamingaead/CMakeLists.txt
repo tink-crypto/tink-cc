@@ -81,6 +81,7 @@ tink_cc_library(
     tink::core::key_manager
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::core::streaming_aead
     tink::streamingaead::internal::aes_gcm_hkdf_streaming
     tink::subtle::aes_gcm_hkdf_stream_segment_encrypter
@@ -118,6 +119,7 @@ tink_cc_library(
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::core::streaming_aead
     tink::streamingaead::internal::aes_ctr_hmac_streaming
     tink::subtle::random

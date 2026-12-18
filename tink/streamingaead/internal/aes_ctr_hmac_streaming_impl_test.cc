@@ -671,6 +671,39 @@ TEST(AesCtrHmacStreamingTest,
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(AesCtrHmacStreamSegmentDecrypterTest, DecryptNegativeSegmentNumberFails) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  AesCtrHmacStreaming::Params params = ValidParams();
+  std::string associated_data = "associated data";
+
+  auto enc_result =
+      AesCtrHmacStreamSegmentEncrypter::New(params, associated_data);
+  ASSERT_THAT(enc_result, IsOk());
+  auto enc = std::move(enc_result.value());
+  auto dec_result =
+      AesCtrHmacStreamSegmentDecrypter::New(params, associated_data);
+  ASSERT_THAT(dec_result, IsOk());
+  auto dec = std::move(dec_result.value());
+  ASSERT_THAT(dec->Init(enc->get_header()), IsOk());
+
+  std::vector<uint8_t> pt = {'h', 'e', 'l', 'l', 'o'};
+  std::vector<uint8_t> ct;
+  ASSERT_THAT(enc->EncryptSegment(pt, /*is_last_segment=*/false, &ct), IsOk());
+
+  std::vector<uint8_t> decrypted;
+  // -(1LL << 32) truncates to 0 as uint32_t and would alias segment 0's nonce.
+  EXPECT_THAT(dec->DecryptSegment(ct, -(int64_t{1} << 32),
+                                  /*is_last_segment=*/false, &decrypted),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("segment_number")));
+  EXPECT_THAT(
+      dec->DecryptSegment(ct, -1, /*is_last_segment=*/false, &decrypted),
+      StatusIs(absl::StatusCode::kInvalidArgument,
+               HasSubstr("segment_number")));
+}
+
 TEST(ValidateTest, WrongTagAlgo) {
   if (IsFipsModeEnabled()) {
     GTEST_SKIP() << "Not supported in FIPS-only mode";

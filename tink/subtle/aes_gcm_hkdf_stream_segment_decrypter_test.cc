@@ -266,6 +266,49 @@ TEST(AesGcmHkdfStreamSegmentDecrypterTest, testWrongCiphertextSegmentSize) {
   }
 }
 
+TEST(AesGcmHkdfStreamSegmentDecrypterTest, DecryptNegativeSegmentNumberFails) {
+  AesGcmHkdfStreamSegmentDecrypter::Params params;
+  params.ikm = Random::GetRandomKeyBytes(16);
+  params.hkdf_hash = SHA256;
+  params.derived_key_size = 16;
+  params.ciphertext_offset = 0;
+  params.ciphertext_segment_size = 128;
+  params.associated_data = "associated data";
+  auto dec_result = AesGcmHkdfStreamSegmentDecrypter::New(params);
+  ASSERT_THAT(dec_result, IsOk());
+  auto dec = std::move(dec_result.value());
+
+  auto enc_result = GetEncrypter(params.ikm, params.hkdf_hash,
+                                 params.derived_key_size,
+                                 params.ciphertext_offset,
+                                 params.ciphertext_segment_size,
+                                 params.associated_data);
+  ASSERT_THAT(enc_result, IsOk());
+  auto enc = std::move(enc_result.value());
+  ASSERT_THAT(dec->Init(enc->get_header()), IsOk());
+
+  std::vector<uint8_t> pt = {'h', 'e', 'l', 'l', 'o'};
+  std::vector<uint8_t> ct;
+  ASSERT_THAT(enc->EncryptSegment(pt, /*is_last_segment=*/false, &ct), IsOk());
+
+  std::vector<uint8_t> decrypted;
+  // -(1LL << 32) truncates to 0 as uint32_t and would alias segment 0's nonce.
+  auto alias_status =
+      dec->DecryptSegment(ct, -(int64_t{1} << 32), /*is_last_segment=*/false,
+                          &decrypted);
+  EXPECT_THAT(alias_status, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, alias_status.code());
+  EXPECT_PRED_FORMAT2(testing::IsSubstring, "segment_number",
+                      std::string(alias_status.message()));
+
+  auto neg_one_status =
+      dec->DecryptSegment(ct, -1, /*is_last_segment=*/false, &decrypted);
+  EXPECT_THAT(neg_one_status, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, neg_one_status.code());
+  EXPECT_PRED_FORMAT2(testing::IsSubstring, "segment_number",
+                      std::string(neg_one_status.message()));
+}
+
 }  // namespace
 }  // namespace subtle
 }  // namespace tink

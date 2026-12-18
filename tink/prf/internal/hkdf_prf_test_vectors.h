@@ -31,11 +31,11 @@ struct HkdfPrfTestVector {
   std::string output;
 };
 
-// Returns static test vectors for HKDF PRF from RFC 5869.
+// Returns static test vectors for HKDF PRF from RFC 5869 and Wycheproof.
 const std::vector<HkdfPrfTestVector>& CreateHkdfPrfTestVectors();
 
 // Returns static test vector for HKDF PRF for the given key size in bytes and
-// hash type from RFC 5869.
+// hash type from RFC 5869 and Wycheproof.
 const HkdfPrfTestVector& GetHkdfPrfTestVector(
     int key_size_in_bytes, HkdfPrfParameters::HashType hash_type);
 

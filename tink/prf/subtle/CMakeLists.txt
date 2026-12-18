@@ -43,17 +43,11 @@ tink_cc_library(
     create_hkdf_prf.cc
     create_hkdf_prf.h
   DEPS
-    absl::status
     absl::status_macros
     absl::statusor
-    tink::core::insecure_secret_key_access
-    tink::core::partial_key_access
-    tink::core::restricted_data
     tink::prf::hkdf_prf_key
-    tink::prf::hkdf_prf_parameters
     tink::prf::prf_set
-    tink::subtle::common_enums
-    tink::subtle::prf::hkdf_streaming_prf
+    tink::prf::internal::create_hkdf_streaming_prf
     tink::subtle::prf::prf_set_util
     tink::subtle::prf::streaming_prf
   PUBLIC

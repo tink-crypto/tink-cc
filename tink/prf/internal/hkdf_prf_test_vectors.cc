@@ -147,6 +147,20 @@ const HkdfPrfTestVectorMap& CreateHkdfPrfTestVectorsMap() {
                "0ac1af7002b3d761d1e55298da9d0506b9ae52057220a306e07b6b87"
                "e8df21d0ea00033de03984d34918",
            })},
+          // Wycheproof hkdf_sha512_test.json, tcId 57.
+          {{32, HkdfPrfParameters::HashType::kSha512},
+           MakeHkdfPrfTestVector(HkdfPrfTestVectorParams{
+               /*key_size_in_bytes=*/32,
+               /*hash_type=*/HkdfPrfParameters::HashType::kSha512,
+               /*salt_hex=*/"317a34d74b046e021493b750d058227d",
+               /*key_hex=*/
+               "101fe3335e827789564e7ef23a2a0401ae336d646ab15ed4b5edce6801f128"
+               "f0",
+               /*msg_hex=*/"8f9b9f4bb9ed5ebda37ea28f97aee40d533a56c9",
+               /*output_hex=*/
+               "22b30c7825570adc130f548a2a16eb50bb088829b76ae7e120e3892cd34c89"
+               "82c4dd029b011b8bc1b690",
+           })},
       });
   return *test_vectors;
 }

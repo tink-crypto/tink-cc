@@ -16,6 +16,8 @@
 
 #include "tink/hybrid/internal/hpke_context.h"
 
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -375,6 +377,29 @@ TEST(SplitPayloadTest, SplitsAtEncapsulatedKeyLengthForEachKem) {
         StatusIs(absl::StatusCode::kInvalidArgument,
                  HasSubstr("HPKE payload is too short")));
   }
+}
+
+TEST(HpkeContextExportBoundsTest, InvalidSecretLengthFails) {
+  HpkeParams hpke_params = {HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
+                            HpkeAead::kAes128Gcm};
+  HpkeTestParams params = DefaultHpkeTestParams();
+  absl::StatusOr<std::unique_ptr<HpkeContext>> sender_hpke_context =
+      HpkeContext::SetupSender(hpke_params, params.recipient_public_key,
+                               params.application_info);
+  ASSERT_THAT(sender_hpke_context, IsOk());
+
+  constexpr size_t kMaxSha256ExportLength = 255 * 32;
+  EXPECT_THAT((*sender_hpke_context)
+                  ->Export("context", kMaxSha256ExportLength + 1)
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      (*sender_hpke_context)->Export("context", size_t{1} << 20).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT((*sender_hpke_context)
+                  ->Export("context", std::numeric_limits<size_t>::max())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

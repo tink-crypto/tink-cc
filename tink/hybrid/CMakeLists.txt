@@ -165,7 +165,6 @@ tink_cc_library(
     tink::util::enums
     tink::util::errors
     tink::util::protobuf_helper
-    tink::util::secret_data
     tink::util::status
     tink::util::statusor
     tink::util::validation
@@ -651,6 +650,7 @@ tink_cc_test(
     tink::core::key_status
     tink::core::keyset_handle
     tink::core::registry
+    tink::core::secret_data
     tink::aead::aead_key_templates
     tink::aead::aes_gcm_key_manager
     tink::config::global_registry
@@ -661,8 +661,6 @@ tink_cc_test(
     tink::subtle::common_enums
     tink::subtle::hybrid_test_util
     tink::util::enums
-    tink::util::secret_data
-    tink::proto::aes_eax_cc_proto
     tink::proto::common_cc_proto
     tink::proto::ecies_aead_hkdf_cc_proto
     tink::proto::tink_cc_proto

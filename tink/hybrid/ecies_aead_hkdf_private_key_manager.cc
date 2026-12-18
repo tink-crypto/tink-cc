@@ -27,11 +27,9 @@
 #include "tink/internal/util.h"
 #include "tink/secret_data.h"
 #include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/validation.h"
 #include "proto/common.pb.h"
 #include "proto/ecies_aead_hkdf.pb.h"
-#include "proto/tink.pb.h"
 
 namespace crypto {
 namespace tink {
@@ -103,7 +101,7 @@ EciesAeadHkdfPrivateKeyManager::CreateKey(
   // Build EciesAeadHkdfPrivateKey.
   EciesAeadHkdfPrivateKey ecies_private_key;
   ecies_private_key.set_version(get_version());
-  ecies_private_key.set_key_value(util::SecretDataAsStringView(ec_key->priv));
+  ecies_private_key.set_key_value(ec_key->priv.AsStringView());
   auto ecies_public_key = ecies_private_key.mutable_public_key();
   ecies_public_key->set_version(get_version());
   ecies_public_key->set_x(ec_key->pub_x);

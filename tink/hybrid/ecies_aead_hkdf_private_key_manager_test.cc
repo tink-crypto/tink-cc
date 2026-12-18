@@ -39,11 +39,10 @@
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/registry.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/hybrid_test_util.h"
 #include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
-#include "proto/aes_eax.pb.h"
 #include "proto/common.pb.h"
 #include "proto/ecies_aead_hkdf.pb.h"
 #include "proto/tink.pb.h"
@@ -137,25 +136,24 @@ TEST(EciesAeadHkdfPrivateKeyManagerTest, ValidateKeyFormatNoKemHash) {
 
 TEST(EciesAeadHkdfPrivateKeyManagerTest, CreateKey) {
   EciesAeadHkdfKeyFormat key_format = CreateValidKeyFormat();
-  ASSERT_THAT(EciesAeadHkdfPrivateKeyManager().CreateKey(key_format).status(),
-              IsOk());
-  EciesAeadHkdfPrivateKey key =
-      EciesAeadHkdfPrivateKeyManager().CreateKey(key_format).value();
-  EXPECT_THAT(key.public_key().params().kem_params().curve_type(),
+  absl::StatusOr<EciesAeadHkdfPrivateKey> key =
+      EciesAeadHkdfPrivateKeyManager().CreateKey(key_format);
+  ASSERT_THAT(key, IsOk());
+  EXPECT_THAT(key->public_key().params().kem_params().curve_type(),
               Eq(key_format.params().kem_params().curve_type()));
-  EXPECT_THAT(key.public_key().params().kem_params().hkdf_hash_type(),
+  EXPECT_THAT(key->public_key().params().kem_params().hkdf_hash_type(),
               Eq(key_format.params().kem_params().hkdf_hash_type()));
-  EXPECT_THAT(key.public_key().params().dem_params().aead_dem().type_url(),
+  EXPECT_THAT(key->public_key().params().dem_params().aead_dem().type_url(),
               Eq(key_format.params().dem_params().aead_dem().type_url()));
-  EXPECT_THAT(key.public_key().params().dem_params().aead_dem().value(),
+  EXPECT_THAT(key->public_key().params().dem_params().aead_dem().value(),
               Eq(key_format.params().dem_params().aead_dem().value()));
   EXPECT_THAT(
-      key.public_key().params().dem_params().aead_dem().output_prefix_type(),
+      key->public_key().params().dem_params().aead_dem().output_prefix_type(),
       Eq(key_format.params().dem_params().aead_dem().output_prefix_type()));
 
-  EXPECT_THAT(key.public_key().x(), Not(IsEmpty()));
-  EXPECT_THAT(key.public_key().y(), Not(IsEmpty()));
-  EXPECT_THAT(key.key_value(), Not(IsEmpty()));
+  EXPECT_THAT(key->public_key().x(), Not(IsEmpty()));
+  EXPECT_THAT(key->public_key().y(), Not(IsEmpty()));
+  EXPECT_THAT(key->key_value(), Not(IsEmpty()));
 }
 
 EciesAeadHkdfPrivateKey CreateValidKey(
@@ -164,7 +162,7 @@ EciesAeadHkdfPrivateKey CreateValidKey(
       internal::GetEcKey(util::Enums::ProtoToSubtle(curve_type));
   EciesAeadHkdfPrivateKey key;
   key.set_version(0);
-  key.set_key_value(util::SecretDataAsStringView(ec_key.priv));
+  key.set_key_value(ec_key.priv.AsStringView());
   EciesAeadHkdfPublicKey* public_key = key.mutable_public_key();
   public_key->set_version(0);
   public_key->set_x(ec_key.pub_x);
@@ -316,27 +314,27 @@ TEST(EciesAeadHkdfPrivateKeyManagerTest, ValidateKeyNoKemHash) {
 
 TEST(EciesAeadHkdfPrivateKeyManagerTest, GetPublicKey) {
   EciesAeadHkdfPrivateKey key = CreateValidKey();
-  ASSERT_THAT(EciesAeadHkdfPrivateKeyManager().GetPublicKey(key).status(),
-              IsOk());
-  EciesAeadHkdfPublicKey public_key =
-      EciesAeadHkdfPrivateKeyManager().GetPublicKey(key).value();
-  EXPECT_THAT(public_key.params().kem_params().curve_type(),
+  absl::StatusOr<EciesAeadHkdfPublicKey> public_key =
+      EciesAeadHkdfPrivateKeyManager().GetPublicKey(key);
+  ASSERT_THAT(public_key, IsOk());
+  EXPECT_THAT(public_key->params().kem_params().curve_type(),
               Eq(key.public_key().params().kem_params().curve_type()));
-  EXPECT_THAT(public_key.params().kem_params().hkdf_hash_type(),
+  EXPECT_THAT(public_key->params().kem_params().hkdf_hash_type(),
               Eq(key.public_key().params().kem_params().hkdf_hash_type()));
-  EXPECT_THAT(public_key.params().dem_params().aead_dem().type_url(),
+  EXPECT_THAT(public_key->params().dem_params().aead_dem().type_url(),
               Eq(key.public_key().params().dem_params().aead_dem().type_url()));
-  EXPECT_THAT(public_key.params().dem_params().aead_dem().value(),
+  EXPECT_THAT(public_key->params().dem_params().aead_dem().value(),
               Eq(key.public_key().params().dem_params().aead_dem().value()));
-  EXPECT_THAT(public_key.params().dem_params().aead_dem().output_prefix_type(),
-              Eq(key.public_key()
-                     .params()
-                     .dem_params()
-                     .aead_dem()
-                     .output_prefix_type()));
+  EXPECT_THAT(
+      public_key->params().dem_params().aead_dem().output_prefix_type(),
+      Eq(key.public_key()
+             .params()
+             .dem_params()
+             .aead_dem()
+             .output_prefix_type()));
 
-  EXPECT_THAT(public_key.x(), Not(IsEmpty()));
-  EXPECT_THAT(public_key.y(), Not(IsEmpty()));
+  EXPECT_THAT(public_key->x(), Not(IsEmpty()));
+  EXPECT_THAT(public_key->y(), Not(IsEmpty()));
 }
 
 TEST(EciesAeadHkdfPrivateKeyManagerTest, Create) {
@@ -345,13 +343,14 @@ TEST(EciesAeadHkdfPrivateKeyManagerTest, Create) {
               IsOk());
 
   EciesAeadHkdfPrivateKey private_key = CreateValidKey();
-  EciesAeadHkdfPublicKey public_key =
-      EciesAeadHkdfPrivateKeyManager().GetPublicKey(private_key).value();
+  absl::StatusOr<EciesAeadHkdfPublicKey> public_key =
+      EciesAeadHkdfPrivateKeyManager().GetPublicKey(private_key);
+  ASSERT_THAT(public_key, IsOk());
 
   auto decrypt_or =
       EciesAeadHkdfPrivateKeyManager().GetPrimitive<HybridDecrypt>(private_key);
   ASSERT_THAT(decrypt_or, IsOk());
-  auto encrypt_or = EciesAeadHkdfHybridEncrypt::New(public_key);
+  auto encrypt_or = EciesAeadHkdfHybridEncrypt::New(*public_key);
   ASSERT_THAT(encrypt_or, IsOk());
 
   ASSERT_THAT(HybridEncryptThenDecrypt(encrypt_or.value().get(),
@@ -380,6 +379,59 @@ TEST(EciesAeadHkdfPrivateKeyManagerTest, CreateDifferentKey) {
                                        "some aad"),
               Not(IsOk()));
 }
+
+struct CreateKeyTestCase {
+  std::string test_name;
+  EllipticCurveType curve_type;
+  EcPointFormat point_format;
+};
+
+using EciesAeadHkdfCreateKeyTest = testing::TestWithParam<CreateKeyTestCase>;
+
+TEST_P(EciesAeadHkdfCreateKeyTest, CreateKeyEncryptThenDecrypt) {
+  ASSERT_THAT(Registry::RegisterKeyTypeManager(
+                  std::make_unique<AesGcmKeyManager>(), true),
+              IsOk());
+
+  EciesAeadHkdfKeyFormat key_format =
+      CreateValidKeyFormat(GetParam().curve_type);
+  key_format.mutable_params()->set_ec_point_format(GetParam().point_format);
+
+  EciesAeadHkdfPrivateKeyManager key_manager;
+  absl::StatusOr<EciesAeadHkdfPrivateKey> private_key =
+      key_manager.CreateKey(key_format);
+  ASSERT_THAT(private_key, IsOk());
+  EXPECT_THAT(key_manager.ValidateKey(*private_key), IsOk());
+
+  absl::StatusOr<EciesAeadHkdfPublicKey> public_key =
+      key_manager.GetPublicKey(*private_key);
+  ASSERT_THAT(public_key, IsOk());
+
+  absl::StatusOr<std::unique_ptr<HybridDecrypt>> decrypt =
+      key_manager.GetPrimitive<HybridDecrypt>(*private_key);
+  ASSERT_THAT(decrypt, IsOk());
+  absl::StatusOr<std::unique_ptr<HybridEncrypt>> encrypt =
+      EciesAeadHkdfHybridEncrypt::New(*public_key);
+  ASSERT_THAT(encrypt, IsOk());
+
+  EXPECT_THAT(HybridEncryptThenDecrypt(encrypt->get(), decrypt->get(),
+                                       "some text", "some aad"),
+              IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    EciesAeadHkdfCreateKeyTestSuite, EciesAeadHkdfCreateKeyTest,
+    testing::Values(
+        CreateKeyTestCase{"NistP256", EllipticCurveType::NIST_P256,
+                          EcPointFormat::UNCOMPRESSED},
+        CreateKeyTestCase{"NistP384", EllipticCurveType::NIST_P384,
+                          EcPointFormat::UNCOMPRESSED},
+        CreateKeyTestCase{"NistP521", EllipticCurveType::NIST_P521,
+                          EcPointFormat::UNCOMPRESSED},
+        CreateKeyTestCase{"Curve25519", EllipticCurveType::CURVE25519,
+                          EcPointFormat::COMPRESSED}),
+    [](const testing::TestParamInfo<EciesAeadHkdfCreateKeyTest::ParamType>&
+           info) { return info.param.test_name; });
 
 using EciesTestVectorTest = testing::TestWithParam<HybridTestVector>;
 

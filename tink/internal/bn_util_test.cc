@@ -32,7 +32,7 @@
 #include "absl/types/span.h"
 #include "openssl/bn.h"
 #include "tink/internal/ssl_unique_ptr.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -195,8 +195,7 @@ TEST(BnUtil, BignumToSecretData) {
     absl::StatusOr<SecretData> result =
         BignumToSecretData(expected_bn->get(), bn_bytes.size());
     ASSERT_THAT(result, IsOk());
-    EXPECT_EQ(absl::string_view(bn_bytes),
-              util::SecretDataAsStringView(*result));
+    EXPECT_EQ(absl::string_view(bn_bytes), result->AsStringView());
   }
 }
 

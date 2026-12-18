@@ -23,7 +23,7 @@
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -220,8 +220,8 @@ using XWingFunctionTest = TestWithParam<XWingFunctionTestVector>;
 TEST_P(XWingFunctionTest, ComputeXWingPublicKey) {
   XWingFunctionTestVector test_vector = GetParam();
 
-  absl::StatusOr<XWingKey> key = XWingKeyFromPrivateKey(
-      util::SecretDataFromStringView(test_vector.private_key));
+  absl::StatusOr<XWingKey> key =
+      XWingKeyFromPrivateKey(SecretData(test_vector.private_key));
   ASSERT_THAT(key, IsOk());
   EXPECT_THAT((*key).public_key,
               ElementsAreArray(test_vector.expected_public_key));

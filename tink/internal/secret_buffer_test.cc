@@ -25,7 +25,7 @@
 #include "gtest/gtest.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -242,7 +242,7 @@ TEST(SecretBufferTest, AppendStringViewWithEmpty2) {
 
 TEST(SecretBufferTest, AppendWithSecretData) {
   SecretBuffer buffer1("some data;");
-  SecretData data = util::SecretDataFromStringView("some other data;");
+  SecretData data("some other data;");
   buffer1.append(data);
   EXPECT_THAT(buffer1, Eq(SecretBuffer("some data;some other data;")));
 }

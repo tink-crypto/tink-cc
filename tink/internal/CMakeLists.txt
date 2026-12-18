@@ -364,7 +364,7 @@ tink_cc_test(
     absl::strings
     absl::span
     tink::internal::boringssl
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::test_util
 )
 
@@ -1666,7 +1666,7 @@ tink_cc_test(
     GTest::gmock
     absl::string_view
     absl::span
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::test_util
 )
 
@@ -1831,7 +1831,7 @@ tink_cc_test(
     GTest::gmock
     absl::status_matchers
     absl::statusor
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

@@ -395,7 +395,7 @@ cc_test(
     deps = [
         ":bn_util",
         ":ssl_unique_ptr",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
@@ -1667,7 +1667,7 @@ cc_test(
     srcs = ["secret_buffer_test.cc"],
     deps = [
         ":secret_buffer",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:test_util",
         "@abseil-cpp//absl/strings:string_view",
         "@abseil-cpp//absl/types:span",
@@ -1831,7 +1831,7 @@ cc_test(
     tags = ["requires_boringcrypto_update"],
     deps = [
         ":xwing_util",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status:status_matchers",

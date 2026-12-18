@@ -26,7 +26,7 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/status/status_matchers.h"
 #include "absl/types/span.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/test_matchers.h"
 
 namespace crypto {
@@ -72,7 +72,7 @@ TEST(RandomTest, MultipleGeneratedSecretDataAreUnique) {
     SecretData key = Random::GetRandomKeyBytes(16);
     EXPECT_THAT(key, SizeIs(16));
     // Convert and store as string to avoid SecretData equality and hashing.
-    random_keys.insert(std::string(util::SecretDataAsStringView(key)));
+    random_keys.insert(std::string(key.AsStringView()));
   }
   EXPECT_THAT(random_keys, SizeIs(kNumRandomItems));
 }

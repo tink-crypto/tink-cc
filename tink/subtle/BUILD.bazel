@@ -971,7 +971,6 @@ cc_test(
         "//tink/signature:ed25519_private_key",
         "//tink/signature/internal/testing:ed25519_test_vectors",
         "//tink/signature/internal/testing:signature_test_vector",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
@@ -1060,7 +1059,7 @@ cc_test(
     srcs = ["random_test.cc"],
     deps = [
         ":random",
-        "//tink/util:secret_data",
+        "//tink:secret_data",
         "//tink/util:test_matchers",
         "@abseil-cpp//absl/container:flat_hash_set",
         "@abseil-cpp//absl/status:status_matchers",

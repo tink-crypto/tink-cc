@@ -44,7 +44,6 @@
 #include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/subtle/ed25519_verify_boringssl.h"
 #include "tink/subtle/random.h"
-#include "tink/util/secret_data.h"
 
 namespace crypto {
 namespace tink {
@@ -78,8 +77,7 @@ class Ed25519SignBoringSslTest : public ::testing::Test {
     absl::string_view priv_bytes =
         typed_key->GetPrivateKeyBytes(GetPartialKeyAccess())
             .GetSecret(InsecureSecretKeyAccess::Get());
-    private_key_ =
-        util::SecretDataFromStringView(absl::StrCat(priv_bytes, public_key_));
+    private_key_ = SecretData(absl::StrCat(priv_bytes, public_key_));
   }
 
   std::string public_key_;
@@ -99,27 +97,30 @@ TEST_F(Ed25519SignBoringSslTest, testBasicSign) {
 
   // Sign a message.
   std::string message = "some data to be signed";
-  std::string signature = signer->Sign(message).value();
-  EXPECT_NE(signature, message);
-  EXPECT_EQ(signature.size(), kEd25519SignatureLenInBytes);
-  auto status = verifier->Verify(signature, message);
+  absl::StatusOr<std::string> signature = signer->Sign(message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_NE(*signature, message);
+  EXPECT_EQ(signature->size(), kEd25519SignatureLenInBytes);
+  auto status = verifier->Verify(*signature, message);
   EXPECT_THAT(status, IsOk());
 
   status = verifier->Verify("some bad signature", message);
   EXPECT_THAT(status, Not(IsOk()));
 
-  status = verifier->Verify(signature, "some bad message");
+  status = verifier->Verify(*signature, "some bad message");
   EXPECT_THAT(status, Not(IsOk()));
 
   // Loop 100 times, sign a random message twice using the signer and verify
   // that the signatures are the same.
   for (size_t i = 0; i < 100; i++) {
     message = subtle::Random::GetRandomBytes(i);
-    std::string signature1 = signer->Sign(message).value();
-    std::string signature2 = signer->Sign(message).value();
-    EXPECT_EQ(signature1, signature2);
+    absl::StatusOr<std::string> signature1 = signer->Sign(message);
+    ASSERT_THAT(signature1, IsOk());
+    absl::StatusOr<std::string> signature2 = signer->Sign(message);
+    ASSERT_THAT(signature2, IsOk());
+    EXPECT_EQ(*signature1, *signature2);
     // Verify that the signatures are valid.
-    status = verifier->Verify(signature1, message);
+    status = verifier->Verify(*signature1, message);
     EXPECT_THAT(status, IsOk());
   }
 }
@@ -151,24 +152,27 @@ TEST_F(Ed25519SignBoringSslTest, testMessageEmptyVersusNullStringView) {
 
   // Message is a null string_view.
   const absl::string_view empty_message;
-  auto signature = signer->Sign(empty_message).value();
-  EXPECT_NE(signature, empty_message);
-  EXPECT_EQ(signature.size(), kEd25519SignatureLenInBytes);
-  auto status = verifier->Verify(signature, empty_message);
+  absl::StatusOr<std::string> signature = signer->Sign(empty_message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_NE(*signature, empty_message);
+  EXPECT_EQ(signature->size(), kEd25519SignatureLenInBytes);
+  auto status = verifier->Verify(*signature, empty_message);
   EXPECT_THAT(status, IsOk());
 
   // Message is an empty string.
   const std::string message = "";
-  signature = signer->Sign(message).value();
-  EXPECT_EQ(signature.size(), kEd25519SignatureLenInBytes);
-  EXPECT_NE(signature, message);
-  status = verifier->Verify(signature, message);
+  signature = signer->Sign(message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_EQ(signature->size(), kEd25519SignatureLenInBytes);
+  EXPECT_NE(*signature, message);
+  status = verifier->Verify(*signature, message);
   EXPECT_THAT(status, IsOk());
 
   // Message is a default constructed string_view.
-  signature = signer->Sign(absl::string_view()).value();
-  EXPECT_EQ(signature.size(), kEd25519SignatureLenInBytes);
-  status = verifier->Verify(signature, absl::string_view());
+  signature = signer->Sign(absl::string_view());
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_EQ(signature->size(), kEd25519SignatureLenInBytes);
+  status = verifier->Verify(*signature, absl::string_view());
   EXPECT_THAT(status, IsOk());
 }
 

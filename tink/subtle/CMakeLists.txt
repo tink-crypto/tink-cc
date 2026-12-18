@@ -950,7 +950,6 @@ tink_cc_test(
     tink::signature::ed25519_private_key
     tink::signature::internal::testing::ed25519_test_vectors
     tink::signature::internal::testing::signature_test_vector
-    tink::util::secret_data
 )
 
 tink_cc_test(
@@ -1034,7 +1033,7 @@ tink_cc_test(
     absl::flat_hash_set
     absl::status_matchers
     absl::span
-    tink::util::secret_data
+    tink::core::secret_data
     tink::util::test_matchers
 )
 

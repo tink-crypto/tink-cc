@@ -10,10 +10,12 @@ tink_cc_library(
   DEPS
     tink::hybrid::internal::hpke_context_boringssl
     tink::hybrid::internal::hpke_util
+    tink::hybrid::internal::hpke_util_boringssl
     absl::memory
     absl::status
     absl::statusor
     absl::strings
+    tink::internal::boringssl
     tink::core::secret_data
 )
 

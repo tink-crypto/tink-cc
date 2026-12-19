@@ -259,6 +259,166 @@ TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest, SerializeAndParsePublicKey) {
   EXPECT_THAT((**public_handle)[0], Eq((*parsed_handle4)[0]));
 }
 
+// Duplicate JSON fields are rejected, to agree with the strict parsers used by
+// the Go and Java ports.
+
+constexpr char kHmacKeysetJson[] = R"json({
+  "primaryKeyId": 1770451605,
+  "key": [
+    {
+      "keyData": {
+        "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+        "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+        "keyMaterialType": "SYMMETRIC"
+      },
+      "status": "ENABLED",
+      "keyId": 1770451605,
+      "outputPrefixType": "TINK"
+    }
+  ]
+})json";
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest, ParseKeysetFromJsonWorks) {
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetFromJsonProtoKeysetFormat(kHmacKeysetJson,
+                                           InsecureSecretKeyAccess::Get());
+  ASSERT_THAT(keyset_handle, IsOk());
+  absl::StatusOr<std::unique_ptr<Mac>> mac =
+      (*keyset_handle).GetPrimitive<crypto::tink::Mac>(ConfigGlobalRegistry());
+  ASSERT_THAT(mac, IsOk());
+  ASSERT_THAT(
+      (*mac)->VerifyMac(
+          test::HexDecodeOrDie("016986f2956092d259136923c6f4323557714ec499"),
+          "data"),
+      IsOk());
+}
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
+       ParseKeysetWithDuplicatePrimaryKeyIdFails) {
+  std::string serialized_keyset = R"json({
+    "primaryKeyId": 1770451605,
+    "primaryKeyId": 42,
+    "key": [
+      {
+        "keyData": {
+          "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+          "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+          "keyMaterialType": "SYMMETRIC"
+        },
+        "status": "ENABLED",
+        "keyId": 1770451605,
+        "outputPrefixType": "TINK"
+      }
+    ]
+  })json";
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetFromJsonProtoKeysetFormat(serialized_keyset,
+                                           InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(keyset_handle, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset_handle.status().code());
+}
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
+       ParseKeysetWithDuplicateKeyIdFails) {
+  std::string serialized_keyset = R"json({
+    "primaryKeyId": 1770451605,
+    "key": [
+      {
+        "keyData": {
+          "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+          "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+          "keyMaterialType": "SYMMETRIC"
+        },
+        "status": "ENABLED",
+        "keyId": 1770451605,
+        "keyId": 42,
+        "outputPrefixType": "TINK"
+      }
+    ]
+  })json";
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetFromJsonProtoKeysetFormat(serialized_keyset,
+                                           InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(keyset_handle, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset_handle.status().code());
+}
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
+       ParseKeysetWithDuplicateStatusFails) {
+  std::string serialized_keyset = R"json({
+    "primaryKeyId": 1770451605,
+    "key": [
+      {
+        "keyData": {
+          "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+          "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+          "keyMaterialType": "SYMMETRIC"
+        },
+        "status": "DISABLED",
+        "status": "ENABLED",
+        "keyId": 1770451605,
+        "outputPrefixType": "TINK"
+      }
+    ]
+  })json";
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetFromJsonProtoKeysetFormat(serialized_keyset,
+                                           InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(keyset_handle, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset_handle.status().code());
+}
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
+       ParseKeysetWithDuplicateOutputPrefixTypeDoesNotTakeLastValue) {
+  // Under the legacy parser the second value would win, and the keyset would
+  // parse with output prefix type RAW. It must be rejected instead.
+  std::string serialized_keyset = R"json({
+    "primaryKeyId": 1770451605,
+    "key": [
+      {
+        "keyData": {
+          "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+          "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+          "keyMaterialType": "SYMMETRIC"
+        },
+        "status": "ENABLED",
+        "keyId": 1770451605,
+        "outputPrefixType": "TINK",
+        "outputPrefixType": "RAW"
+      }
+    ]
+  })json";
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetFromJsonProtoKeysetFormat(serialized_keyset,
+                                           InsecureSecretKeyAccess::Get());
+  EXPECT_THAT(keyset_handle, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset_handle.status().code());
+}
+
+TEST_F(SerializeKeysetToJsonProtoKeysetFormatTest,
+       ParseKeysetWithoutSecretWithDuplicatePrimaryKeyIdFails) {
+  std::string serialized_keyset = R"json({
+    "primaryKeyId": 1770451605,
+    "primaryKeyId": 42,
+    "key": [
+      {
+        "keyData": {
+          "typeUrl": "type.googleapis.com/google.crypto.tink.HmacKey",
+          "value": "GiDMog8CJ4ADs1E/XQF1msEwL32IPy9KQAJVMu4bEfnlhxIEEBAIAw==",
+          "keyMaterialType": "SYMMETRIC"
+        },
+        "status": "ENABLED",
+        "keyId": 1770451605,
+        "outputPrefixType": "TINK"
+      }
+    ]
+  })json";
+  absl::StatusOr<KeysetHandle> keyset_handle =
+      ParseKeysetWithoutSecretFromJsonProtoKeysetFormat(serialized_keyset);
+  EXPECT_THAT(keyset_handle, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset_handle.status().code());
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

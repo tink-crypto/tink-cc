@@ -31,7 +31,6 @@
 #include "tink/insecure_secret_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/secret_data.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 
@@ -43,7 +42,6 @@ namespace {
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::test::EqualsSecretData;
-using ::crypto::tink::util::SecretDataFromStringView;
 using ::testing::Eq;
 using ::testing::SizeIs;
 
@@ -132,8 +130,8 @@ TEST(BnEncodingUtilTest, GetSecretValueOfFixedLength) {
 
     EXPECT_THAT(
         bn_bytes_fixed_length,
-        absl_testing::IsOkAndHolds(EqualsSecretData(SecretDataFromStringView(
-            test::HexDecodeOrDie(absl::StrCat("0000", s))))));
+        absl_testing::IsOkAndHolds(EqualsSecretData(
+            SecretData(test::HexDecodeOrDie(absl::StrCat("0000", s))))));
   }
 }
 
@@ -160,7 +158,7 @@ TEST(BnEncodingUtilTest, GetSecretValueOfFixedLengthSameLength) {
 
   EXPECT_THAT(bn_bytes_fixed_length,
               absl_testing::IsOkAndHolds(
-                  EqualsSecretData(SecretDataFromStringView(bn_bytes))));
+                  EqualsSecretData(SecretData(bn_bytes))));
 }
 
 }  // namespace

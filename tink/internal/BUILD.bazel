@@ -1466,7 +1466,6 @@ cc_test(
         "//tink:insecure_secret_key_access",
         "//tink:restricted_data",
         "//tink:secret_data",
-        "//tink/util:secret_data",
         "//tink/util:test_matchers",
         "//tink/util:test_util",
         "@abseil-cpp//absl/status",

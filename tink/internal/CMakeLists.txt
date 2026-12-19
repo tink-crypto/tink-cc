@@ -1479,7 +1479,6 @@ tink_cc_test(
     tink::core::insecure_secret_key_access
     tink::core::restricted_data
     tink::core::secret_data
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
 )

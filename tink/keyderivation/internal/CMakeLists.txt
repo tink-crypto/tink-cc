@@ -203,8 +203,6 @@ tink_cc_library(
     tink::streamingaead::aes_gcm_hkdf_streaming_proto_serialization
     tink::subtle::common_enums
     tink::util::input_stream_util
-    tink::util::secret_data
-    tink::proto::aes_gcm_cc_proto
     tink::proto::tink_cc_proto
 )
 

@@ -135,7 +135,6 @@ cc_library(
     srcs = ["key_derivers.cc"],
     hdrs = ["key_derivers.h"],
     deps = [
-        "//proto:aes_gcm_cc_proto",
         "//proto:tink_cc_proto",
         "//tink:big_integer",
         "//tink:ec_point",
@@ -201,7 +200,6 @@ cc_library(
         "//tink/streamingaead:aes_gcm_hkdf_streaming_proto_serialization",
         "//tink/subtle:common_enums",
         "//tink/util:input_stream_util",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/functional:any_invocable",
         "@abseil-cpp//absl/log:absl_check",

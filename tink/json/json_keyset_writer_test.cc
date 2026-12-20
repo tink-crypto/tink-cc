@@ -31,6 +31,7 @@
 #include "absl/strings/string_view.h"
 #include "tink/binary_keyset_reader.h"
 #include "tink/cleartext_keyset_handle.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/json/json_keyset_reader.h"
 #include "tink/keyset_handle.h"
 #include "tink/keyset_reader.h"
@@ -428,7 +429,8 @@ TEST(JsonKeysetWriterTest, WriteEncryptedKeyset) {
       BinaryKeysetReader::New(keyset.SerializeAsString());
   ASSERT_THAT(reader.status(), IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(*std::move(reader));
+      CleartextKeysetHandle::Read(*std::move(reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle.status(), IsOk());
 
   // Prepare a keyset writer.
@@ -468,7 +470,8 @@ TEST(JsonKeysetWriterTest, WriteEncryptedKeysetWithNullWriter) {
       BinaryKeysetReader::New(keyset.SerializeAsString());
   ASSERT_THAT(reader.status(), IsOk());
   absl::StatusOr<std::unique_ptr<KeysetHandle>> keyset_handle =
-      CleartextKeysetHandle::Read(*std::move(reader));
+      CleartextKeysetHandle::Read(*std::move(reader),
+                                  InsecureSecretKeyAccess::Get());
   ASSERT_THAT(keyset_handle.status(), IsOk());
 
   DummyAead aead("dummy aead 42");

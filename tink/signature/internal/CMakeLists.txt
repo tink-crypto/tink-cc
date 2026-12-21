@@ -1755,6 +1755,7 @@ tink_cc_library(
     prehash_format.h
   DEPS
     absl::optional
+    absl::strings
     tink::internal::endian
 )
 

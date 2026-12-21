@@ -113,10 +113,10 @@ JwtRsaSsaPssPublicKey::Builder::ComputeKid() {
           "Custom kid must not be set for KidStrategy::kBase64EncodedKeyId.");
     }
     std::string base64_kid;
-    char buffer[4];
-    crypto::tink::internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(buffer),
-                                             *id_requirement_);
-    base64_kid = absl::WebSafeBase64Escape(absl::string_view(buffer, 4));
+    const crypto::tink::internal::BigEndian32 kid_bytes =
+        crypto::tink::internal::EncodeBigEndian32(*id_requirement_);
+    base64_kid = absl::WebSafeBase64Escape(
+        crypto::tink::internal::BigEndian32AsStringView(kid_bytes));
     return base64_kid;
   }
   if (parameters_->GetKidStrategy() ==

@@ -26,10 +26,12 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "openssl/bytestring.h"
 #include "openssl/crypto.h"
 #include "openssl/mldsa.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/signature/chunked_prehash.h"
 #include "tink/signature/internal/prehash_format.h"
@@ -86,6 +88,7 @@ absl::Status MlDsa44ChunkedPrehashComputationBoringSsl::Update(
   if (finalized_) {
     return absl::FailedPreconditionError(kAlreadyFinalizedError);
   }
+  data = EnsureStringNonNull(data);
   MLDSA44_prehash_update(&prehash_state_,
                          reinterpret_cast<const uint8_t*>(data.data()),
                          data.size());
@@ -99,9 +102,10 @@ MlDsa44ChunkedPrehashComputationBoringSsl::GetPrehash() {
   }
   finalized_ = true;
   std::string result = prehash_prefix_;
-  size_t prefix_len = result.size();
+  const size_t prefix_len = result.size();
   result.resize(prefix_len + MLDSA_MU_BYTES);
-  MLDSA44_prehash_finalize(reinterpret_cast<uint8_t*>(&result[prefix_len]),
+  absl::Span<char> mu_out = absl::MakeSpan(result).subspan(prefix_len);
+  MLDSA44_prehash_finalize(reinterpret_cast<uint8_t*>(mu_out.data()),
                            &prehash_state_);
   return result;
 }
@@ -144,7 +148,8 @@ MlDsa44ChunkedPrehashBoringSsl::New(const MlDsaPublicKey& public_key) {
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA44_public_key>();
-  if (!MLDSA44_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA44_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InvalidArgumentError("Invalid ML-DSA public key");
   }
 
@@ -199,6 +204,7 @@ absl::Status MlDsa65ChunkedPrehashComputationBoringSsl::Update(
   if (finalized_) {
     return absl::FailedPreconditionError(kAlreadyFinalizedError);
   }
+  data = EnsureStringNonNull(data);
   MLDSA65_prehash_update(&prehash_state_,
                          reinterpret_cast<const uint8_t*>(data.data()),
                          data.size());
@@ -212,9 +218,10 @@ MlDsa65ChunkedPrehashComputationBoringSsl::GetPrehash() {
   }
   finalized_ = true;
   std::string result = prehash_prefix_;
-  size_t prefix_len = result.size();
+  const size_t prefix_len = result.size();
   result.resize(prefix_len + MLDSA_MU_BYTES);
-  MLDSA65_prehash_finalize(reinterpret_cast<uint8_t*>(&result[prefix_len]),
+  absl::Span<char> mu_out = absl::MakeSpan(result).subspan(prefix_len);
+  MLDSA65_prehash_finalize(reinterpret_cast<uint8_t*>(mu_out.data()),
                            &prehash_state_);
   return result;
 }
@@ -257,7 +264,8 @@ MlDsa65ChunkedPrehashBoringSsl::New(const MlDsaPublicKey& public_key) {
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA65_public_key>();
-  if (!MLDSA65_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA65_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InvalidArgumentError("Invalid ML-DSA public key");
   }
 
@@ -312,6 +320,7 @@ absl::Status MlDsa87ChunkedPrehashComputationBoringSsl::Update(
   if (finalized_) {
     return absl::FailedPreconditionError(kAlreadyFinalizedError);
   }
+  data = EnsureStringNonNull(data);
   MLDSA87_prehash_update(&prehash_state_,
                          reinterpret_cast<const uint8_t*>(data.data()),
                          data.size());
@@ -325,9 +334,10 @@ MlDsa87ChunkedPrehashComputationBoringSsl::GetPrehash() {
   }
   finalized_ = true;
   std::string result = prehash_prefix_;
-  size_t prefix_len = result.size();
+  const size_t prefix_len = result.size();
   result.resize(prefix_len + MLDSA_MU_BYTES);
-  MLDSA87_prehash_finalize(reinterpret_cast<uint8_t*>(&result[prefix_len]),
+  absl::Span<char> mu_out = absl::MakeSpan(result).subspan(prefix_len);
+  MLDSA87_prehash_finalize(reinterpret_cast<uint8_t*>(mu_out.data()),
                            &prehash_state_);
   return result;
 }
@@ -370,7 +380,8 @@ MlDsa87ChunkedPrehashBoringSsl::New(const MlDsaPublicKey& public_key) {
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA87_public_key>();
-  if (!MLDSA87_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA87_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InvalidArgumentError("Invalid ML-DSA public key");
   }
 

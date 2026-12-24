@@ -38,6 +38,7 @@
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
@@ -70,6 +71,10 @@ absl::StatusOr<std::string> SslRsaSsaPssSign(RSA* rsa_private_key,
                                              const EVP_MD* sig_md,
                                              const EVP_MD* mgf1_md,
                                              int32_t salt_length) {
+  if (rsa_private_key == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "RSA private key is null.");
+  }
   const size_t kHashSize = EVP_MD_size(sig_md);
   // Make sure the size of the digest is correct.
   if (digest.size() != kHashSize) {
@@ -79,6 +84,10 @@ absl::StatusOr<std::string> SslRsaSsaPssSign(RSA* rsa_private_key,
                                      kHashSize, " got ", digest.size()));
   }
   const int kModulusSize = RSA_size(rsa_private_key);
+  if (kModulusSize <= 0) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Invalid RSA modulus size.");
+  }
   // We store the signature temporarily in a secret data: it will depend on the
   // secret key and if we store it in an unprotected buffer, dfsan will notice
   // in tests.
@@ -96,18 +105,18 @@ absl::StatusOr<std::string> SslRsaSsaPssSign(RSA* rsa_private_key,
   }
   std::string signature;
   subtle::ResizeStringUninitialized(&signature, kModulusSize);
-  ScopedAssumeRegionCoreDumpSafe scope(&signature[0], kModulusSize);
+  ScopedAssumeRegionCoreDumpSafe scope(signature.data(), kModulusSize);
   int signature_length = RSA_private_encrypt(
       /*flen=*/kModulusSize, /*from=*/temporary_buffer.data(),
-      /*to=*/reinterpret_cast<uint8_t*>(&signature[0]),
+      /*to=*/reinterpret_cast<uint8_t*>(signature.data()),
       /*rsa=*/rsa_private_key,
       /*padding=*/RSA_NO_PADDING);
-  if (signature_length < 0) {
+  if (signature_length != kModulusSize) {
     GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "RSA_private_encrypt failed.");
   }
-  DfsanClearLabel(&signature[0], kModulusSize);
+  DfsanClearLabel(signature.data(), kModulusSize);
   return signature;
 }
 
@@ -158,6 +167,7 @@ class RsaSsaPssSignBoringSslImpl : public PublicKeySign {
 
 absl::StatusOr<std::string> RsaSsaPssSignBoringSslImpl::SignWithoutPrefix(
     absl::string_view data) const {
+  data = EnsureStringNonNull(data);
   ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash_));
   ABSL_RETURN_IF_ERROR(hasher.Update(data));
   ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));

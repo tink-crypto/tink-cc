@@ -25,6 +25,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "absl/types/optional.h"
 #include "openssl/slhdsa.h"
 #include "tink/internal/fips_utils.h"
@@ -162,6 +163,27 @@ TEST_F(SlhDsaSignBoringSslTest, FipsModeShake256fFails) {
 
   EXPECT_THAT(NewSlhDsaSignBoringSsl(*private_key).status(),
               StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST_F(SlhDsaSignBoringSslTest, SignNullStringViewMessage) {
+  absl::StatusOr<SlhDsaParameters> parameters = SlhDsaParameters::Create(
+      SlhDsaParameters::HashType::kSha2,
+      /*private_key_size_in_bytes=*/SLHDSA_SHA2_128S_PRIVATE_KEY_BYTES,
+      SlhDsaParameters::SignatureType::kSmallSignature,
+      SlhDsaParameters::Variant::kTink);
+  ASSERT_THAT(parameters, IsOk());
+
+  absl::StatusOr<std::unique_ptr<SlhDsaPrivateKey>> private_key =
+      CreateSlhDsaKey(*parameters, /*id_requirement=*/0x01020304);
+  ASSERT_THAT(private_key, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      NewSlhDsaSignBoringSsl(**private_key);
+  ASSERT_THAT(signer, IsOk());
+
+  absl::StatusOr<std::string> signature = (*signer)->Sign(absl::string_view());
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_EQ(signature->size(), 5 + SLHDSA_SHA2_128S_SIGNATURE_BYTES);
 }
 
 }  // namespace

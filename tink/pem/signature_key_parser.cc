@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,6 +41,8 @@
 #include "tink/big_integer.h"
 #include "tink/ec_point.h"
 #include "tink/internal/bn_util.h"
+#include "tink/internal/call_with_core_dump_protection.h"
+#include "tink/internal/err_util.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/partial_key_access_token.h"
@@ -92,6 +95,7 @@ using ::crypto::tink::SecretKeyAccessToken;
 using ::crypto::tink::internal::BignumToSecretData;
 using ::crypto::tink::internal::BignumToString;
 using ::crypto::tink::internal::CallWithCoreDumpProtection;
+using ::crypto::tink::internal::GetSslErrors;
 using ::crypto::tink::internal::SecretBuffer;
 using ::crypto::tink::internal::SslUniquePtr;
 
@@ -102,14 +106,27 @@ int NoopFailingPassphraseCallback(char*, int, int, void*) { return -1; }
 
 absl::StatusOr<SslUniquePtr<EVP_PKEY>> PemToEvpPublicKey(
     absl::string_view pem_public_key) {
-  SslUniquePtr<BIO> bssl_evp_pkey_bio(BIO_new(BIO_s_mem()));
-  BIO_write(bssl_evp_pkey_bio.get(), pem_public_key.data(),
-            pem_public_key.size());
+  if (pem_public_key.empty()) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "PEM public key is empty");
+  }
+  if (pem_public_key.size() >
+      static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "PEM public key is too large");
+  }
+  SslUniquePtr<BIO> bssl_evp_pkey_bio(BIO_new_mem_buf(
+      pem_public_key.data(), static_cast<int>(pem_public_key.size())));
+  if (bssl_evp_pkey_bio == nullptr) {
+    GetSslErrors();
+    return absl::Status(absl::StatusCode::kInternal, "BIO_new_mem_buf failed");
+  }
   SslUniquePtr<EVP_PKEY> /*absl_nullable - not yet supported*/ bssl_evp_pkey(
       PEM_read_bio_PUBKEY(bssl_evp_pkey_bio.get(), /*out=*/nullptr,
                           /*cb=*/&NoopFailingPassphraseCallback,
                           /*userdata=*/nullptr));
   if (bssl_evp_pkey == nullptr) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "PEM Public Key parsing failed");
   }
@@ -118,11 +135,23 @@ absl::StatusOr<SslUniquePtr<EVP_PKEY>> PemToEvpPublicKey(
 
 absl::StatusOr<SslUniquePtr<EVP_PKEY>> PemToEvpPrivateKey(
     absl::string_view pem_private_key) {
-  SslUniquePtr<BIO> bssl_evp_pkey_bio(BIO_new(BIO_s_mem()));
-  CallWithCoreDumpProtection([&]() {
-    BIO_write(bssl_evp_pkey_bio.get(), pem_private_key.data(),
-              pem_private_key.size());
-  });
+  if (pem_private_key.empty()) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "PEM private key is empty");
+  }
+  if (pem_private_key.size() >
+      static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "PEM private key is too large");
+  }
+  // Use a read-only memory BIO so secret PEM bytes are not copied into an
+  // uncleansed heap BUF_MEM allocation.
+  SslUniquePtr<BIO> bssl_evp_pkey_bio(BIO_new_mem_buf(
+      pem_private_key.data(), static_cast<int>(pem_private_key.size())));
+  if (bssl_evp_pkey_bio == nullptr) {
+    GetSslErrors();
+    return absl::Status(absl::StatusCode::kInternal, "BIO_new_mem_buf failed");
+  }
 
   SslUniquePtr<EVP_PKEY> /*absl_nullable - not yet supported*/ bssl_evp_pkey(
       CallWithCoreDumpProtection([&]() -> EVP_PKEY* {
@@ -131,10 +160,11 @@ absl::StatusOr<SslUniquePtr<EVP_PKEY>> PemToEvpPrivateKey(
                                        /*userdata=*/nullptr);
       }));
   if (bssl_evp_pkey == nullptr) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "PEM Private Key parsing failed");
   }
-  return std::move(bssl_evp_pkey);
+  return bssl_evp_pkey;
 }
 
 // ================== ECDSA ==================
@@ -162,11 +192,22 @@ size_t FieldElementSizeInBytes(const EC_GROUP* group) {
 absl::StatusOr<crypto::tink::EcPoint> EcPointFromEcKey(const EC_KEY* ec_key) {
   SslUniquePtr<BIGNUM> x_coordinate(BN_new());
   SslUniquePtr<BIGNUM> y_coordinate(BN_new());
-  const EC_POINT* public_point = EC_KEY_get0_public_key(ec_key);
-  const EC_GROUP* ec_group = EC_KEY_get0_group(ec_key);
+  if (x_coordinate == nullptr || y_coordinate == nullptr) {
+    GetSslErrors();
+    return absl::Status(absl::StatusCode::kInternal, "BN_new failed");
+  }
+  const EC_POINT* /*absl_nullable - not yet supported*/ public_point =
+      EC_KEY_get0_public_key(ec_key);
+  const EC_GROUP* /*absl_nullable - not yet supported*/ ec_group =
+      EC_KEY_get0_group(ec_key);
+  if (public_point == nullptr || ec_group == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "EC key is missing public point or group");
+  }
   if (EC_POINT_get_affine_coordinates(ec_group, public_point,
                                       x_coordinate.get(), y_coordinate.get(),
                                       nullptr) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Failed to get affine coordinates");
   }
@@ -195,6 +236,7 @@ absl::StatusOr<EcdsaPrivateKey> ParseEcdsaPrivateKey(
   if (bssl_ec_key == nullptr || CallWithCoreDumpProtection([&]() {
                                   return EC_KEY_check_key(bssl_ec_key);
                                 }) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid ECDSA key");
   }
@@ -219,11 +261,16 @@ absl::StatusOr<EcdsaPrivateKey> ParseEcdsaPrivateKey(
                                                partial_key_access));
 
   // Private key.
-  const BIGNUM* priv_key = EC_KEY_get0_private_key(bssl_ec_key);
-  ABSL_ASSIGN_OR_RETURN(
-      SecretData && priv,
-      BignumToSecretData(priv_key,
-                         BN_num_bytes(EC_GROUP_get0_order(ec_group))));
+  const BIGNUM* /*absl_nullable - not yet supported*/ priv_key =
+      EC_KEY_get0_private_key(bssl_ec_key);
+  const BIGNUM* /*absl_nullable - not yet supported*/ order =
+      EC_GROUP_get0_order(ec_group);
+  if (priv_key == nullptr || order == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "EC key is missing private key or curve order");
+  }
+  ABSL_ASSIGN_OR_RETURN(SecretData && priv,
+                        BignumToSecretData(priv_key, BN_num_bytes(order)));
   RestrictedData private_key_value(std::move(priv), secret_key_access);
   ABSL_ASSIGN_OR_RETURN(EcdsaPrivateKey && private_key,
                         EcdsaPrivateKey::Create(public_key, private_key_value,
@@ -244,6 +291,7 @@ absl::StatusOr<EcdsaPublicKey> ParseEcdsaPublicKey(
   const EC_KEY* /*absl_nullable - not yet supported*/ bssl_ec_key =
       EVP_PKEY_get0_EC_KEY(bssl_evp_pubkey.get());
   if (bssl_ec_key == nullptr || EC_KEY_check_key(bssl_ec_key) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid ECDSA key");
   }
@@ -277,6 +325,7 @@ absl::StatusOr<Ed25519PublicKeyBytes> BsslEd25519PublicKeyFromEvpKey(
   size_t raw_key_len = raw_key.size();
   if (EVP_PKEY_get_raw_public_key(bssl_evp_pkey, raw_key.data(),
                                   &raw_key_len) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "Failed to get raw public key");
   }
@@ -313,6 +362,7 @@ absl::StatusOr<Ed25519PrivateKey> ParseEd25519PrivateKey(
         bssl_evp_pkey.get(), raw_priv_key_buffer.data(), &raw_priv_key_len);
   });
   if (get_raw_priv_key_status != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "Failed to get raw private key");
   }
@@ -371,32 +421,26 @@ absl::StatusOr<MlDsaPublicKey> ParseMlDsaPublicKey(
     return absl::InvalidArgumentError(
         "PEM parsing is only supported for no-prefix variants.");
   }
-  std::string public_key_bytes;
-  switch (parameters.GetInstance()) {
-    case MlDsaParameters::Instance::kMlDsa44: {
-      ABSL_ASSIGN_OR_RETURN(
-          public_key_bytes,
-          crypto::tink::internal::ParseMldsa44PublicKey(pem_public_key));
-      break;
+  absl::StatusOr<std::string> public_key_bytes =
+      [&]() -> absl::StatusOr<std::string> {
+    switch (parameters.GetInstance()) {
+      case MlDsaParameters::Instance::kMlDsa44:
+        return crypto::tink::internal::ParseMldsa44PublicKey(pem_public_key);
+      case MlDsaParameters::Instance::kMlDsa65:
+        return crypto::tink::internal::ParseMldsa65PublicKey(pem_public_key);
+      case MlDsaParameters::Instance::kMlDsa87:
+        return crypto::tink::internal::ParseMldsa87PublicKey(pem_public_key);
+      default:
+        return absl::InvalidArgumentError("Unsupported ML-DSA instance type");
     }
-    case MlDsaParameters::Instance::kMlDsa65: {
-      ABSL_ASSIGN_OR_RETURN(
-          public_key_bytes,
-          crypto::tink::internal::ParseMldsa65PublicKey(pem_public_key));
-      break;
-    }
-    case MlDsaParameters::Instance::kMlDsa87: {
-      ABSL_ASSIGN_OR_RETURN(
-          public_key_bytes,
-          crypto::tink::internal::ParseMldsa87PublicKey(pem_public_key));
-      break;
-    }
-    default:
-      return absl::InvalidArgumentError("Unsupported ML-DSA instance type");
+  }();
+  if (!public_key_bytes.ok()) {
+    GetSslErrors();
+    return public_key_bytes.status();
   }
 
   ABSL_ASSIGN_OR_RETURN(MlDsaPublicKey public_key,
-                        MlDsaPublicKey::Create(parameters, public_key_bytes,
+                        MlDsaPublicKey::Create(parameters, *public_key_bytes,
                                                /*id_requirement=*/std::nullopt,
                                                partial_key_access));
   return public_key;
@@ -446,8 +490,13 @@ absl::StatusOr<MlDsaPrivateKey> ParseMlDsaPrivateKey(
                                      &out_len_priv) == 1;
   });
   if (!get_private_key_success) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "Failed to get raw private key");
+  }
+  if (out_len_priv != MLDSA_SEED_BYTES) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Invalid ML-DSA private seed length");
   }
 
   RestrictedData private_key_value(SecretData(std::move(private_key_buffer)),
@@ -462,18 +511,24 @@ absl::StatusOr<MlDsaPrivateKey> ParseMlDsaPrivateKey(
 absl::StatusOr<BigInteger> ExtractAndValidateModulusFromBsslRsa(
     const RSA* rsa, int expected_modulus_size_in_bits,
     const BigInteger& expected_public_exponent) {
-  const BIGNUM *n, *e;
+  const BIGNUM* /*absl_nullable - not yet supported*/ n = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ e = nullptr;
   RSA_get0_key(rsa, &n, &e, /*out_d=*/nullptr);
   if (n == nullptr || e == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "RSA key is missing modulus or public exponent");
   }
 
-  int n_size = BN_num_bytes(n);
-  if (n_size * 8 != expected_modulus_size_in_bits) {
+  if (!BN_is_odd(n)) {
+    return absl::InvalidArgumentError("RSA modulus must be odd.");
+  }
+  if (expected_modulus_size_in_bits <= 0 ||
+      static_cast<size_t>(BN_num_bits(n)) !=
+          static_cast<size_t>(expected_modulus_size_in_bits)) {
     return absl::InvalidArgumentError(
         "Modulus size in PEM does not match parameters.");
   }
+  const int n_size = BN_num_bytes(n);
 
   // Check public exponent matches parameters.
   ABSL_ASSIGN_OR_RETURN(std::string e_str, BignumToString(e, BN_num_bytes(e)));
@@ -497,20 +552,31 @@ struct RsaPrivateKeyComponents {
 
 absl::StatusOr<RsaPrivateKeyComponents> ExtractRsaPrivateKeyComponents(
     const RSA* rsa) {
-  const BIGNUM *n, *d, *p, *q, *dmp1, *dmq1, *iqmp;
+  const BIGNUM* /*absl_nullable - not yet supported*/ n = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ d = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ p = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ q = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ dmp1 = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ dmq1 = nullptr;
+  const BIGNUM* /*absl_nullable - not yet supported*/ iqmp = nullptr;
   RSA_get0_key(rsa, &n, /*out_e=*/nullptr, &d);
   RSA_get0_factors(rsa, &p, &q);
   RSA_get0_crt_params(rsa, &dmp1, &dmq1, &iqmp);
 
-  if (d == nullptr || p == nullptr || q == nullptr || dmp1 == nullptr ||
-      dmq1 == nullptr || iqmp == nullptr) {
+  if (n == nullptr || d == nullptr || p == nullptr || q == nullptr ||
+      dmp1 == nullptr || dmq1 == nullptr || iqmp == nullptr) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "RSA key is missing required private parameters");
   }
 
-  int n_size = BN_num_bytes(n);
-  int p_size = BN_num_bytes(p);
-  int q_size = BN_num_bytes(q);
+  int n_size = 0;
+  int p_size = 0;
+  int q_size = 0;
+  CallWithCoreDumpProtection([&]() {
+    n_size = BN_num_bytes(n);
+    p_size = BN_num_bytes(p);
+    q_size = BN_num_bytes(q);
+  });
 
   RsaPrivateKeyComponents components;
   ABSL_ASSIGN_OR_RETURN(components.p, BignumToSecretData(p, p_size));
@@ -551,6 +617,7 @@ absl::StatusOr<RsaSsaPssPrivateKey> ParseRsaSsaPssPrivateKey(
   const RSA* /*absl_nullable - not yet supported*/ rsa = EVP_PKEY_get0_RSA(bssl_evp_pkey.get());
   if (rsa == nullptr ||
       CallWithCoreDumpProtection([&]() { return RSA_check_key(rsa); }) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument, "Invalid RSA key");
   }
 
@@ -587,6 +654,7 @@ absl::StatusOr<RsaSsaPssPublicKey> ParseRsaSsaPssPublicKey(
   // Not owning.
   const RSA* /*absl_nullable - not yet supported*/ rsa = EVP_PKEY_get0_RSA(bssl_evp_pubkey.get());
   if (rsa == nullptr) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid RSA public key");
   }
@@ -622,6 +690,7 @@ absl::StatusOr<RsaSsaPkcs1PrivateKey> ParseRsaSsaPkcs1PrivateKey(
   const RSA* /*absl_nullable - not yet supported*/ rsa = EVP_PKEY_get0_RSA(bssl_evp_pkey.get());
   if (rsa == nullptr ||
       CallWithCoreDumpProtection([&]() { return RSA_check_key(rsa); }) != 1) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument, "Invalid RSA key");
   }
 
@@ -658,11 +727,11 @@ absl::StatusOr<RsaSsaPkcs1PublicKey> ParseRsaSsaPkcs1PublicKey(
   // Not owning.
   const RSA* /*absl_nullable - not yet supported*/ rsa = EVP_PKEY_get0_RSA(bssl_evp_pubkey.get());
   if (rsa == nullptr) {
+    GetSslErrors();
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid RSA public key");
   }
-  return BsslRsaToRsaSsaPkcs1PublicKey(EVP_PKEY_get0_RSA(bssl_evp_pubkey.get()),
-                                       parameters, partial_key_access);
+  return BsslRsaToRsaSsaPkcs1PublicKey(rsa, parameters, partial_key_access);
 }
 
 }  // namespace

@@ -35,6 +35,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "openssl/err.h"
 #include "tink/internal/err_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/rsa_util.h"
@@ -616,6 +617,41 @@ TEST(RsaSsaPkcs1VerifyBoringSslTest, NonDefaultPublicExponent) {
                   ->Verify(nist_test_vector.signature,
                            nist_test_vector.message),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RsaSsaPkcs1VerifyBoringSslTest,
+     VerifyDrainsSslErrorQueueAndHandlesNullOrWrongLengthSignature) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureVerifyOnlyTestVector test_vector =
+      CreateRsaSsaPkcs1VerifyOnlyTestVectors()[0];
+  const auto* public_key = DynamicCast<const RsaSsaPkcs1PublicKey*>(
+      test_vector.signature_public_key.get());
+  ASSERT_THAT(public_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewRsaSsaPkcs1VerifyBoringSsl(*public_key);
+  ASSERT_THAT(verifier, IsOk());
+
+  // Corrupted signature of valid modulus length.
+  std::string bad_sig = test_vector.signature;
+  bad_sig.back() ^= 0x01;
+  ERR_clear_error();
+  EXPECT_THAT((*verifier)->Verify(bad_sig, test_vector.message),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  // Null, empty, short, and oversized signatures.
+  std::string oversized_sig = absl::StrCat(test_vector.signature, "x");
+  for (absl::string_view wrong_sig :
+       {absl::string_view(), absl::string_view(""),
+        absl::string_view(test_vector.signature).substr(0, 10),
+        absl::string_view(oversized_sig)}) {
+    ERR_clear_error();
+    EXPECT_THAT((*verifier)->Verify(wrong_sig, absl::string_view()),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+  }
 }
 
 }  // namespace

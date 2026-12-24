@@ -20,6 +20,8 @@ tink_cc_library(
     tink::core::secret_data
     tink::core::secret_key_access_token
     tink::internal::bn_util
+    tink::internal::call_with_core_dump_protection
+    tink::internal::err_util
     tink::internal::secret_buffer
     tink::internal::ssl_unique_ptr
     tink::signature::ecdsa_parameters
@@ -54,6 +56,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     absl::string_view
+    tink::internal::boringssl
     tink::core::big_integer
     tink::core::ec_point
     tink::core::insecure_secret_key_access_testonly
@@ -67,6 +70,7 @@ tink_cc_test(
     tink::config::config_2026
     tink::config::global_registry
     tink::config::key_gen_config_2026
+    tink::internal::ssl_unique_ptr
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
     tink::signature::ecdsa_public_key

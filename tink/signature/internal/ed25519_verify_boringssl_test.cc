@@ -27,6 +27,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "openssl/err.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/public_key_verify.h"
 #include "tink/rtti.h"
@@ -126,6 +127,37 @@ TEST_P(Ed25519VerifyBoringSslTestVectorTest,
 INSTANTIATE_TEST_SUITE_P(Ed25519VerifyBoringSslTestVectorTests,
                          Ed25519VerifyBoringSslTestVectorTest,
                          testing::ValuesIn(CreateEd25519TestVectors()));
+
+TEST(Ed25519VerifyBoringSslTest, VerifyHandlesNullInputsAndDrainsSslErrors) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Test not run in FIPS-only mode";
+  }
+  const SignatureTestVector& test_vector =
+      CreateEd25519EmptyMessageTestVector();
+  const Ed25519PrivateKey* typed_key = DynamicCast<const Ed25519PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(typed_key, testing::NotNull());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewEd25519VerifyBoringSsl(typed_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+
+  // Valid signature over a default-constructed null string_view message.
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, absl::string_view()),
+              IsOk());
+
+  // Corrupted signature and null signature fail without leaking SSL errors.
+  std::string bad_sig = test_vector.signature;
+  bad_sig.back() ^= 0x01;
+  ERR_clear_error();
+  EXPECT_THAT((*verifier)->Verify(bad_sig, absl::string_view()), Not(IsOk()));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT((*verifier)->Verify(absl::string_view(), absl::string_view()),
+              Not(IsOk()));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+}
 
 }  // namespace
 }  // namespace internal

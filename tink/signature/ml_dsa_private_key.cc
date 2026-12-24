@@ -137,24 +137,27 @@ absl::StatusOr<MlDsaPrivateKey> MlDsaPrivateKey::Create44(
   public_key_bytes_regen.resize(MLDSA44_PUBLIC_KEY_BYTES);
 
   status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes_regen[0],
-                                                   MLDSA44_PUBLIC_KEY_BYTES);
-    if (!CBB_init_fixed(&cbb,
-                        reinterpret_cast<uint8_t*>(&public_key_bytes_regen[0]),
-                        MLDSA44_PUBLIC_KEY_BYTES) ||
+    internal::ScopedAssumeRegionCoreDumpSafe scope(
+        public_key_bytes_regen.data(), MLDSA44_PUBLIC_KEY_BYTES);
+    if (!CBB_init_fixed(
+            &cbb, reinterpret_cast<uint8_t*>(public_key_bytes_regen.data()),
+            MLDSA44_PUBLIC_KEY_BYTES) ||
         !MLDSA44_marshal_public_key(&cbb, boringssl_public_key.get()) ||
         !CBB_finish(&cbb, nullptr, &size) || size != MLDSA44_PUBLIC_KEY_BYTES) {
       return absl::InternalError("Failed to serialize ML-DSA public key.");
     }
-    internal::DfsanClearLabel(&public_key_bytes_regen[0],
+    internal::DfsanClearLabel(public_key_bytes_regen.data(),
                               MLDSA44_PUBLIC_KEY_BYTES);
     return absl::OkStatus();
   });
+  if (!status.ok()) {
+    return status;
+  }
 
   absl::string_view expected_public_key_bytes =
       public_key.GetPublicKeyBytes(token);
-
-  if (CRYPTO_memcmp(expected_public_key_bytes.data(),
+  if (expected_public_key_bytes.size() != MLDSA44_PUBLIC_KEY_BYTES ||
+      CRYPTO_memcmp(expected_public_key_bytes.data(),
                     public_key_bytes_regen.data(),
                     MLDSA44_PUBLIC_KEY_BYTES) != 0) {
     return absl::InvalidArgumentError(
@@ -208,24 +211,27 @@ absl::StatusOr<MlDsaPrivateKey> MlDsaPrivateKey::Create65(
   public_key_bytes_regen.resize(MLDSA65_PUBLIC_KEY_BYTES);
 
   status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes_regen[0],
-                                                   MLDSA65_PUBLIC_KEY_BYTES);
-    if (!CBB_init_fixed(&cbb,
-                        reinterpret_cast<uint8_t*>(&public_key_bytes_regen[0]),
-                        MLDSA65_PUBLIC_KEY_BYTES) ||
+    internal::ScopedAssumeRegionCoreDumpSafe scope(
+        public_key_bytes_regen.data(), MLDSA65_PUBLIC_KEY_BYTES);
+    if (!CBB_init_fixed(
+            &cbb, reinterpret_cast<uint8_t*>(public_key_bytes_regen.data()),
+            MLDSA65_PUBLIC_KEY_BYTES) ||
         !MLDSA65_marshal_public_key(&cbb, boringssl_public_key.get()) ||
         !CBB_finish(&cbb, nullptr, &size) || size != MLDSA65_PUBLIC_KEY_BYTES) {
       return absl::InternalError("Failed to serialize ML-DSA public key.");
     }
-    internal::DfsanClearLabel(&public_key_bytes_regen[0],
+    internal::DfsanClearLabel(public_key_bytes_regen.data(),
                               MLDSA65_PUBLIC_KEY_BYTES);
     return absl::OkStatus();
   });
+  if (!status.ok()) {
+    return status;
+  }
 
   absl::string_view expected_public_key_bytes =
       public_key.GetPublicKeyBytes(token);
-
-  if (CRYPTO_memcmp(expected_public_key_bytes.data(),
+  if (expected_public_key_bytes.size() != MLDSA65_PUBLIC_KEY_BYTES ||
+      CRYPTO_memcmp(expected_public_key_bytes.data(),
                     public_key_bytes_regen.data(),
                     MLDSA65_PUBLIC_KEY_BYTES) != 0) {
     return absl::InvalidArgumentError(
@@ -279,24 +285,27 @@ absl::StatusOr<MlDsaPrivateKey> MlDsaPrivateKey::Create87(
   public_key_bytes_regen.resize(MLDSA87_PUBLIC_KEY_BYTES);
 
   status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&public_key_bytes_regen[0],
-                                                   MLDSA87_PUBLIC_KEY_BYTES);
-    if (!CBB_init_fixed(&cbb,
-                        reinterpret_cast<uint8_t*>(&public_key_bytes_regen[0]),
-                        MLDSA87_PUBLIC_KEY_BYTES) ||
+    internal::ScopedAssumeRegionCoreDumpSafe scope(
+        public_key_bytes_regen.data(), MLDSA87_PUBLIC_KEY_BYTES);
+    if (!CBB_init_fixed(
+            &cbb, reinterpret_cast<uint8_t*>(public_key_bytes_regen.data()),
+            MLDSA87_PUBLIC_KEY_BYTES) ||
         !MLDSA87_marshal_public_key(&cbb, boringssl_public_key.get()) ||
         !CBB_finish(&cbb, nullptr, &size) || size != MLDSA87_PUBLIC_KEY_BYTES) {
       return absl::InternalError("Failed to serialize ML-DSA public key.");
     }
-    internal::DfsanClearLabel(&public_key_bytes_regen[0],
+    internal::DfsanClearLabel(public_key_bytes_regen.data(),
                               MLDSA87_PUBLIC_KEY_BYTES);
     return absl::OkStatus();
   });
+  if (!status.ok()) {
+    return status;
+  }
 
   absl::string_view expected_public_key_bytes =
       public_key.GetPublicKeyBytes(token);
-
-  if (CRYPTO_memcmp(expected_public_key_bytes.data(),
+  if (expected_public_key_bytes.size() != MLDSA87_PUBLIC_KEY_BYTES ||
+      CRYPTO_memcmp(expected_public_key_bytes.data(),
                     public_key_bytes_regen.data(),
                     MLDSA87_PUBLIC_KEY_BYTES) != 0) {
     return absl::InvalidArgumentError(

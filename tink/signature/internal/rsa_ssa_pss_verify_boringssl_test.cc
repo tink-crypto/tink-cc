@@ -32,6 +32,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
+#include "openssl/err.h"
 #include "tink/big_integer.h"
 #include "tink/internal/err_util.h"
 #include "tink/internal/fips_utils.h"
@@ -524,6 +525,38 @@ TEST_P(RsaSsaPssVerifyBoringSslTestVectorTest, ModifiedSignatureDoesNotVerify) {
 INSTANTIATE_TEST_SUITE_P(RsaSsaPssVerifyBoringSslTestVectorTest,
                          RsaSsaPssVerifyBoringSslTestVectorTest,
                          testing::ValuesIn(CreateRsaSsaPssTestVectors()));
+
+TEST(RsaSsaPssVerifyBoringSslTest,
+     VerifyRejectsNullAndWrongSizedSignatureAndKeepsSslErrorsClean) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureTestVector& test_vector =
+      GetRsaSsaPssTestVector(2048, RsaSsaPssParameters::HashType::kSha256,
+                             RsaSsaPssParameters::Variant::kNoPrefix);
+  const auto* typed_key = DynamicCast<const RsaSsaPssPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(typed_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewRsaSsaPssVerifyBoringSsl(typed_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+
+  std::string oversized_sig = absl::StrCat(test_vector.signature, "x");
+  std::string short_sig =
+      test_vector.signature.substr(0, test_vector.signature.size() - 1);
+  const absl::string_view wrong_sigs[] = {
+      absl::string_view(),
+      absl::string_view(""),
+      absl::string_view(short_sig),
+      absl::string_view(oversized_sig),
+  };
+  for (absl::string_view wrong_sig : wrong_sigs) {
+    ERR_clear_error();
+    EXPECT_THAT((*verifier)->Verify(wrong_sig, absl::string_view()),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+  }
+}
 
 }  // namespace
 }  // namespace internal

@@ -34,6 +34,7 @@
 #include "openssl/digest.h"
 #endif
 #include "tink/internal/ec_util.h"
+#include "tink/internal/err_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/internal/util.h"
@@ -89,12 +90,14 @@ absl::Status Ed25519VerifyBoringSslImpl::VerifyWithoutPrefix(
 
   internal::SslUniquePtr<EVP_MD_CTX> md_ctx(EVP_MD_CTX_create());
   if (md_ctx == nullptr) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_MD_CTX_create failed.");
   }
   // `type` must be set to nullptr with Ed25519.
   if (EVP_DigestVerifyInit(md_ctx.get(), /*pctx=*/nullptr, /*type=*/nullptr,
                            /*e=*/nullptr, public_key_.get()) != 1) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_DigestVerifyInit failed.");
   }
@@ -105,6 +108,7 @@ absl::Status Ed25519VerifyBoringSslImpl::VerifyWithoutPrefix(
           signature.size(),
           /*data=*/reinterpret_cast<const uint8_t*>(data.data()),
           data.size()) != 1) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal, "Signature is not valid.");
   }
 
@@ -152,6 +156,7 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> NewEd25519VerifyBoringSsl(
       reinterpret_cast<const uint8_t*>(public_key.data()),
       internal::Ed25519KeyPubKeySize()));
   if (ssl_pub_key == nullptr) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_PKEY_new_raw_public_key failed");
   }

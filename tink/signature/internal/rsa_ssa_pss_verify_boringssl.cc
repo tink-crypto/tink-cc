@@ -38,6 +38,7 @@
 #include "tink/internal/md_util.h"
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
@@ -70,6 +71,10 @@ absl::Status SslRsaSsaPssVerify(RSA* rsa_public_key,
                                 absl::string_view message_digest,
                                 const EVP_MD* sig_md, const EVP_MD* mgf1_md,
                                 int32_t salt_length) {
+  if (rsa_public_key == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal, "RSA public key is null.");
+  }
+  signature = EnsureStringNonNull(signature);
   const int kHashSize = EVP_MD_size(sig_md);
   ABSL_CHECK_GE(kHashSize, 0);
   // Make sure the size of the digest is correct.
@@ -81,9 +86,20 @@ absl::Status SslRsaSsaPssVerify(RSA* rsa_public_key,
                      kHashSize, " got ", message_digest.size()));
   }
   const int kRsaModulusSize = RSA_size(rsa_public_key);
+  if (kRsaModulusSize <= 0) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Invalid RSA modulus size.");
+  }
+  if (signature.size() != static_cast<size_t>(kRsaModulusSize)) {
+    return absl::Status(
+        absl::StatusCode::kInvalidArgument,
+        absl::StrCat("Invalid signature size (likely an incorrect key is "
+                     "used); expected ",
+                     kRsaModulusSize, " got ", signature.size()));
+  }
   std::vector<uint8_t> recovered_message_digest(kRsaModulusSize);
   int recovered_message_digest_size = RSA_public_decrypt(
-      /*flen=*/signature.size(),
+      /*flen=*/kRsaModulusSize,
       /*from=*/reinterpret_cast<const uint8_t*>(signature.data()),
       /*to=*/recovered_message_digest.data(), /*rsa=*/rsa_public_key,
       /*padding=*/RSA_NO_PADDING);
@@ -154,6 +170,7 @@ class RsaSsaPssVerifyBoringSslImpl : public PublicKeyVerify {
 
 absl::Status RsaSsaPssVerifyBoringSslImpl::VerifyWithoutPrefix(
     absl::string_view signature, absl::string_view data) const {
+  data = EnsureStringNonNull(data);
   ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash_));
   ABSL_RETURN_IF_ERROR(hasher.Update(data));
   ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));

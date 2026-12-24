@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -31,12 +33,19 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/escaping.h"
 #include "absl/strings/string_view.h"
+#include "openssl/bio.h"
+#include "openssl/bn.h"
+#include "openssl/err.h"
+#include "openssl/evp.h"
+#include "openssl/pem.h"
+#include "openssl/rsa.h"
 #include "tink/big_integer.h"
 #include "tink/config/config_2026.h"
 #include "tink/config/global_registry.h"
 #include "tink/config/key_gen_config_2026.h"
 #include "tink/ec_point.h"
 #include "tink/insecure_secret_key_access.h"
+#include "tink/internal/ssl_unique_ptr.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
 #include "tink/partial_key_access.h"
@@ -2503,6 +2512,355 @@ TEST(PemParserRsaPkcs1Test,
                                         GetPartialKeyAccess())
                   .status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+std::string MakeRsaPublicKeyPem(absl::string_view n_bytes,
+                                absl::string_view e_bytes) {
+  crypto::tink::internal::SslUniquePtr<RSA> rsa(RSA_new());
+  ABSL_CHECK(rsa != nullptr);
+  BIGNUM* n = BN_bin2bn(reinterpret_cast<const uint8_t*>(n_bytes.data()),
+                        n_bytes.size(), nullptr);
+  BIGNUM* e = BN_bin2bn(reinterpret_cast<const uint8_t*>(e_bytes.data()),
+                        e_bytes.size(), nullptr);
+  ABSL_CHECK(n != nullptr && e != nullptr);
+  ABSL_CHECK_EQ(RSA_set0_key(rsa.get(), n, e, nullptr), 1);
+
+  crypto::tink::internal::SslUniquePtr<EVP_PKEY> pkey(EVP_PKEY_new());
+  ABSL_CHECK(pkey != nullptr);
+  ABSL_CHECK_EQ(EVP_PKEY_set1_RSA(pkey.get(), rsa.get()), 1);
+
+  crypto::tink::internal::SslUniquePtr<BIO> bio(BIO_new(BIO_s_mem()));
+  ABSL_CHECK(bio != nullptr);
+  ABSL_CHECK_EQ(PEM_write_bio_PUBKEY(bio.get(), pkey.get()), 1);
+
+  char* data = nullptr;
+  long len = BIO_get_mem_data(bio.get(), &data);
+  ABSL_CHECK(len > 0 && data != nullptr);
+  return std::string(data, static_cast<size_t>(len));
+}
+
+TEST(PemParserRsaHardeningTest, Rejects2047BitModulusIn256ByteEncoding) {
+  // 256-byte big-endian modulus whose MSB bit 7 is 0 (2047 significant bits).
+  std::string modulus_2047_bits = "\x7f" + std::string(255, '\xff');
+  std::string f4("\x01\x00\x01", 3);
+  std::string pem = MakeRsaPublicKeyPem(modulus_2047_bits, f4);
+
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPkcs1Parameters, pkcs1_params,
+      RsaSsaPkcs1Parameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetHashType(RsaSsaPkcs1Parameters::HashType::kSha256)
+          .SetVariant(RsaSsaPkcs1Parameters::Variant::kNoPrefix)
+          .Build());
+  EXPECT_THAT(
+      PemToRsaSsaPkcs1PublicKey(pem, pkcs1_params, GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPssParameters, pss_params,
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build());
+  EXPECT_THAT(
+      PemToRsaSsaPssPublicKey(pem, pss_params, GetPartialKeyAccess()).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PemParserRsaHardeningTest, RejectsEven2048BitModulus) {
+  std::string even_modulus =
+      "\x80" + std::string(254, '\xff') + std::string(1, '\xfe');
+  std::string f4("\x01\x00\x01", 3);
+  std::string pem = MakeRsaPublicKeyPem(even_modulus, f4);
+
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPkcs1Parameters, pkcs1_params,
+      RsaSsaPkcs1Parameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetHashType(RsaSsaPkcs1Parameters::HashType::kSha256)
+          .SetVariant(RsaSsaPkcs1Parameters::Variant::kNoPrefix)
+          .Build());
+  EXPECT_THAT(
+      PemToRsaSsaPkcs1PublicKey(pem, pkcs1_params, GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPssParameters, pss_params,
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build());
+  EXPECT_THAT(
+      PemToRsaSsaPssPublicKey(pem, pss_params, GetPartialKeyAccess()).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(PemParserHardeningTest, EmptyAndNullPemInputsFailAndDrainSslErrors) {
+  TINK_ASSERT_OK_AND_ASSIGN(
+      EcdsaParameters, ecdsa_params,
+      EcdsaParameters::Builder()
+          .SetCurveType(EcdsaParameters::CurveType::kNistP256)
+          .SetHashType(EcdsaParameters::HashType::kSha256)
+          .SetSignatureEncoding(EcdsaParameters::SignatureEncoding::kDer)
+          .SetVariant(EcdsaParameters::Variant::kNoPrefix)
+          .Build());
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPkcs1Parameters, rsa_params,
+      RsaSsaPkcs1Parameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetHashType(RsaSsaPkcs1Parameters::HashType::kSha256)
+          .SetVariant(RsaSsaPkcs1Parameters::Variant::kNoPrefix)
+          .Build());
+
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPssParameters, pss_params,
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build());
+  TINK_ASSERT_OK_AND_ASSIGN(
+      Ed25519Parameters, ed25519_params,
+      Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix));
+  TINK_ASSERT_OK_AND_ASSIGN(
+      MlDsaParameters, mldsa_params,
+      MlDsaParameters::Create(MlDsaParameters::Instance::kMlDsa44,
+                              MlDsaParameters::Variant::kNoPrefix));
+
+  constexpr absl::string_view kBadPems[] = {
+      absl::string_view(),
+      "",
+      "-----BEGIN PUBLIC KEY-----\ninvalid\n-----END PUBLIC KEY-----",
+      "-----BEGIN PRIVATE KEY-----\ninvalid\n-----END PRIVATE KEY-----",
+  };
+  for (absl::string_view bad_pem : kBadPems) {
+    ERR_clear_error();
+    EXPECT_THAT(
+        PemToEcdsaPublicKey(bad_pem, ecdsa_params, GetPartialKeyAccess())
+            .status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(PemToEcdsaPrivateKey(bad_pem, ecdsa_params,
+                                     InsecureSecretKeyAccess::Get(),
+                                     GetPartialKeyAccess())
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(
+        PemToRsaSsaPkcs1PublicKey(bad_pem, rsa_params, GetPartialKeyAccess())
+            .status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(PemToRsaSsaPkcs1PrivateKey(bad_pem, rsa_params,
+                                           InsecureSecretKeyAccess::Get(),
+                                           GetPartialKeyAccess())
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(
+        PemToRsaSsaPssPublicKey(bad_pem, pss_params, GetPartialKeyAccess())
+            .status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(PemToRsaSsaPssPrivateKey(bad_pem, pss_params,
+                                         InsecureSecretKeyAccess::Get(),
+                                         GetPartialKeyAccess())
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(
+        PemToEd25519PublicKey(bad_pem, ed25519_params, GetPartialKeyAccess())
+            .status(),
+        StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(PemToEd25519PrivateKey(bad_pem, ed25519_params,
+                                       InsecureSecretKeyAccess::Get(),
+                                       GetPartialKeyAccess())
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_FALSE(
+        PemToMlDsaPublicKey(bad_pem, mldsa_params, GetPartialKeyAccess()).ok());
+    EXPECT_EQ(ERR_peek_error(), 0u);
+
+    ERR_clear_error();
+    EXPECT_THAT(PemToMlDsaPrivateKey(bad_pem, mldsa_params,
+                                     InsecureSecretKeyAccess::Get(),
+                                     GetPartialKeyAccess())
+                    .status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+    EXPECT_EQ(ERR_peek_error(), 0u);
+  }
+}
+
+TEST(PemParserHardeningTest, WrongKeyTypePemInputsFailAndDrainSslErrors) {
+  TINK_ASSERT_OK_AND_ASSIGN(
+      EcdsaParameters, ecdsa_params,
+      EcdsaParameters::Builder()
+          .SetCurveType(EcdsaParameters::CurveType::kNistP256)
+          .SetHashType(EcdsaParameters::HashType::kSha256)
+          .SetSignatureEncoding(EcdsaParameters::SignatureEncoding::kDer)
+          .SetVariant(EcdsaParameters::Variant::kNoPrefix)
+          .Build());
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPkcs1Parameters, pkcs1_params,
+      RsaSsaPkcs1Parameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetHashType(RsaSsaPkcs1Parameters::HashType::kSha256)
+          .SetVariant(RsaSsaPkcs1Parameters::Variant::kNoPrefix)
+          .Build());
+  TINK_ASSERT_OK_AND_ASSIGN(
+      RsaSsaPssParameters, pss_params,
+      RsaSsaPssParameters::Builder()
+          .SetModulusSizeInBits(2048)
+          .SetSigHashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetMgf1HashType(RsaSsaPssParameters::HashType::kSha256)
+          .SetSaltLengthInBytes(32)
+          .SetVariant(RsaSsaPssParameters::Variant::kNoPrefix)
+          .Build());
+  TINK_ASSERT_OK_AND_ASSIGN(
+      Ed25519Parameters, ed25519_params,
+      Ed25519Parameters::Create(Ed25519Parameters::Variant::kNoPrefix));
+  TINK_ASSERT_OK_AND_ASSIGN(
+      MlDsaParameters, mldsa_params,
+      MlDsaParameters::Create(MlDsaParameters::Instance::kMlDsa44,
+                              MlDsaParameters::Variant::kNoPrefix));
+
+  // Passing a valid ECDSA public key PEM to RSA/Ed25519/ML-DSA parsers must
+  // fail cleanly without leaving stale BoringSSL errors on the thread stack.
+  ERR_clear_error();
+  EXPECT_THAT(PemToRsaSsaPkcs1PublicKey(kP256PublicKeyPem, pkcs1_params,
+                                        GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToRsaSsaPssPublicKey(kP256PublicKeyPem, pss_params,
+                                      GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToEd25519PublicKey(kP256PublicKeyPem, ed25519_params,
+                                    GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToMlDsaPublicKey(kP256PublicKeyPem, mldsa_params,
+                                  GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  // Passing a valid RSA public key PEM to ECDSA/Ed25519/ML-DSA parsers.
+  ERR_clear_error();
+  EXPECT_THAT(
+      PemToEcdsaPublicKey(kRsaPublicKeyPem, ecdsa_params, GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToEd25519PublicKey(kRsaPublicKeyPem, ed25519_params,
+                                    GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(
+      PemToMlDsaPublicKey(kRsaPublicKeyPem, mldsa_params, GetPartialKeyAccess())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  // Passing a valid ECDSA private key PEM to RSA/Ed25519/ML-DSA parsers.
+  ERR_clear_error();
+  EXPECT_THAT(PemToRsaSsaPkcs1PrivateKey(kP256PrivateKeyPem, pkcs1_params,
+                                         InsecureSecretKeyAccess::Get(),
+                                         GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToRsaSsaPssPrivateKey(kP256PrivateKeyPem, pss_params,
+                                       InsecureSecretKeyAccess::Get(),
+                                       GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToEd25519PrivateKey(kP256PrivateKeyPem, ed25519_params,
+                                     InsecureSecretKeyAccess::Get(),
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToMlDsaPrivateKey(kP256PrivateKeyPem, mldsa_params,
+                                   InsecureSecretKeyAccess::Get(),
+                                   GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  // Passing a valid RSA private key PEM to ECDSA/Ed25519/ML-DSA parsers.
+  ERR_clear_error();
+  EXPECT_THAT(PemToEcdsaPrivateKey(kRsaPrivateKeyPem, ecdsa_params,
+                                   InsecureSecretKeyAccess::Get(),
+                                   GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToEd25519PrivateKey(kRsaPrivateKeyPem, ed25519_params,
+                                     InsecureSecretKeyAccess::Get(),
+                                     GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT(PemToMlDsaPrivateKey(kRsaPrivateKeyPem, mldsa_params,
+                                   InsecureSecretKeyAccess::Get(),
+                                   GetPartialKeyAccess())
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
 }
 
 }  // namespace

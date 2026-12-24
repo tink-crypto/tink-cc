@@ -15,6 +15,8 @@
 ///////////////////////////////////////////////////////////////////////////////
 #include "tink/aead/internal/aead_util.h"
 
+#include <cstddef>
+
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
@@ -45,6 +47,10 @@ TEST(AeadUtilTest, GetAesGcmCipherForKeySize) {
     } else {
       EXPECT_THAT(cipher, Not(IsOk()));
     }
+  }
+  if constexpr (sizeof(size_t) > 4) {
+    EXPECT_THAT(GetAesGcmCipherForKeySize((size_t{1} << 32) + 16), Not(IsOk()));
+    EXPECT_THAT(GetAesGcmCipherForKeySize((size_t{1} << 32) + 32), Not(IsOk()));
   }
 }
 

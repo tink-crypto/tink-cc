@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -85,6 +86,17 @@ TEST(ZeroCopyAesEaxBoringSslTest, BasicZeroCopy) {
 
   EXPECT_EQ((*zc_cipher)->MaxEncryptionSize(message.size()),
             static_cast<int64_t>(message.size() + kNonceSize + kTagSize));
+  EXPECT_EQ((*zc_cipher)->MaxEncryptionSize(-1),
+            static_cast<int64_t>(kNonceSize + kTagSize));
+  EXPECT_EQ(
+      (*zc_cipher)->MaxEncryptionSize(std::numeric_limits<int64_t>::min()),
+      static_cast<int64_t>(kNonceSize + kTagSize));
+  EXPECT_EQ(
+      (*zc_cipher)->MaxEncryptionSize(std::numeric_limits<int64_t>::max()),
+      std::numeric_limits<int64_t>::max());
+  EXPECT_EQ(
+      (*zc_cipher)->MaxDecryptionSize(std::numeric_limits<int64_t>::min()), 0);
+  EXPECT_EQ((*zc_cipher)->MaxDecryptionSize(-1), 0);
   for (int64_t ct_size = 0; ct_size <= int64_t{kNonceSize + kTagSize};
        ++ct_size) {
     EXPECT_EQ((*zc_cipher)->MaxDecryptionSize(ct_size), 0);

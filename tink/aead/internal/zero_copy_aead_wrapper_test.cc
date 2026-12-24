@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -323,6 +324,122 @@ TEST(ZeroCopyAeadWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
 
     EXPECT_THAT(ZeroCopyAeadWrapper().Wrap(std::move(aead_set)).status(),
                 StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
+TEST(ZeroCopyAeadWrapperTest, EncryptFailsOnInvalidSizesFromPrimitive) {
+  auto make_wrapped = [](std::unique_ptr<MockZeroCopyAead> mock_aead) {
+    KeysetInfo::KeyInfo key_info;
+    key_info.set_output_prefix_type(OutputPrefixType::TINK);
+    key_info.set_key_id(1234543);
+    key_info.set_status(KeyStatusType::ENABLED);
+    PrimitiveSet<ZeroCopyAead>::Builder builder;
+    builder.AddPrimaryPrimitive(std::move(mock_aead), key_info);
+    absl::StatusOr<PrimitiveSet<ZeroCopyAead>> built =
+        std::move(builder).Build();
+    EXPECT_THAT(built, IsOk());
+    return ZeroCopyAeadWrapper().Wrap(
+        std::make_unique<PrimitiveSet<ZeroCopyAead>>(*std::move(built)));
+  };
+
+  {
+    auto mock_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(-1));
+    auto wrapped = make_wrapped(std::move(mock_aead));
+    ASSERT_THAT(wrapped, IsOk());
+    EXPECT_THAT((*wrapped)->Encrypt(kPlaintext, kAad).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(std::numeric_limits<int64_t>::max()));
+    auto wrapped = make_wrapped(std::move(mock_aead));
+    ASSERT_THAT(wrapped, IsOk());
+    EXPECT_THAT((*wrapped)->Encrypt(kPlaintext, kAad).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(kCiphertext.size()));
+    EXPECT_CALL(*mock_aead, Encrypt(kPlaintext, kAad, _)).WillOnce(Return(-1));
+    auto wrapped = make_wrapped(std::move(mock_aead));
+    ASSERT_THAT(wrapped, IsOk());
+    EXPECT_THAT((*wrapped)->Encrypt(kPlaintext, kAad).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(kCiphertext.size()));
+    EXPECT_CALL(*mock_aead, Encrypt(kPlaintext, kAad, _))
+        .WillOnce(Return(static_cast<int64_t>(kCiphertext.size()) + 1));
+    auto wrapped = make_wrapped(std::move(mock_aead));
+    ASSERT_THAT(wrapped, IsOk());
+    EXPECT_THAT((*wrapped)->Encrypt(kPlaintext, kAad).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+}
+
+TEST(ZeroCopyAeadWrapperTest, DecryptFailsOnInvalidSizesFromPrimitive) {
+  auto make_wrapped = [](OutputPrefixType prefix_type,
+                         std::unique_ptr<MockZeroCopyAead> mock_aead) {
+    KeysetInfo::KeyInfo key_info;
+    key_info.set_output_prefix_type(prefix_type);
+    key_info.set_key_id(0x01020304);
+    key_info.set_status(KeyStatusType::ENABLED);
+    PrimitiveSet<ZeroCopyAead>::Builder builder;
+    builder.AddPrimaryPrimitive(std::move(mock_aead), key_info);
+    absl::StatusOr<PrimitiveSet<ZeroCopyAead>> built =
+        std::move(builder).Build();
+    EXPECT_THAT(built, IsOk());
+    return ZeroCopyAeadWrapper().Wrap(
+        std::make_unique<PrimitiveSet<ZeroCopyAead>>(*std::move(built)));
+  };
+
+  const std::string tink_ct =
+      std::string("\x01\x01\x02\x03\x04", 5) + std::string(kCiphertext);
+
+  for (OutputPrefixType prefix_type :
+       {OutputPrefixType::TINK, OutputPrefixType::RAW}) {
+    const std::string ct = prefix_type == OutputPrefixType::TINK
+                               ? tink_ct
+                               : std::string(kCiphertext);
+    const size_t inner_len = kCiphertext.size();
+
+    {
+      auto mock_aead = std::make_unique<MockZeroCopyAead>();
+      EXPECT_CALL(*mock_aead, MaxDecryptionSize(inner_len))
+          .WillOnce(Return(-1));
+      auto wrapped = make_wrapped(prefix_type, std::move(mock_aead));
+      ASSERT_THAT(wrapped, IsOk());
+      EXPECT_THAT((*wrapped)->Decrypt(ct, kAad).status(),
+                  StatusIs(absl::StatusCode::kInternal));
+    }
+    {
+      auto mock_aead = std::make_unique<MockZeroCopyAead>();
+      EXPECT_CALL(*mock_aead, MaxDecryptionSize(inner_len))
+          .WillOnce(Return(kPlaintext.size()));
+      EXPECT_CALL(*mock_aead, Decrypt(kCiphertext, kAad, _))
+          .WillOnce(Return(-1));
+      auto wrapped = make_wrapped(prefix_type, std::move(mock_aead));
+      ASSERT_THAT(wrapped, IsOk());
+      EXPECT_THAT((*wrapped)->Decrypt(ct, kAad).status(),
+                  StatusIs(absl::StatusCode::kInternal));
+    }
+    {
+      auto mock_aead = std::make_unique<MockZeroCopyAead>();
+      EXPECT_CALL(*mock_aead, MaxDecryptionSize(inner_len))
+          .WillOnce(Return(kPlaintext.size()));
+      EXPECT_CALL(*mock_aead, Decrypt(kCiphertext, kAad, _))
+          .WillOnce(Return(static_cast<int64_t>(kPlaintext.size()) + 1));
+      auto wrapped = make_wrapped(prefix_type, std::move(mock_aead));
+      ASSERT_THAT(wrapped, IsOk());
+      EXPECT_THAT((*wrapped)->Decrypt(ct, kAad).status(),
+                  StatusIs(absl::StatusCode::kInternal));
+    }
   }
 }
 

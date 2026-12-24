@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -78,7 +79,15 @@ class AesEaxBoringSslImpl : public internal::ZeroCopyAead {
         output_prefix_(output_prefix) {}
 
   int64_t MaxEncryptionSize(int64_t plaintext_size) const override {
-    return output_prefix_.size() + plaintext_size + nonce_size_ + kTagSize;
+    const int64_t overhead =
+        static_cast<int64_t>(output_prefix_.size() + nonce_size_ + kTagSize);
+    if (plaintext_size < 0) {
+      return overhead;
+    }
+    if (plaintext_size > std::numeric_limits<int64_t>::max() - overhead) {
+      return std::numeric_limits<int64_t>::max();
+    }
+    return plaintext_size + overhead;
   }
 
   absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
@@ -86,8 +95,9 @@ class AesEaxBoringSslImpl : public internal::ZeroCopyAead {
                                   absl::Span<char> buffer) const override;
 
   int64_t MaxDecryptionSize(int64_t ciphertext_size) const override {
-    const int64_t overhead = output_prefix_.size() + nonce_size_ + kTagSize;
-    if (ciphertext_size < overhead) {
+    const int64_t overhead =
+        static_cast<int64_t>(output_prefix_.size() + nonce_size_ + kTagSize);
+    if (ciphertext_size <= overhead) {
       return 0;
     }
     return ciphertext_size - overhead;
@@ -111,7 +121,14 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Encrypt(
   plaintext = internal::EnsureStringNonNull(plaintext);
   associated_data = internal::EnsureStringNonNull(associated_data);
 
-  size_t ciphertext_size = MaxEncryptionSize(plaintext.size());
+  const size_t overhead = output_prefix_.size() + nonce_size_ + kTagSize;
+  if (plaintext.size() >
+      static_cast<size_t>(std::numeric_limits<int64_t>::max()) - overhead) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Plaintext too large");
+  }
+  const size_t ciphertext_size = static_cast<size_t>(
+      MaxEncryptionSize(static_cast<int64_t>(plaintext.size())));
   if (buffer.size() < ciphertext_size) {
     return absl::Status(
         absl::StatusCode::kInvalidArgument,
@@ -147,13 +164,14 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Encrypt(
             reinterpret_cast<const uint8_t*>(plaintext.data()),
             plaintext.size(),
             reinterpret_cast<const uint8_t*>(associated_data.data()),
-            associated_data.size())) {
+            associated_data.size()) ||
+        out_len != raw_ciphertext_and_tag.size()) {
       return absl::Status(absl::StatusCode::kInternal, "Encryption failed");
     }
     // Declassify the ciphertext: this is now safe to give to the adversary.
     // (Note: we currently do not propagate labels of the associated data).
     crypto::tink::internal::DfsanClearLabel(buffer.data(), ciphertext_size);
-    return ciphertext_size;
+    return static_cast<int64_t>(ciphertext_size);
   });
 }
 
@@ -168,6 +186,10 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Decrypt(
   if (ct_size < output_prefix_.size() + nonce_size_ + kTagSize) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Ciphertext too short");
+  }
+  if (ct_size > static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Ciphertext too large");
   }
   size_t out_size = ct_size - output_prefix_.size() - kTagSize - nonce_size_;
   if (buffer.size() < out_size) {
@@ -188,6 +210,12 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Decrypt(
   absl::string_view nonce = ciphertext.substr(0, nonce_size_);
   absl::string_view raw_ciphertext_and_tag = ciphertext.substr(nonce_size_);
   return internal::CallWithCoreDumpProtection([&]() -> absl::StatusOr<int64_t> {
+    // If out_size == 0, buffer.data() may be null or point past the end of an
+    // empty buffer; pass a valid 1-byte dummy pointer when calling into
+    // BoringSSL or core dump scopes.
+    uint8_t dummy = 0;
+    uint8_t* out_ptr =
+        out_size == 0 ? &dummy : reinterpret_cast<uint8_t*>(buffer.data());
     // The plaintext region is allowed to leak. In successful decryptions,
     // the adversary can already get the plaintext via core dumps (since
     // the API specifies that the plaintext is in a caller-provided buffer,
@@ -200,13 +228,7 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Decrypt(
     // querying the actual ciphertext (which does not seem useful). Hence,
     // we declare this to be sufficiently safe at the moment.
     crypto::tink::internal::ScopedAssumeRegionCoreDumpSafe scope_object(
-        buffer.data(), out_size);
-    // If out_size == 0, buffer.data() may be null or point past the end of an
-    // empty buffer; pass a valid 1-byte dummy pointer when calling into
-    // BoringSSL.
-    uint8_t dummy = 0;
-    uint8_t* out_ptr =
-        out_size == 0 ? &dummy : reinterpret_cast<uint8_t*>(buffer.data());
+        out_ptr, out_size);
     size_t out_len = 0;
     if (!EVP_AEAD_CTX_open(
             context_.get(), out_ptr, &out_len, out_size,
@@ -218,11 +240,15 @@ absl::StatusOr<int64_t> AesEaxBoringSslImpl::Decrypt(
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "Authentication failed");
     }
+    if (out_len != out_size) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "Decryption produced invalid output length");
+    }
     // Declassify the plaintext: this is now safe to give to the adversary
     // (since the API specifies that the plaintext is in a caller-provided
     // buffer which can leak so the user is responsible for this).
-    crypto::tink::internal::DfsanClearLabel(buffer.data(), out_size);
-    return out_size;
+    crypto::tink::internal::DfsanClearLabel(out_ptr, out_size);
+    return static_cast<int64_t>(out_size);
   });
 }
 

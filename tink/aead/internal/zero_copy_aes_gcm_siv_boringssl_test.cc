@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -102,6 +103,24 @@ TEST_F(ZeroCopyAesGcmSivBoringSslTest,
        MaxDecryptionSizeOfMaxEncryptionSizeOfMessageIsMessageSize) {
   EXPECT_EQ(kMessage.size(), cipher_->MaxDecryptionSize(
                                  cipher_->MaxEncryptionSize(kMessage.size())));
+}
+
+TEST_F(ZeroCopyAesGcmSivBoringSslTest,
+       MaxSizesHandleBoundaryAndOverflowInputs) {
+  constexpr int64_t kOverhead = kNonceSizeInBytes + kTagSizeInBytes;
+  EXPECT_EQ(cipher_->MaxDecryptionSize(std::numeric_limits<int64_t>::min()), 0);
+  EXPECT_EQ(cipher_->MaxDecryptionSize(-1), 0);
+  EXPECT_EQ(cipher_->MaxDecryptionSize(0), 0);
+  EXPECT_EQ(cipher_->MaxDecryptionSize(kOverhead - 1), 0);
+  EXPECT_EQ(cipher_->MaxDecryptionSize(kOverhead), 0);
+  EXPECT_EQ(cipher_->MaxDecryptionSize(kOverhead + 1), 1);
+
+  EXPECT_EQ(cipher_->MaxEncryptionSize(std::numeric_limits<int64_t>::min()),
+            kOverhead);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(-1), kOverhead);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(0), kOverhead);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(std::numeric_limits<int64_t>::max()),
+            std::numeric_limits<int64_t>::max());
 }
 
 TEST_F(ZeroCopyAesGcmSivBoringSslTest, EncryptDecrypt) {

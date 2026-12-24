@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -79,14 +80,29 @@ class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
         output_prefix_(output_prefix) {}
 
   int64_t MaxEncryptionSize(int64_t plaintext_size) const override {
-    return output_prefix_.size() + base_x_aes_gcm_.min_ct_size() +
-           plaintext_size;
+    const int64_t overhead = static_cast<int64_t>(output_prefix_.size()) +
+                             base_x_aes_gcm_.min_ct_size();
+    if (plaintext_size < 0) {
+      return overhead;
+    }
+    if (plaintext_size > std::numeric_limits<int64_t>::max() - overhead) {
+      return std::numeric_limits<int64_t>::max();
+    }
+    return plaintext_size + overhead;
   }
 
   absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
                                   absl::string_view associated_data,
                                   absl::Span<char> buffer) const override {
-    const int64_t max_encryption_size = MaxEncryptionSize(plaintext.size());
+    const size_t overhead =
+        output_prefix_.size() + base_x_aes_gcm_.min_ct_size();
+    if (plaintext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max()) - overhead) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Plaintext too large");
+    }
+    const int64_t max_encryption_size =
+        MaxEncryptionSize(static_cast<int64_t>(plaintext.size()));
     ABSL_CHECK_GE(max_encryption_size, 0);
     if (buffer.size() < static_cast<size_t>(max_encryption_size)) {
       return absl::Status(
@@ -119,22 +135,33 @@ class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
     }
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<ZeroCopyAead> zero_copy_aead,
                           NewDerivedZeroCopyAesGcm(*std::move(derived_key)));
-    absl::StatusOr<int64_t> written_bytes = zero_copy_aead->Encrypt(
-        plaintext, associated_data,
-        buffer_after_prefix.subspan(base_x_aes_gcm_.salt_size()));
+    absl::Span<char> encrypted_buffer =
+        buffer_after_prefix.subspan(base_x_aes_gcm_.salt_size());
+    absl::StatusOr<int64_t> written_bytes =
+        zero_copy_aead->Encrypt(plaintext, associated_data, encrypted_buffer);
     if (!written_bytes.ok()) {
       return written_bytes.status();
     }
-    return output_prefix_.size() + base_x_aes_gcm_.salt_size() + *written_bytes;
+    const int64_t prefix_and_salt = static_cast<int64_t>(
+        output_prefix_.size() + base_x_aes_gcm_.salt_size());
+    if (*written_bytes < 0 ||
+        static_cast<uint64_t>(*written_bytes) >
+            static_cast<uint64_t>(encrypted_buffer.size()) ||
+        *written_bytes >
+            std::numeric_limits<int64_t>::max() - prefix_and_salt) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "Encryption produced invalid output length");
+    }
+    return prefix_and_salt + *written_bytes;
   }
 
   int64_t MaxDecryptionSize(int64_t ciphertext_size) const override {
-    const int64_t size =
-        ciphertext_size - output_prefix_.size() - base_x_aes_gcm_.min_ct_size();
-    if (size <= 0) {
+    const int64_t overhead = static_cast<int64_t>(output_prefix_.size()) +
+                             base_x_aes_gcm_.min_ct_size();
+    if (ciphertext_size <= overhead) {
       return 0;
     }
-    return size;
+    return ciphertext_size - overhead;
   }
 
   absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
@@ -148,7 +175,13 @@ class XAesGcmBoringSslZeroCopyAead : public ZeroCopyAead {
           absl::StrCat("Ciphertext too short; expected at least ",
                        min_ct_size, " bytes, got ", ciphertext.size()));
     }
-    const int64_t max_decryption_size = MaxDecryptionSize(ciphertext.size());
+    if (ciphertext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Ciphertext too large");
+    }
+    const int64_t max_decryption_size =
+        MaxDecryptionSize(static_cast<int64_t>(ciphertext.size()));
     ABSL_CHECK_GE(max_decryption_size, 0);
     if (buffer.size() < static_cast<size_t>(max_decryption_size)) {
       return absl::Status(

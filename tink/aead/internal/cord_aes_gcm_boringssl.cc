@@ -17,13 +17,14 @@
 #include "tink/aead/internal/cord_aes_gcm_boringssl.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 
-#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -61,9 +62,14 @@ constexpr int kMaxSegmentSize = 512 << 10;  // 512 KiB
 // context for encryption, and for decryption otherwise.
 absl::Status SetIvAndDirection(EVP_CIPHER_CTX* context, absl::string_view iv,
                                bool encryption) {
+  if (iv.empty() ||
+      iv.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument, "Invalid IV size");
+  }
   const int encryption_flag = encryption ? 1 : 0;
   // Set the IV size.
-  if (EVP_CIPHER_CTX_ctrl(context, EVP_CTRL_GCM_SET_IVLEN, iv.size(),
+  if (EVP_CIPHER_CTX_ctrl(context, EVP_CTRL_GCM_SET_IVLEN,
+                          static_cast<int>(iv.size()),
                           /*ptr=*/nullptr) <= 0) {
     return absl::Status(absl::StatusCode::kInternal,
                         "Failed to set the IV size");
@@ -71,7 +77,7 @@ absl::Status SetIvAndDirection(EVP_CIPHER_CTX* context, absl::string_view iv,
   // Finally set the IV bytes.
   if (EVP_CipherInit_ex(context, /*cipher=*/nullptr, /*engine=*/nullptr,
                         /*key=*/nullptr,
-                        reinterpret_cast<const uint8_t*>(&iv[0]),
+                        reinterpret_cast<const uint8_t*>(iv.data()),
                         /*enc=*/encryption_flag) <= 0) {
     return absl::Status(absl::StatusCode::kInternal, "Failed to set the IV");
   }
@@ -113,29 +119,37 @@ absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> NewContextFromPartial(
 // was successful, false otherwise.
 bool DoCryptAndConsume(absl::Cord& input, size_t bytes_to_crypt,
                        EVP_CIPHER_CTX& context, CordWriter& writer) {
-  ABSL_DCHECK(input.size() >= bytes_to_crypt);
-  int unused_len = 0;
+  if (input.size() < bytes_to_crypt) {
+    return false;
+  }
   while (bytes_to_crypt > 0) {
     // Process at most `kMaxSegmentSize` bytes at a time, then remove the
     // decrypted segment from the Cord.
     const size_t segment_size =
         std::min<size_t>(bytes_to_crypt, kMaxSegmentSize);
     CordReader reader(input);
-    // segment_size never exceeds kMaxSegmentSize, so this is safe to cast to
-    // int.
-    int left_in_segment = segment_size;
+    size_t left_in_segment = segment_size;
     while (left_in_segment > 0) {
       absl::string_view chunk = reader.Peek().substr(0, left_in_segment);
+      if (chunk.empty()) {
+        return false;
+      }
       size_t chunk_size = chunk.size();
       while (!chunk.empty()) {
         absl::Span<char> buffer = writer.NextWriteBuffer();
-        // Portion of `chunk` to that fits in `buffer`.
+        if (buffer.empty()) {
+          return false;
+        }
+        // Portion of `chunk` that fits in `buffer`.
         absl::string_view to_crypt = chunk.substr(0, buffer.size());
+        int out_len = 0;
         if (!EVP_CipherUpdate(
-                &context, reinterpret_cast<uint8_t*>(buffer.data()),
-                &unused_len,
+                &context, reinterpret_cast<uint8_t*>(buffer.data()), &out_len,
                 reinterpret_cast<const uint8_t*>(to_crypt.data()),
-                to_crypt.size())) {
+                static_cast<int>(to_crypt.size()))) {
+          return false;
+        }
+        if (out_len < 0 || static_cast<size_t>(out_len) != to_crypt.size()) {
           return false;
         }
         writer.Advance(to_crypt.size());
@@ -155,6 +169,10 @@ absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> CreatePartialContext(
   ABSL_ASSIGN_OR_RETURN(const EVP_CIPHER* cipher,
                         internal::GetAesGcmCipherForKeySize(key_value.size()));
   internal::SslUniquePtr<EVP_CIPHER_CTX> partial_context(EVP_CIPHER_CTX_new());
+  if (partial_context == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "EVP_CIPHER_CTX_new failed");
+  }
   // Initialize a partial context for the cipher to allow OpenSSL/BoringSSL
   // making some precomputations on the key. Encrypt and Decrypt will try making
   // a copy of this context to avoid doing the same initializations again and to
@@ -164,8 +182,7 @@ absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> CreatePartialContext(
   // or decryption, it will be overwritten later any time we call
   // EVP_CipherInit_ex.
   if (EVP_CipherInit_ex(partial_context.get(), cipher, /*engine=*/nullptr,
-                        reinterpret_cast<const uint8_t*>(&key_value[0]),
-                        /*iv=*/nullptr, /*enc=*/1) <= 0) {
+                        key_value.data(), /*iv=*/nullptr, /*enc=*/1) <= 0) {
     return absl::Status(absl::StatusCode::kInternal,
                         "Context initialization failed");
   }
@@ -206,9 +223,12 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Encrypt(
     return context.status();
   }
 
-  int unused_len = 0;
+  int final_len = 0;
   // Process AAD.
   for (absl::string_view ad_chunk : associated_data.Chunks()) {
+    if (ad_chunk.empty()) {
+      continue;
+    }
     if (!EVP_CipherUpdateAAD(
             context->get(), reinterpret_cast<const uint8_t*>(ad_chunk.data()),
             ad_chunk.size())) {
@@ -216,24 +236,31 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Encrypt(
     }
   }
 
-  CordWriter writer(output_prefix_.size() + kIvSizeInBytes + plaintext.size() +
-                    kTagSizeInBytes);
+  const size_t overhead =
+      output_prefix_.size() + kIvSizeInBytes + kTagSizeInBytes;
+  if (plaintext.size() > std::numeric_limits<size_t>::max() - overhead) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Plaintext too large");
+  }
+  CordWriter writer(overhead + plaintext.size());
   writer.Write(output_prefix_);
   writer.Write(iv);
   if (!DoCryptAndConsume(plaintext, plaintext.size(), **context, writer)) {
     return absl::Status(absl::StatusCode::kInternal, "Encryption failed");
   }
 
-  if (!EVP_EncryptFinal_ex(context->get(), /*out=*/nullptr, &unused_len)) {
+  if (!EVP_EncryptFinal_ex(context->get(), /*out=*/nullptr, &final_len) ||
+      final_len != 0) {
     return absl::Status(absl::StatusCode::kInternal, "Encryption failed");
   }
 
-  char tag[kTagSizeInBytes];
+  std::array<char, kTagSizeInBytes> tag = {};
   if (!EVP_CIPHER_CTX_ctrl(context->get(), EVP_CTRL_GCM_GET_TAG,
-                           kTagSizeInBytes, reinterpret_cast<uint8_t*>(tag))) {
+                           static_cast<int>(tag.size()),
+                           reinterpret_cast<uint8_t*>(tag.data()))) {
     return absl::Status(absl::StatusCode::kInternal, "Encryption failed");
   }
-  writer.Write(absl::string_view(tag, kTagSizeInBytes));
+  writer.Write(absl::string_view(tag.data(), tag.size()));
   return std::move(writer).data();
 }
 
@@ -251,10 +278,10 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Decrypt(
     ciphertext.RemovePrefix(output_prefix_.size());
   }
 
-  char iv[kIvSizeInBytes];
-  CordReader(ciphertext).ReadN(kIvSizeInBytes, iv);
-  ciphertext.RemovePrefix(kIvSizeInBytes);
-  absl::string_view iv_view(iv, kIvSizeInBytes);
+  std::array<char, kIvSizeInBytes> iv = {};
+  CordReader(ciphertext).ReadN(iv.size(), iv.data());
+  ciphertext.RemovePrefix(iv.size());
+  absl::string_view iv_view(iv.data(), iv.size());
   absl::StatusOr<internal::SslUniquePtr<EVP_CIPHER_CTX>> context =
       NewContextFromPartial(partial_context_.get(), iv_view,
                             /*encryption=*/false);
@@ -262,9 +289,12 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Decrypt(
     return context.status();
   }
 
-  int unused_len = 0;
+  int final_len = 0;
   // Process associated data.
   for (absl::string_view ad_chunk : associated_data.Chunks()) {
+    if (ad_chunk.empty()) {
+      continue;
+    }
     if (!EVP_CipherUpdateAAD(
             context->get(), reinterpret_cast<const uint8_t*>(ad_chunk.data()),
             ad_chunk.size())) {
@@ -279,16 +309,17 @@ absl::StatusOr<absl::Cord> CordAesGcmBoringSsl::Decrypt(
   }
 
   // Set expected tag value to last chunk in ciphertext Cord.
-  char tag[kTagSizeInBytes];
-  CordReader(ciphertext).ReadN(kTagSizeInBytes, tag);
+  std::array<char, kTagSizeInBytes> tag = {};
+  CordReader(ciphertext).ReadN(tag.size(), tag.data());
 
   if (!EVP_CIPHER_CTX_ctrl(context->get(), EVP_CTRL_GCM_SET_TAG,
-                           kTagSizeInBytes, tag)) {
+                           static_cast<int>(tag.size()), tag.data())) {
     return absl::Status(absl::StatusCode::kInternal,
                         "Could not set authentication tag");
   }
   // Verify authentication tag.
-  if (!EVP_DecryptFinal_ex(context->get(), /*out=*/nullptr, &unused_len)) {
+  if (!EVP_DecryptFinal_ex(context->get(), /*out=*/nullptr, &final_len) ||
+      final_len != 0) {
     return absl::Status(absl::StatusCode::kInternal, "Authentication failed");
   }
   return std::move(writer).data();

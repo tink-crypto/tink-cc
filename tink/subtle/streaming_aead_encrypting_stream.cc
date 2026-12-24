@@ -17,15 +17,17 @@
 #include "tink/subtle/streaming_aead_encrypting_stream.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/types/span.h"
 #include "tink/output_stream.h"
 #include "tink/subtle/stream_segment_encrypter.h"
 
@@ -40,25 +42,35 @@ namespace {
 // Writes 'contents' to the specified 'output_stream', which must be non-null.
 // In case of errors returns the first non-OK status of
 // output_stream->Next()-operation.
-
-absl::Status WriteToStream(const std::vector<uint8_t>& contents,
+absl::Status WriteToStream(absl::Span<const uint8_t> contents,
                            OutputStream* output_stream) {
-  void* buffer;
-  int pos = 0;
-  int remaining = contents.size();
-  int available_space = 0;
-  int available_bytes = 0;
-  while (remaining > 0) {
+  absl::Span<const uint8_t> remaining = contents;
+  while (!remaining.empty()) {
+    void* buffer = nullptr;
     auto next_result = output_stream->Next(&buffer);
     if (!next_result.ok()) return next_result.status();
-    available_space = next_result.value();
-    available_bytes = std::min(available_space, remaining);
-    memcpy(buffer, contents.data() + pos, available_bytes);
-    remaining -= available_bytes;
-    pos += available_bytes;
-  }
-  if (available_space > available_bytes) {
-    output_stream->BackUp(available_space - available_bytes);
+    int available_space = next_result.value();
+    if (available_space < 0) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "OutputStream::Next returned negative buffer size");
+    }
+    if (available_space == 0) {
+      continue;
+    }
+    if (buffer == nullptr) {
+      return absl::Status(
+          absl::StatusCode::kInternal,
+          "OutputStream::Next returned null buffer with positive size");
+    }
+    size_t available_bytes =
+        std::min(static_cast<size_t>(available_space), remaining.size());
+    absl::c_copy(remaining.subspan(0, available_bytes),
+                 static_cast<uint8_t*>(buffer));
+    remaining.remove_prefix(available_bytes);
+    if (static_cast<size_t>(available_space) > available_bytes) {
+      output_stream->BackUp(available_space -
+                            static_cast<int>(available_bytes));
+    }
   }
   return absl::OkStatus();
 }
@@ -78,19 +90,29 @@ StreamingAeadEncryptingStream::New(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "cipertext_destination must be non-null");
   }
+  const int plaintext_segment_size =
+      segment_encrypter->get_plaintext_segment_size();
+  const int ciphertext_offset = segment_encrypter->get_ciphertext_offset();
+  const size_t header_size = segment_encrypter->get_header().size();
+  if (plaintext_segment_size <= 0 || ciphertext_offset < 0 ||
+      header_size > static_cast<size_t>(plaintext_segment_size)) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Size of the first segment must be greater than 0.");
+  }
+  const int64_t first_segment_size_64 =
+      static_cast<int64_t>(plaintext_segment_size) -
+      static_cast<int64_t>(ciphertext_offset) -
+      static_cast<int64_t>(header_size);
+  if (first_segment_size_64 <= 0) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Size of the first segment must be greater than 0.");
+  }
+  const int first_segment_size = static_cast<int>(first_segment_size_64);
+
   std::unique_ptr<StreamingAeadEncryptingStream> enc_stream(
       new StreamingAeadEncryptingStream());
   enc_stream->segment_encrypter_ = std::move(segment_encrypter);
   enc_stream->ct_destination_ = std::move(ciphertext_destination);
-  int first_segment_size =
-      enc_stream->segment_encrypter_->get_plaintext_segment_size() -
-      enc_stream->segment_encrypter_->get_ciphertext_offset() -
-      enc_stream->segment_encrypter_->get_header().size();
-
-  if (first_segment_size <= 0) {
-    return absl::Status(absl::StatusCode::kInternal,
-                        "Size of the first segment must be greater than 0.");
-  }
   enc_stream->pt_buffer_.resize(first_segment_size);
   enc_stream->pt_to_encrypt_.resize(0);
   enc_stream->position_ = 0;
@@ -102,6 +124,10 @@ StreamingAeadEncryptingStream::New(
 }
 
 absl::StatusOr<int> StreamingAeadEncryptingStream::Next(void** data) {
+  if (data == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Data pointer must not be nullptr");
+  }
   if (!status_.ok()) return status_;
 
   // The first call to Next().
@@ -113,16 +139,16 @@ absl::StatusOr<int> StreamingAeadEncryptingStream::Next(void** data) {
     if (!status_.ok()) return status_;
     *data = pt_buffer_.data();
     position_ = pt_buffer_.size();
-    return pt_buffer_.size();
+    return static_cast<int>(pt_buffer_.size());
   }
 
   // If some space was backed up, return it first.
   if (count_backedup_ > 0) {
     position_ += count_backedup_;
-    pt_buffer_offset_ = pt_buffer_.size() - count_backedup_;
+    pt_buffer_offset_ = static_cast<int>(pt_buffer_.size()) - count_backedup_;
     int backedup = count_backedup_;
     count_backedup_ = 0;
-    *data = pt_buffer_.data() + pt_buffer_offset_;
+    *data = absl::MakeSpan(pt_buffer_).subspan(pt_buffer_offset_).data();
     return backedup;
   }
 
@@ -148,12 +174,13 @@ absl::StatusOr<int> StreamingAeadEncryptingStream::Next(void** data) {
   *data = pt_buffer_.data();
   pt_buffer_offset_ = 0;
   position_ += pt_buffer_.size();
-  return pt_buffer_.size();
+  return static_cast<int>(pt_buffer_.size());
 }
 
 void StreamingAeadEncryptingStream::BackUp(int count) {
   if (is_first_segment_ || !status_.ok() || count < 1) return;
-  int curr_buffer_size = pt_buffer_.size() - pt_buffer_offset_;
+  int curr_buffer_size =
+      static_cast<int>(pt_buffer_.size()) - pt_buffer_offset_;
   int actual_count = std::min(count, curr_buffer_size - count_backedup_);
   count_backedup_ += actual_count;
   position_ -= actual_count;

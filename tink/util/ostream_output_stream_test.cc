@@ -17,11 +17,14 @@
 #include "tink/util/ostream_output_stream.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <ostream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <utility>
 
@@ -229,6 +232,66 @@ TEST_F(OstreamOutputStreamTest, OstreamWithoutStreambufFails) {
               StatusIs(absl::StatusCode::kInvalidArgument));
   EXPECT_THAT(output_stream.Close(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(OstreamOutputStreamTest, NextFailsIfDataIsNull) {
+  auto ss = std::make_unique<std::stringstream>();
+  std::stringbuf* buf = ss->rdbuf();
+  util::OstreamOutputStream output_stream(std::move(ss), /*buffer_size=*/16);
+  EXPECT_THAT(output_stream.Next(nullptr),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  // Stream remains usable after rejecting a null data pointer.
+  EXPECT_THAT(WriteToStream(&output_stream, "hello world"), IsOk());
+  EXPECT_EQ(buf->str(), "hello world");
+}
+
+class PartialWriteStreambuf : public std::streambuf {
+ public:
+  explicit PartialWriteStreambuf(std::streamsize max_chunk)
+      : max_chunk_(max_chunk) {}
+
+  const std::string& data() const { return data_; }
+
+ protected:
+  std::streamsize xsputn(const char* s, std::streamsize n) override {
+    std::streamsize to_write = std::min(n, max_chunk_);
+    data_.append(s, static_cast<size_t>(to_write));
+    return to_write;
+  }
+
+  int_type overflow(int_type ch) override {
+    if (ch != traits_type::eof()) {
+      data_.push_back(static_cast<char>(ch));
+    }
+    return ch;
+  }
+
+ private:
+  std::streamsize max_chunk_;
+  std::string data_;
+};
+
+TEST_F(OstreamOutputStreamTest,
+       PartialStreambufWriteShiftsRemainingBufferCorrectly) {
+  PartialWriteStreambuf partial_buf(/*max_chunk=*/7);
+  auto stream = std::make_unique<std::ostream>(&partial_buf);
+  util::OstreamOutputStream output_stream(std::move(stream),
+                                          /*buffer_size=*/16);
+  std::string expected = subtle::Random::GetRandomBytes(100);
+  ASSERT_THAT(WriteToStream(&output_stream, expected), IsOk());
+  EXPECT_EQ(partial_buf.data(), expected);
+}
+
+TEST_F(OstreamOutputStreamTest, CloseFailsWhenStreambufMakesNoProgress) {
+  PartialWriteStreambuf stalled_buf(/*max_chunk=*/0);
+  auto stream = std::make_unique<std::ostream>(&stalled_buf);
+  util::OstreamOutputStream output_stream(std::move(stream),
+                                          /*buffer_size=*/16);
+  void* buffer = nullptr;
+  ASSERT_THAT(output_stream.Next(&buffer), IsOk());
+  std::memset(buffer, 'a', 16);
+  EXPECT_THAT(output_stream.Close(), StatusIs(absl::StatusCode::kInternal));
+  EXPECT_TRUE(stalled_buf.data().empty());
 }
 
 }  // namespace

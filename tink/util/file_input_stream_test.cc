@@ -306,6 +306,48 @@ TEST(FileInputStreamTest, BackupAtMostOfOneBlock) {
             expected_2nd_file_content_block);
 }
 
+TEST(FileInputStreamTest, NextAfterInvalidFdErrorStaysInErrorState) {
+  auto input_stream = std::make_unique<util::FileInputStream>(-1, 64);
+  const void* buffer = nullptr;
+  EXPECT_THAT(input_stream->Next(&buffer).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  // BackUp after error is a no-op and subsequent Next returns the error.
+  input_stream->BackUp(10);
+  EXPECT_EQ(input_stream->Position(), 0);
+  EXPECT_THAT(input_stream->Next(&buffer).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(FileInputStreamTest, MultipleBackUpAndNextSlicesPreserveExactBytes) {
+  constexpr int kBufferSize = 32;
+  std::string file_contents = subtle::Random::GetRandomBytes(kBufferSize * 2);
+  std::string filename =
+      absl::StrCat("multi_backup_", internal::GetTestFileNamePrefix(), ".bin");
+  ASSERT_THAT(internal::CreateTestFile(filename, file_contents), IsOk());
+  absl::StatusOr<int> input_fd = OpenTestFileToRead(filename);
+  ASSERT_THAT(input_fd, IsOk());
+
+  util::FileInputStream input_stream(*input_fd, kBufferSize);
+  const void* buffer = nullptr;
+  ASSERT_THAT(input_stream.Next(&buffer), IsOkAndHolds(kBufferSize));
+  EXPECT_EQ(absl::string_view(static_cast<const char*>(buffer), kBufferSize),
+            absl::string_view(file_contents).substr(0, kBufferSize));
+
+  input_stream.BackUp(20);
+  ASSERT_THAT(input_stream.Next(&buffer), IsOkAndHolds(20));
+  EXPECT_EQ(absl::string_view(static_cast<const char*>(buffer), 20),
+            absl::string_view(file_contents).substr(12, 20));
+
+  input_stream.BackUp(7);
+  ASSERT_THAT(input_stream.Next(&buffer), IsOkAndHolds(7));
+  EXPECT_EQ(absl::string_view(static_cast<const char*>(buffer), 7),
+            absl::string_view(file_contents).substr(25, 7));
+
+  ASSERT_THAT(input_stream.Next(&buffer), IsOkAndHolds(kBufferSize));
+  EXPECT_EQ(absl::string_view(static_cast<const char*>(buffer), kBufferSize),
+            absl::string_view(file_contents).substr(kBufferSize, kBufferSize));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

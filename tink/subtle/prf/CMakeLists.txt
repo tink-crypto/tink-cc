@@ -19,6 +19,7 @@ tink_cc_library(
     tink::subtle::prf::streaming_prf
     absl::absl_check
     absl::memory
+    absl::span
     absl::status
     absl::status_macros
     absl::statusor
@@ -31,6 +32,7 @@ tink_cc_library(
     tink::internal::md_util
     tink::internal::secret_buffer
     tink::internal::ssl_unique_ptr
+    tink::internal::util
     tink::subtle::subtle
     tink::subtle::subtle_util
     tink::util::secret_data

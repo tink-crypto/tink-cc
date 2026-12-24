@@ -55,6 +55,10 @@ absl::StatusOr<std::unique_ptr<InputStream>> DecryptingInputStream::New(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "primitives must be non-null.");
   }
+  if (ciphertext_source == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "ciphertext_source must be non-null.");
+  }
   for (const StreamingAeadEntry* entry : primitives->get_all()) {
     if (!entry->has_primitive()) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
@@ -72,6 +76,10 @@ absl::StatusOr<std::unique_ptr<InputStream>> DecryptingInputStream::New(
 }
 
 absl::StatusOr<int> DecryptingInputStream::Next(const void** data) {
+  if (data == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Data pointer must not be nullptr.");
+  }
   if (matching_stream_ != nullptr) {
     return matching_stream_->Next(data);
   }

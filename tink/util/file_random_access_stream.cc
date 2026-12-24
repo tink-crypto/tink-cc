@@ -17,13 +17,14 @@
 #include "tink/util/file_random_access_stream.h"
 
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <cerrno>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "tink/random_access_stream.h"
@@ -35,6 +36,19 @@
 namespace crypto {
 namespace tink {
 namespace util {
+namespace {
+
+// Attempts to read up to `count` bytes from file descriptor `fd` at `offset`
+// into `buf` while retrying on EINTR.
+ssize_t pread_ignoring_eintr(int fd, void* buf, size_t count, off_t offset) {
+  ssize_t result;
+  do {
+    result = pread(fd, buf, count, offset);
+  } while (result < 0 && errno == EINTR);
+  return result;
+}
+
+}  // namespace
 
 FileRandomAccessStream::FileRandomAccessStream(int file_descriptor) {
   fd_ = file_descriptor;
@@ -57,9 +71,15 @@ absl::Status FileRandomAccessStream::PRead(int64_t position, int count,
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "position cannot be negative");
   }
+  if (position > std::numeric_limits<off_t>::max()) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "position exceeds maximum supported file offset");
+  }
   absl::Status status = dest_buffer->set_size(count);
   if (!status.ok()) return status;
-  int read_count = pread(fd_, dest_buffer->get_mem_block(), count, position);
+  ssize_t read_count = pread_ignoring_eintr(fd_, dest_buffer->get_mem_block(),
+                                            static_cast<size_t>(count),
+                                            static_cast<off_t>(position));
   if (read_count == 0) {
     dest_buffer->set_size(0).IgnoreError();
     return absl::Status(absl::StatusCode::kOutOfRange, "EOF");
@@ -68,13 +88,20 @@ absl::Status FileRandomAccessStream::PRead(int64_t position, int count,
     dest_buffer->set_size(0).IgnoreError();
     return ToStatusF(absl::StatusCode::kUnknown, "I/O error: %d", errno);
   }
-  status = dest_buffer->set_size(read_count);
+  if (read_count > count) {
+    dest_buffer->set_size(0).IgnoreError();
+    return absl::Status(absl::StatusCode::kInternal,
+                        "I/O error: pread returned more bytes than requested");
+  }
+  status = dest_buffer->set_size(static_cast<int>(read_count));
   if (!status.ok()) return status;
   return absl::OkStatus();
 }
 
 FileRandomAccessStream::~FileRandomAccessStream() {
-  close(fd_);
+  if (fd_ >= 0) {
+    close(fd_);
+  }
 }
 
 absl::StatusOr<int64_t> FileRandomAccessStream::size() {

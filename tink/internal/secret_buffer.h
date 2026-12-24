@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <utility>
 
@@ -48,35 +49,50 @@ class SecretBuffer {
   SecretBuffer(SecretBuffer&& other) noexcept { *this = std::move(other); }
   SecretBuffer& operator=(const SecretBuffer& other) {
     if (this != &other) {
-      reserve(other.size_);
-      ::crypto::tink::internal::SafeMemCopy(data_, other.data_, other.size_);
+      if (other.size_ > 0) {
+        reserve(other.size_);
+        ::crypto::tink::internal::SafeMemCopy(data_, other.data_, other.size_);
+      }
+      if (other.size_ < size_) {
+        // Zero discarded secret bytes and any trailing CRC32C slot left by
+        // SecretData so stale material does not linger in live heap memory.
+        ZeroBytes(data_ + other.size_,
+                  (size_ - other.size_) + sizeof(uint32_t));
+      }
       size_ = other.size_;
     }
     return *this;
   }
   SecretBuffer& operator=(SecretBuffer&& other) noexcept {
-    swap(other);
+    if (this != &other) {
+      clear();
+      swap(other);
+    }
     return *this;
   }
 
   explicit SecretBuffer(size_t size, uint8_t value = 0) {
-    reserve(size);
     if (size > 0) {
+      reserve(size);
       memset(data_, value, size);
+      size_ = size;
     }
-    size_ = size;
   }
 
   explicit SecretBuffer(absl::string_view in) {
-    reserve(in.size());
-    SafeMemCopy(data_, in.data(), in.size());
-    size_ = in.size();
+    if (!in.empty()) {
+      reserve(in.size());
+      SafeMemCopy(data_, in.data(), in.size());
+      size_ = in.size();
+    }
   }
 
   explicit SecretBuffer(absl::Span<const uint8_t> in) {
-    reserve(in.size());
-    SafeMemCopy(data_, in.data(), in.size());
-    size_ = in.size();
+    if (!in.empty()) {
+      reserve(in.size());
+      SafeMemCopy(data_, in.data(), in.size());
+      size_ = in.size();
+    }
   }
 
   ~SecretBuffer() {
@@ -112,6 +128,10 @@ class SecretBuffer {
     if (size > size_) {
       reserve(size);
       memset(data_ + size_, val, size - size_);
+    } else if (size < size_) {
+      // Zero discarded secret bytes and any trailing CRC32C slot so stale
+      // material does not linger in live heap memory before deallocation.
+      ZeroBytes(data_ + size, (size_ - size) + sizeof(uint32_t));
     }
     size_ = size;
   }
@@ -130,7 +150,9 @@ class SecretBuffer {
             new_cap + sizeof(uint32_t));
     ABSL_CHECK(new_data != nullptr);
     if (data_ != nullptr) {
-      ::crypto::tink::internal::SafeMemCopy(new_data, data_, size_);
+      if (size_ > 0) {
+        ::crypto::tink::internal::SafeMemCopy(new_data, data_, size_);
+      }
       crypto::tink::util::internal::SanitizingAllocator<uint8_t>().deallocate(
           data_, buffer_size());
     }
@@ -146,19 +168,35 @@ class SecretBuffer {
   }
 
   SecretBuffer& append(absl::Span<const uint8_t> other) {
-    reserve(size_ + other.size());
-    crypto::tink::internal::SafeMemCopy(data_ + size_, other.data(),
-                                        other.size());
+    if (other.empty()) {
+      return *this;
+    }
+    ABSL_CHECK_LE(other.size(), std::numeric_limits<size_t>::max() - size_)
+        << "SecretBuffer::append size overflow";
+    const uint8_t* src = other.data();
+    // Detect spans aliasing this buffer's allocation so reallocation in
+    // `reserve()` does not invalidate `src` (use-after-free).
+    const bool is_aliased =
+        data_ != nullptr && std::greater_equal<const uint8_t*>{}(src, data_) &&
+        std::less<const uint8_t*>{}(src, data_ + buffer_size());
+    if (is_aliased) {
+      const size_t offset = static_cast<size_t>(src - data_);
+      ABSL_CHECK(offset <= size_ && other.size() <= size_ - offset)
+          << "SecretBuffer::append aliased span out of bounds";
+      reserve(size_ + other.size());
+      crypto::tink::internal::SafeMemMove(data_ + size_, data_ + offset,
+                                          other.size());
+    } else {
+      reserve(size_ + other.size());
+      crypto::tink::internal::SafeMemCopy(data_ + size_, src, other.size());
+    }
     size_ += other.size();
     return *this;
   }
 
   SecretBuffer& append(absl::string_view other) {
-    reserve(size_ + other.size());
-    crypto::tink::internal::SafeMemCopy(data_ + size_, other.data(),
-                                        other.size());
-    size_ += other.size();
-    return *this;
+    return append(absl::Span<const uint8_t>(
+        reinterpret_cast<const uint8_t*>(other.data()), other.size()));
   }
 
   SecretBuffer substr(
@@ -174,7 +212,7 @@ class SecretBuffer {
     count = std::min(count, size() - pos);
     SecretBuffer result;
     result.swap(*this);
-    if (pos != 0) {
+    if (pos != 0 && count > 0) {
       crypto::tink::internal::SafeMemMove(result.data(), result.data() + pos,
                                           count);
     }
@@ -186,6 +224,9 @@ class SecretBuffer {
     if (size() != other.size()) {
       return false;
     }
+    if (empty()) {
+      return true;
+    }
     return SafeCryptoMemEquals(data(), other.data(), size());
   }
 
@@ -193,6 +234,13 @@ class SecretBuffer {
 
  private:
   friend class ::crypto::tink::SecretData;
+
+  static void ZeroBytes(uint8_t* ptr, size_t len) {
+    volatile uint8_t* volatile_ptr = ptr;
+    for (size_t i = 0; i < len; ++i) {
+      volatile_ptr[i] = 0;
+    }
+  }
 
   size_t buffer_size() const { return capacity_ + sizeof(uint32_t); }
 

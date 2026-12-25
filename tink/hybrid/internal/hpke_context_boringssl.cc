@@ -26,6 +26,7 @@
 #include "absl/status/status.h"
 #include "absl/strings/string_view.h"
 #include "openssl/base.h"
+#include "openssl/evp.h"
 #include "openssl/hpke.h"
 #include "tink/hybrid/internal/hpke_util.h"
 #include "tink/hybrid/internal/hpke_util_boringssl.h"
@@ -180,10 +181,26 @@ absl::StatusOr<std::string> HpkeContextBoringSsl::Open(
 
 absl::StatusOr<SecretData> HpkeContextBoringSsl::Export(
     absl::string_view exporter_context, int64_t secret_length) {
-  internal::SecretBuffer secret(secret_length);
+  if (secret_length < 0) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Secret length must be non-negative.");
+  }
+  const EVP_MD* hkdf_md =
+      EVP_HPKE_KDF_hkdf_md(EVP_HPKE_CTX_kdf(context_.get()));
+  if (hkdf_md == nullptr) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Unable to determine HPKE KDF digest.");
+  }
+  if (static_cast<uint64_t>(secret_length) >
+      uint64_t{255} * EVP_MD_size(hkdf_md)) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Secret length exceeds maximum export length.");
+  }
+  const size_t secret_len = static_cast<size_t>(secret_length);
+  internal::SecretBuffer secret(secret_len);
   if (!CallWithCoreDumpProtection([&]() {
         return EVP_HPKE_CTX_export(
-            context_.get(), secret.data(), secret_length,
+            context_.get(), secret.data(), secret_len,
             reinterpret_cast<const uint8_t*>(exporter_context.data()),
             exporter_context.size());
       })) {

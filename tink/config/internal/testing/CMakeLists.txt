@@ -1,11 +1,12 @@
-tink_module(config::internal)
+tink_module(config::internal::testing)
 
 tink_cc_library(
-  NAME fips_140_2_test_params
+  NAME fips_140_2_test_vectors
   SRCS
-    fips_140_2_test_params.cc
-    fips_140_2_test_params.h
+    fips_140_2_test_vectors.cc
+    fips_140_2_test_vectors.h
   DEPS
+    absl::no_destructor
     absl::absl_check
     absl::status
     absl::status_macros
@@ -13,6 +14,7 @@ tink_cc_library(
     tink::core::insecure_secret_key_access_testonly
     tink::core::key
     tink::core::parameters
+    tink::core::rtti
     tink::aead::aes_ctr_hmac_aead_parameters
     tink::aead::aes_ctr_hmac_aead_proto_serialization
     tink::aead::aes_eax_parameters
@@ -53,7 +55,6 @@ tink_cc_library(
     tink::signature::rsa_ssa_pkcs1_proto_serialization
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_proto_serialization
-    tink::signature::signature_private_key
     tink::signature::signature_public_key
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors

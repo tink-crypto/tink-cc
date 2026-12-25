@@ -27,7 +27,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "tink/aead/aead_key_templates.h"
-#include "tink/config/internal/fips_140_2_test_params.h"
+#include "tink/config/internal/testing/fips_140_2_test_vectors.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/proto_parameters_serialization.h"
@@ -93,7 +93,7 @@ std::string TestCaseName(const TestParamInfo<Fips1402TestCase>& info) {
 }
 
 // Base fixture for the tests parameterized over the tables in
-// internal/fips_140_2_test_params.h.
+// internal/testing/fips_140_2_test_vectors.h.
 class KeyGenFips1402ParamTest
     : public testing::TestWithParam<Fips1402TestCase> {
  protected:

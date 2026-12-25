@@ -14,8 +14,8 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#ifndef TINK_CONFIG_INTERNAL_FIPS_140_2_TEST_PARAMS_H_
-#define TINK_CONFIG_INTERNAL_FIPS_140_2_TEST_PARAMS_H_
+#ifndef TINK_CONFIG_INTERNAL_TESTING_FIPS_140_2_TEST_VECTORS_H_
+#define TINK_CONFIG_INTERNAL_TESTING_FIPS_140_2_TEST_VECTORS_H_
 
 #include <memory>
 #include <string>
@@ -23,13 +23,35 @@
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/key.h"
+#include "tink/mac/internal/hmac_test_vectors.h"
 #include "tink/parameters.h"
+#include "tink/prf/internal/hmac_prf_test_vectors.h"
+#include "tink/signature/internal/testing/signature_test_vector.h"
 
-namespace crypto {
-namespace tink {
-namespace internal {
+namespace crypto::tink::internal {
+
+// Returns static AEAD test vectors supported by `ConfigFips140_2()` (AES-GCM
+// and AES-CTR-HMAC-AEAD with 16- and 32-byte AES keys).
+const std::vector<AeadTestVector>& CreateFips1402AeadTestVectors();
+
+// Returns static HMAC test vectors supported by `ConfigFips140_2()`.
+const std::vector<HmacTestVector>& CreateFips1402HmacTestVectors();
+
+// Returns static HMAC-PRF test vectors supported by `ConfigFips140_2()`.
+const std::vector<HmacPrfTestVector>& CreateFips1402HmacPrfTestVectors();
+
+// Returns static deterministic signature test vectors (RSA-SSA-PKCS1)
+// supported by `ConfigFips140_2()`.
+const std::vector<SignatureTestVector>&
+CreateFips1402DeterministicSignatureTestVectors();
+
+// Returns static randomized signature test vectors (ECDSA and RSA-SSA-PSS)
+// supported by `ConfigFips140_2()`.
+const std::vector<SignatureTestVector>&
+CreateFips1402RandomizedSignatureTestVectors();
 
 // A single test case for `ConfigFips140_2()` / `KeyGenConfigFips140_2()`.
 struct Fips1402TestCase {
@@ -78,15 +100,8 @@ absl::StatusOr<std::unique_ptr<Key>> RoundTripKey(
 
 // Registers the proto serializations of all the parameters and keys used in
 // the tables above in the global serialization registry.
-//
-// This is needed because `KeyGenConfigFips140_2()` only registers legacy key
-// managers: in order to generate a key from a `Parameters` object,
-// `KeysetHandleBuilder` serializes the parameters to a proto key template,
-// which requires the corresponding proto serialization to be registered.
 absl::Status RegisterFips1402TestProtoSerializations();
 
-}  // namespace internal
-}  // namespace tink
-}  // namespace crypto
+}  // namespace crypto::tink::internal
 
-#endif  // TINK_CONFIG_INTERNAL_FIPS_140_2_TEST_PARAMS_H_
+#endif  // TINK_CONFIG_INTERNAL_TESTING_FIPS_140_2_TEST_VECTORS_H_

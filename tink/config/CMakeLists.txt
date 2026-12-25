@@ -1,6 +1,6 @@
 tink_module(config)
 
-add_subdirectory(internal)
+add_subdirectory(internal/testing)
 
 tink_cc_library(
   NAME tink_config
@@ -313,7 +313,7 @@ tink_cc_test(
     tink::aead::internal::x_aes_gcm_proto_serialization_impl
     tink::aead::internal::xchacha20_poly1305_key_creator
     tink::aead::internal::xchacha20_poly1305_proto_serialization_impl
-    tink::config::internal::fips_140_2_test_params
+    tink::config::internal::testing::fips_140_2_test_vectors
     tink::internal::configuration_impl
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
@@ -365,7 +365,7 @@ tink_cc_test(
     tink::core::keyset_handle
     tink::core::parameters
     tink::aead::aead_key_templates
-    tink::config::internal::fips_140_2_test_params
+    tink::config::internal::testing::fips_140_2_test_vectors
     tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
     tink::internal::proto_parameters_serialization

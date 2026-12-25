@@ -14,7 +14,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#include "tink/config/internal/fips_140_2_test_params.h"
+#include "tink/config/internal/testing/fips_140_2_test_vectors.h"
 
 #include <memory>
 #include <optional>
@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/base/no_destructor.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -60,6 +61,7 @@
 #include "tink/prf/hmac_prf_parameters.h"
 #include "tink/prf/hmac_prf_proto_serialization.h"
 #include "tink/prf/internal/hmac_prf_test_vectors.h"
+#include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_proto_serialization.h"
 #include "tink/signature/ed25519_parameters.h"
@@ -72,12 +74,9 @@
 #include "tink/signature/rsa_ssa_pkcs1_proto_serialization.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
 #include "tink/signature/rsa_ssa_pss_proto_serialization.h"
-#include "tink/signature/signature_private_key.h"
 #include "tink/signature/signature_public_key.h"
 
-namespace crypto {
-namespace tink {
-namespace internal {
+namespace crypto::tink::internal {
 namespace {
 
 // Moves `params` into a `Fips1402TestCase` named `name`. Crashes if `params`
@@ -152,6 +151,58 @@ absl::StatusOr<RsaSsaPssParameters> RsaSsaPss(
 }
 
 }  // namespace
+
+const std::vector<AeadTestVector>& CreateFips1402AeadTestVectors() {
+  static const absl::NoDestructor<std::vector<AeadTestVector>> kVectors([] {
+    std::vector<AeadTestVector> result;
+    const std::vector<AeadTestVector>& aes_gcm = CreateAesGcmTestVectors();
+    result.insert(result.end(), aes_gcm.begin(), aes_gcm.end());
+    for (const AeadTestVector& vector : CreateAesCtrHmacAeadTestVectors()) {
+      const auto* params = DynamicCast<const AesCtrHmacAeadParameters*>(
+          &vector.aead_key->GetParameters());
+      ABSL_CHECK(params != nullptr);
+      // 24-byte AES keys are rejected by Tink's AES-CTR-HMAC-AEAD
+      // implementation.
+      if (params->GetAesKeySizeInBytes() == 24) {
+        continue;
+      }
+      result.push_back(vector);
+    }
+    return result;
+  }());
+  return *kVectors;
+}
+
+const std::vector<HmacTestVector>& CreateFips1402HmacTestVectors() {
+  return CreateHmacTestVectors();
+}
+
+const std::vector<HmacPrfTestVector>& CreateFips1402HmacPrfTestVectors() {
+  return CreateHmacPrfTestVectors();
+}
+
+const std::vector<SignatureTestVector>&
+CreateFips1402DeterministicSignatureTestVectors() {
+  static const absl::NoDestructor<std::vector<SignatureTestVector>> kVectors(
+      CreateRsaSsaPkcs1TestVectors());
+  return *kVectors;
+}
+
+const std::vector<SignatureTestVector>&
+CreateFips1402RandomizedSignatureTestVectors() {
+  static const absl::NoDestructor<std::vector<SignatureTestVector>> kVectors(
+      [] {
+        std::vector<SignatureTestVector> result;
+        const std::vector<SignatureTestVector>& ecdsa =
+            CreateEcdsaTestVectors();
+        result.insert(result.end(), ecdsa.begin(), ecdsa.end());
+        const std::vector<SignatureTestVector>& rsa_ssa_pss =
+            CreateRsaSsaPssTestVectors();
+        result.insert(result.end(), rsa_ssa_pss.begin(), rsa_ssa_pss.end());
+        return result;
+      }());
+  return *kVectors;
+}
 
 std::vector<Fips1402TestCase> AllowedAeadParameters() {
   return {
@@ -492,7 +543,7 @@ absl::StatusOr<std::unique_ptr<Key>> RoundTripKey(
 }
 
 absl::Status RegisterFips1402TestProtoSerializations() {
-  for (absl::Status status : {
+  for (const absl::Status& status : {
            // AEAD.
            RegisterAesGcmProtoSerialization(),
            RegisterAesCtrHmacAeadProtoSerialization(),
@@ -513,13 +564,9 @@ absl::Status RegisterFips1402TestProtoSerializations() {
            RegisterRsaSsaPssProtoSerialization(),
            RegisterEd25519ProtoSerialization(),
        }) {
-    if (!status.ok()) {
-      return status;
-    }
+    ABSL_RETURN_IF_ERROR(status);
   }
   return absl::OkStatus();
 }
 
-}  // namespace internal
-}  // namespace tink
-}  // namespace crypto
+}  // namespace crypto::tink::internal

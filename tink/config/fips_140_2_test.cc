@@ -47,7 +47,7 @@
 #include "tink/aead/x_aes_gcm_parameters.h"
 #include "tink/aead/xchacha20_poly1305_parameters.h"
 #include "tink/chunked_mac.h"
-#include "tink/config/internal/fips_140_2_test_params.h"
+#include "tink/config/internal/testing/fips_140_2_test_vectors.h"
 #include "tink/config/key_gen_fips_140_2.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
@@ -378,7 +378,7 @@ const KeyGenConfiguration& NonFipsKeyGenConfig() {
 }
 
 // Base fixture for the tests parameterized over the tables in
-// internal/fips_140_2_test_params.h.
+// internal/testing/fips_140_2_test_vectors.h.
 class Fips1402ParamTest : public ::testing::TestWithParam<Fips1402TestCase> {
  protected:
   void SetUp() override {

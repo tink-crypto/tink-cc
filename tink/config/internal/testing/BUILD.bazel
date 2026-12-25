@@ -1,18 +1,22 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
-package(default_visibility = ["//:__subpackages__"])
+package(
+    default_testonly = True,
+    default_visibility = ["//:__subpackages__"],
+)
 
 licenses(["notice"])
 
 cc_library(
-    name = "fips_140_2_test_params",
+    name = "fips_140_2_test_vectors",
     testonly = 1,
-    srcs = ["fips_140_2_test_params.cc"],
-    hdrs = ["fips_140_2_test_params.h"],
+    srcs = ["fips_140_2_test_vectors.cc"],
+    hdrs = ["fips_140_2_test_vectors.h"],
     deps = [
         "//tink:insecure_secret_key_access_testonly",
         "//tink:key",
         "//tink:parameters",
+        "//tink:rtti",
         "//tink/aead:aes_ctr_hmac_aead_parameters",
         "//tink/aead:aes_ctr_hmac_aead_proto_serialization",
         "//tink/aead:aes_eax_parameters",
@@ -53,12 +57,12 @@ cc_library(
         "//tink/signature:rsa_ssa_pkcs1_proto_serialization",
         "//tink/signature:rsa_ssa_pss_parameters",
         "//tink/signature:rsa_ssa_pss_proto_serialization",
-        "//tink/signature:signature_private_key",
         "//tink/signature:signature_public_key",
         "//tink/signature/internal/testing:ecdsa_test_vectors",
         "//tink/signature/internal/testing:rsa_ssa_pkcs1_test_vectors",
         "//tink/signature/internal/testing:rsa_ssa_pss_test_vectors",
         "//tink/signature/internal/testing:signature_test_vector",
+        "@abseil-cpp//absl/base:no_destructor",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",

@@ -169,6 +169,10 @@ absl::Status AesGcmHkdfStreamSegmentDecrypter::DecryptSegment(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "plaintext_buffer must be non-null");
   }
+  if (segment_number < 0) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "segment_number must be non-negative");
+  }
   if (segment_number > std::numeric_limits<uint32_t>::max() ||
       (segment_number == std::numeric_limits<uint32_t>::max() &&
        !is_last_segment)) {

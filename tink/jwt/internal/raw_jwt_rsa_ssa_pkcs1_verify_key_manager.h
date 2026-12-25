@@ -70,9 +70,6 @@ class RawJwtRsaSsaPkcs1VerifyKeyManager
   static absl::Status ValidateAlgorithm(
       const google::crypto::tink::JwtRsaSsaPkcs1Algorithm& algorithm);
 
-  static absl::StatusOr<google::crypto::tink::HashType> HashForPkcs1Algorithm(
-      const google::crypto::tink::JwtRsaSsaPkcs1Algorithm& algorithm);
-
   const std::string key_type_ = absl::StrCat(
       kTypeGoogleapisCom,
       google::crypto::tink::JwtRsaSsaPkcs1PublicKey().GetTypeName());

@@ -214,6 +214,58 @@ TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, NistTestVector) {
       IsOk());
 }
 
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, CreateFailsWithEmptyKey) {
+  EXPECT_THAT(RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(
+                  JwtRsaSsaPkcs1PublicKey()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, CreateFailsWithWrongVersion) {
+  JwtRsaSsaPkcs1PublicKey key = CreateValidPublicKey();
+  key.set_version(1);
+
+  EXPECT_THAT(
+      RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(key),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, CreateFailsWithUnknownAlgorithm) {
+  JwtRsaSsaPkcs1PublicKey key = CreateValidPublicKey();
+  key.set_algorithm(JwtRsaSsaPkcs1Algorithm::RS_UNKNOWN);
+
+  EXPECT_THAT(
+      RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(key),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, CreateFailsWithSmallModulus) {
+  JwtRsaSsaPkcs1PublicKey key = CreateValidPublicKey();
+  key.set_n("\x23");
+
+  EXPECT_THAT(
+      RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(key),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest,
+     CreateFailsWithSmallPublicExponent) {
+  JwtRsaSsaPkcs1PublicKey key = CreateValidPublicKey();
+  key.set_e("\x03");
+
+  EXPECT_THAT(
+      RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(key),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(RawJwtRsaSsaPkcs1VerifyKeyManagerTest, CreateFailsWithEvenPublicExponent) {
+  JwtRsaSsaPkcs1PublicKey key = CreateValidPublicKey();
+  key.set_e(std::string("\x01\x00\x02", 3));
+
+  EXPECT_THAT(
+      RawJwtRsaSsaPkcs1VerifyKeyManager().GetPrimitive<PublicKeyVerify>(key),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

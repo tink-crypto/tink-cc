@@ -17,49 +17,83 @@
 #include "tink/jwt/internal/raw_jwt_rsa_ssa_pkcs1_verify_key_manager.h"
 
 #include <memory>
+#include <optional>
 
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/string_view.h"
 #include "openssl/bn.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/internal/bn_util.h"
+#include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/rsa_util.h"
+#include "tink/internal/serialization_registry.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/jwt/internal/jwt_rsa_ssa_pkcs1_proto_serialization_impl.h"
+#include "tink/jwt/jwt_rsa_ssa_pkcs1_public_key.h"
+#include "tink/key.h"
+#include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
+#include "tink/restricted_data.h"
+#include "tink/rtti.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
-#include "tink/util/enums.h"
 #include "tink/util/validation.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
+#include "proto/tink.tinkpb.h"
 
 namespace crypto {
 namespace tink {
+namespace {
 
-using crypto::tink::util::Enums;
-using google::crypto::tink::HashType;
-using google::crypto::tink::JwtRsaSsaPkcs1Algorithm;
-using google::crypto::tink::JwtRsaSsaPkcs1PublicKey;
+using ::google::crypto::tink::JwtRsaSsaPkcs1Algorithm;
+using JwtRsaSsaPkcs1PublicKeyProto =
+    ::google::crypto::tink::JwtRsaSsaPkcs1PublicKey;
+
+absl::StatusOr<JwtRsaSsaPkcs1PublicKey> ParseJwtRsaSsaPkcs1PublicKey(
+    const JwtRsaSsaPkcs1PublicKeyProto& jwt_rsa_ssa_pkcs1_public_key) {
+  static const internal::SerializationRegistry* registry = []() {
+    auto* registry = new internal::SerializationRegistry();
+    ABSL_CHECK_OK(
+        internal::RegisterJwtRsaSsaPkcs1ProtoSerializationWithRegistry(
+            *registry));
+    return registry;
+  }();
+  ABSL_ASSIGN_OR_RETURN(
+      internal::ProtoKeySerialization serialization,
+      internal::ProtoKeySerialization::Create(
+          RawJwtRsaSsaPkcs1VerifyKeyManager().get_key_type(),
+          RestrictedData(jwt_rsa_ssa_pkcs1_public_key.SerializeAsString(),
+                         InsecureSecretKeyAccess::Get()),
+          google::crypto::tink::internal::KeyDataTP::KeyMaterialTypeTP::
+              kAsymmetricPublic,
+          google::crypto::tink::internal::OutputPrefixTypeTP::kRaw,
+          /*id_requirement=*/std::nullopt));
+  ABSL_ASSIGN_OR_RETURN(
+      std::unique_ptr<Key> key,
+      registry->ParseKey(serialization, InsecureSecretKeyAccess::Get()));
+  const auto* public_key =
+      DynamicCast<const JwtRsaSsaPkcs1PublicKey*>(key.get());
+  if (public_key == nullptr) {
+    return absl::InternalError("Failed to cast to JwtRsaSsaPkcs1PublicKey");
+  }
+  return *public_key;
+}
+
+}  // namespace
 
 absl::StatusOr<std::unique_ptr<PublicKeyVerify>>
 RawJwtRsaSsaPkcs1VerifyKeyManager::PublicKeyVerifyFactory::Create(
-    const JwtRsaSsaPkcs1PublicKey& jwt_rsa_ssa_pkcs1_public_key) const {
-  internal::RsaPublicKey rsa_pub_key;
-  rsa_pub_key.n = jwt_rsa_ssa_pkcs1_public_key.n();
-  rsa_pub_key.e = jwt_rsa_ssa_pkcs1_public_key.e();
-
-  absl::StatusOr<google::crypto::tink::HashType> hash =
-      RawJwtRsaSsaPkcs1VerifyKeyManager::HashForPkcs1Algorithm(
-          jwt_rsa_ssa_pkcs1_public_key.algorithm());
-  if (!hash.ok()) {
-    return hash.status();
-  }
-  internal::RsaSsaPkcs1Params params;
-  params.hash_type = Enums::ProtoToSubtle(*hash);
-
-  return internal::NewRsaSsaPkcs1VerifyBoringSsl(rsa_pub_key, params);
+    const JwtRsaSsaPkcs1PublicKeyProto& jwt_rsa_ssa_pkcs1_public_key) const {
+  ABSL_ASSIGN_OR_RETURN(
+      JwtRsaSsaPkcs1PublicKey public_key,
+      ParseJwtRsaSsaPkcs1PublicKey(jwt_rsa_ssa_pkcs1_public_key));
+  return internal::NewRsaSsaPkcs1VerifyBoringSsl(
+      public_key.GetRsaSsaPkcs1PublicKey(GetPartialKeyAccess()));
 }
 
 absl::Status RawJwtRsaSsaPkcs1VerifyKeyManager::ValidateKey(
-    const JwtRsaSsaPkcs1PublicKey& key) const {
+    const JwtRsaSsaPkcs1PublicKeyProto& key) const {
   absl::Status status = ValidateVersion(key.version(), get_version());
   if (!status.ok()) return status;
   absl::StatusOr<internal::SslUniquePtr<BIGNUM>> n =
@@ -91,22 +125,6 @@ absl::Status RawJwtRsaSsaPkcs1VerifyKeyManager::ValidateAlgorithm(
                           "Unsupported RSA SSA PKCS1 Algorithm");
   }
   return absl::OkStatus();
-}
-
-absl::StatusOr<HashType>
-RawJwtRsaSsaPkcs1VerifyKeyManager::HashForPkcs1Algorithm(
-    const JwtRsaSsaPkcs1Algorithm& algorithm) {
-  switch (algorithm) {
-    case JwtRsaSsaPkcs1Algorithm::RS256:
-      return HashType::SHA256;
-    case JwtRsaSsaPkcs1Algorithm::RS384:
-      return HashType::SHA384;
-    case JwtRsaSsaPkcs1Algorithm::RS512:
-      return HashType::SHA512;
-    default:
-      return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "Unsupported RSA SSA PKCS1 Algorithm");
-  }
 }
 
 }  // namespace tink

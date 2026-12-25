@@ -458,14 +458,16 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::internal::boringssl
+    tink::core::big_integer
+    tink::core::partial_key_access
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::internal::bn_util
-    tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
     tink::jwt::internal::testing::jwt_rsa_ssa_test_vectors
+    tink::signature::rsa_ssa_pkcs1_parameters
+    tink::signature::rsa_ssa_pkcs1_public_key
     tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
-    tink::subtle::common_enums
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::rsa_ssa_pkcs1_cc_proto
     tink::proto::tink_cc_proto
@@ -477,25 +479,36 @@ tink_cc_library(
     raw_jwt_rsa_ssa_pkcs1_verify_key_manager.cc
     raw_jwt_rsa_ssa_pkcs1_verify_key_manager.h
   DEPS
+    tink::jwt::internal::jwt_rsa_ssa_pkcs1_proto_serialization_impl
+    absl::absl_check
     absl::memory
     absl::status
+    absl::status_macros
     absl::statusor
     absl::strings
     tink::internal::boringssl
     tink::core::key_type_manager
     tink::core::template_util
+    tink::core::insecure_secret_key_access
+    tink::core::key
+    tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::core::restricted_data
+    tink::core::rtti
     tink::internal::bn_util
     tink::internal::fips_utils
+    tink::internal::proto_key_serialization
     tink::internal::rsa_util
+    tink::internal::serialization_registry
     tink::internal::ssl_unique_ptr
+    tink::jwt::jwt_rsa_ssa_pkcs1_public_key
     tink::signature::internal::rsa_ssa_pkcs1_verify_boringssl
     tink::util::constants
-    tink::util::enums
     tink::util::validation
     tink::proto::common_cc_proto
     tink::proto::jwt_rsa_ssa_pkcs1_cc_proto
     tink::proto::tink_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

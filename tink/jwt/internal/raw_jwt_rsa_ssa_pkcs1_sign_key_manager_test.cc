@@ -17,6 +17,7 @@
 #include "tink/jwt/internal/raw_jwt_rsa_ssa_pkcs1_sign_key_manager.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
@@ -27,14 +28,16 @@
 #include "absl/status/statusor.h"
 #include "openssl/bn.h"
 #include "openssl/rsa.h"
+#include "tink/big_integer.h"
 #include "tink/internal/bn_util.h"
-#include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/jwt/internal/testing/jwt_rsa_ssa_test_vectors.h"
+#include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/internal/rsa_ssa_pkcs1_verify_boringssl.h"
-#include "tink/subtle/common_enums.h"
+#include "tink/signature/rsa_ssa_pkcs1_parameters.h"
+#include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "proto/jwt_rsa_ssa_pkcs1.pb.h"
 #include "proto/rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.pb.h"
@@ -259,11 +262,22 @@ TEST(JwtRsaSsaPkcs1SignKeyManagerTest, Create) {
       RawJwtRsaSsaPkcs1SignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer, IsOk());
 
-  internal::RsaSsaPkcs1Params params;
-  params.hash_type = subtle::HashType::SHA256;
+  BigInteger modulus(key.public_key().n());
+  absl::StatusOr<RsaSsaPkcs1Parameters> params =
+      RsaSsaPkcs1Parameters::Builder()
+          .SetModulusSizeInBits(modulus.SizeInBytes() * 8)
+          .SetPublicExponent(BigInteger(key.public_key().e()))
+          .SetHashType(RsaSsaPkcs1Parameters::HashType::kSha256)
+          .SetVariant(RsaSsaPkcs1Parameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<RsaSsaPkcs1PublicKey> public_key =
+      RsaSsaPkcs1PublicKey::Create(*params, modulus,
+                                   /*id_requirement=*/std::nullopt,
+                                   GetPartialKeyAccess());
+  ASSERT_THAT(public_key, IsOk());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier =
-      internal::NewRsaSsaPkcs1VerifyBoringSsl(
-          {key.public_key().n(), key.public_key().e()}, params);
+      internal::NewRsaSsaPkcs1VerifyBoringSsl(*public_key);
   ASSERT_THAT(direct_verifier, IsOk());
 
   std::string message = "Some message";

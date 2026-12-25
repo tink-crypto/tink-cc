@@ -7,6 +7,7 @@ tink_cc_library(
     aead_or_daead.h
   DEPS
     absl::bind_front
+    absl::status
     absl::string_view
     absl::variant
     tink::core::aead

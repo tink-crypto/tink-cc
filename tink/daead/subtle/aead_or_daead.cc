@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "absl/functional/bind_front.h"
+#include "absl/status/status.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/variant.h"
 #include "tink/daead/subtle/aead_or_daead.h"
@@ -37,11 +38,19 @@ struct EncryptFunctor {
   absl::StatusOr<std::string> operator()(
       absl::string_view plaintext, absl::string_view associated_data,
       const std::unique_ptr<const Aead>& aead_primitive) {
+    if (aead_primitive == nullptr) {
+      return absl::InvalidArgumentError(
+          "Underlying Aead primitive must be non-null.");
+    }
     return aead_primitive->Encrypt(plaintext, associated_data);
   }
   absl::StatusOr<std::string> operator()(
       absl::string_view plaintext, absl::string_view associated_data,
       const std::unique_ptr<const DeterministicAead>& aead_primitive) {
+    if (aead_primitive == nullptr) {
+      return absl::InvalidArgumentError(
+          "Underlying DeterministicAead primitive must be non-null.");
+    }
     return aead_primitive->EncryptDeterministically(plaintext, associated_data);
   }
 };
@@ -51,11 +60,19 @@ struct DecryptFunctor {
   absl::StatusOr<std::string> operator()(
       absl::string_view ciphertext, absl::string_view associated_data,
       const std::unique_ptr<const Aead>& aead_primitive) {
+    if (aead_primitive == nullptr) {
+      return absl::InvalidArgumentError(
+          "Underlying Aead primitive must be non-null.");
+    }
     return aead_primitive->Decrypt(ciphertext, associated_data);
   }
   absl::StatusOr<std::string> operator()(
       absl::string_view ciphertext, absl::string_view associated_data,
       const std::unique_ptr<const DeterministicAead>& aead_primitive) {
+    if (aead_primitive == nullptr) {
+      return absl::InvalidArgumentError(
+          "Underlying DeterministicAead primitive must be non-null.");
+    }
     return aead_primitive->DecryptDeterministically(ciphertext,
                                                     associated_data);
   }

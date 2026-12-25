@@ -16,6 +16,8 @@
 
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
 
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -56,6 +58,7 @@ using ::crypto::tink::subtle::Random;
 using ::google::crypto::tink::AesSivKeyFormat;
 using ::google::crypto::tink::internal::OutputPrefixTypeTP;
 using ::testing::Eq;
+using ::testing::HasSubstr;
 using ::testing::IsTrue;
 using ::testing::NotNull;
 using ::testing::TestWithParam;
@@ -218,6 +221,28 @@ TEST_F(AesSivProtoSerializationTest, ParseParametersWithInvalidVersion) {
   absl::StatusOr<std::unique_ptr<Parameters>> params =
       registry.ParseParameters(*serialization);
   EXPECT_THAT(params.status(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(AesSivProtoSerializationTest, ParseParametersWithOverflowKeySizeFails) {
+  MutableSerializationRegistry registry;
+  ASSERT_THAT(RegisterAesSivProtoSerializationWithMutableRegistry(registry),
+              IsOk());
+
+  AesSivKeyFormat key_format_proto;
+  key_format_proto.set_version(0);
+  key_format_proto.set_key_size(
+      static_cast<uint32_t>(std::numeric_limits<int>::max()) + 65u);
+
+  absl::StatusOr<ProtoParametersSerialization> serialization =
+      ProtoParametersSerialization::Create(
+          kTypeUrl, OutputPrefixTypeTP::kRaw,
+          key_format_proto.SerializeAsString());
+  ASSERT_THAT(serialization, IsOk());
+
+  absl::StatusOr<std::unique_ptr<Parameters>> params =
+      registry.ParseParameters(*serialization);
+  EXPECT_THAT(params.status(), StatusIs(absl::StatusCode::kInvalidArgument,
+                                        HasSubstr("too large")));
 }
 
 TEST_P(AesSivProtoSerializationTest, SerializeParametersWithMutableRegistry) {

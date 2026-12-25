@@ -15,6 +15,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 #include "tink/internal/aes_ctr128.h"
 
+#include <array>
 #include <cstdint>
 
 #include "absl/status/status.h"
@@ -22,6 +23,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "openssl/aes.h"
+#include "openssl/mem.h"
 #include "tink/internal/aes_util.h"
 #include "tink/internal/util.h"
 
@@ -31,6 +33,12 @@ namespace internal {
 
 absl::Status AesCtr128Crypt(absl::string_view data, uint8_t iv[AesBlockSize()],
                             const AES_KEY* key, absl::Span<char> out) {
+  if (iv == nullptr) {
+    return absl::InvalidArgumentError("IV must be non-null");
+  }
+  if (key == nullptr) {
+    return absl::InvalidArgumentError("AES key must be non-null");
+  }
   if (out.size() < data.size()) {
     return absl::Status(
         absl::StatusCode::kInvalidArgument,
@@ -45,11 +53,16 @@ absl::Status AesCtr128Crypt(absl::string_view data, uint8_t iv[AesBlockSize()],
                         "Buffers must not partially overlap");
   }
 
+  if (data.empty()) {
+    return absl::OkStatus();
+  }
+
   unsigned int num = 0;
-  uint8_t ecount_buf[AesBlockSize()];
+  std::array<uint8_t, AesBlockSize()> ecount_buf{};
   AES_ctr128_encrypt(reinterpret_cast<const uint8_t*>(data.data()),
                      reinterpret_cast<uint8_t*>(out.data()), data.size(), key,
-                     iv, ecount_buf, &num);
+                     iv, ecount_buf.data(), &num);
+  OPENSSL_cleanse(ecount_buf.data(), ecount_buf.size());
   return absl::OkStatus();
 }
 

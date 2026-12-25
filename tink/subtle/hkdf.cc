@@ -83,6 +83,10 @@ absl::StatusOr<SecretData> Hkdf::ComputeHkdf(HashType hash,
     return evp_md.status();
   }
 
+  if (out_len > 255 * static_cast<size_t>(EVP_MD_size(*evp_md))) {
+    return absl::Status(absl::StatusCode::kInternal, "HKDF failed");
+  }
+
   internal::SecretBuffer out_key(out_len);
   absl::Status result = CallWithCoreDumpProtection([&, evp_md = *evp_md]() {
     return SslHkdf(evp_md, util::SecretDataAsStringView(ikm), salt, info,
@@ -102,6 +106,9 @@ absl::StatusOr<std::string> Hkdf::ComputeHkdf(HashType hash,
   absl::StatusOr<const EVP_MD *> evp_md = internal::EvpHashFromHashType(hash);
   if (!evp_md.ok()) {
     return evp_md.status();
+  }
+  if (out_len > 255 * static_cast<size_t>(EVP_MD_size(*evp_md))) {
+    return absl::Status(absl::StatusCode::kInternal, "HKDF failed");
   }
   std::string out_key;
   ResizeStringUninitialized(&out_key, out_len);

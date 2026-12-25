@@ -165,6 +165,37 @@ TEST(AesSivKeyManagerTest, DeriveKeyWrongVersion) {
                                         HasSubstr("version")));
 }
 
+TEST(AesSivKeyManagerTest, ValidateKeyFormatWrongVersionFails) {
+  AesSivKeyFormat format;
+  format.set_key_size(64);
+  format.set_version(1);
+  EXPECT_THAT(AesSivKeyManager().ValidateKeyFormat(format),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesSivKeyManagerTest, CreateKeyWithInvalidKeyFormatFails) {
+  AesSivKeyFormat wrong_size;
+  wrong_size.set_key_size(16);
+  EXPECT_THAT(AesSivKeyManager().CreateKey(wrong_size).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  AesSivKeyFormat wrong_version;
+  wrong_version.set_key_size(64);
+  wrong_version.set_version(1);
+  EXPECT_THAT(AesSivKeyManager().CreateKey(wrong_version).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AesSivKeyManagerTest, DeriveKeyWithWrongKeySizeFails) {
+  util::IstreamInputStream input_stream{std::make_unique<std::stringstream>(
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")};
+  AesSivKeyFormat format;
+  format.set_key_size(16);
+  format.set_version(0);
+  EXPECT_THAT(AesSivKeyManager().DeriveKey(format, &input_stream).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 TEST(AesSivKeyManagerTest, ValidateKey) {
   AesSivKey key;
   key.set_key_value(std::string(64, 'a'));

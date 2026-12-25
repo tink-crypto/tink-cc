@@ -31,7 +31,6 @@
 #include "tink/config/global_registry.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/bn_util.h"
-#include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
@@ -46,7 +45,6 @@
 #include "tink/signature/rsa_ssa_pkcs1_private_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "tink/signature/signature_config.h"
-#include "tink/subtle/common_enums.h"
 #include "proto/common.pb.h"
 #include "proto/rsa_ssa_pkcs1.pb.h"
 #include "proto/tink.pb.h"
@@ -65,6 +63,7 @@ using RsaSsaPkcs1PrivateKeyProto =
 using RsaSsaPkcs1PublicKeyProto = ::google::crypto::tink::RsaSsaPkcs1PublicKey;
 using ::testing::Eq;
 using ::testing::Not;
+using ::testing::NotNull;
 using ::testing::SizeIs;
 
 TEST(RsaSsaPkcsSignKeyManagerTest, Basic) {
@@ -254,19 +253,6 @@ HashType ToProtoHashType(RsaSsaPkcs1Parameters::HashType hash_type) {
   }
 }
 
-subtle::HashType ToSubtleHashType(HashType hash_type) {
-  switch (hash_type) {
-    case HashType::SHA256:
-      return subtle::HashType::SHA256;
-    case HashType::SHA384:
-      return subtle::HashType::SHA384;
-    case HashType::SHA512:
-      return subtle::HashType::SHA512;
-    default:
-      return subtle::HashType::UNKNOWN_HASH;
-  }
-}
-
 RsaSsaPkcs1PrivateKeyProto ToRsaSsaPkcs1PrivateKeyProto(
     const internal::SignatureTestVector& test_vector) {
   const RsaSsaPkcs1PrivateKey* private_key_ptr =
@@ -314,24 +300,25 @@ TEST(RsaSsaPkcs1SignKeyManagerTest, GetPublicKey) {
 }
 
 TEST(RsaSsaPkcs1SignKeyManagerTest, Create) {
-  RsaSsaPkcs1PrivateKeyProto key =
-      ToRsaSsaPkcs1PrivateKeyProto(internal::Create3072BitsTestVector());
+  const internal::SignatureTestVector& test_vector =
+      internal::Create3072BitsTestVector();
+  RsaSsaPkcs1PrivateKeyProto key = ToRsaSsaPkcs1PrivateKeyProto(test_vector);
 
   absl::StatusOr<std::unique_ptr<PublicKeySign>> signer_or =
       RsaSsaPkcs1SignKeyManager().GetPrimitive<PublicKeySign>(key);
   ASSERT_THAT(signer_or, IsOk());
 
-  internal::RsaSsaPkcs1Params params;
-  params.hash_type = ToSubtleHashType(key.public_key().params().hash_type());
+  const auto* private_key = DynamicCast<const RsaSsaPkcs1PrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> direct_verifier_or =
-      internal::NewRsaSsaPkcs1VerifyBoringSsl(
-          {key.public_key().n(), key.public_key().e()}, params);
+      internal::NewRsaSsaPkcs1VerifyBoringSsl(private_key->GetPublicKey());
   ASSERT_THAT(direct_verifier_or, IsOk());
 
   std::string message = "Some message";
-  EXPECT_THAT(direct_verifier_or.value()->Verify(
-                  signer_or.value()->Sign(message).value(), message),
-              IsOk());
+  absl::StatusOr<std::string> signature = (*signer_or)->Sign(message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT((*direct_verifier_or)->Verify(*signature, message), IsOk());
 }
 
 using RsaSsaPkcs1SignKeyManagerTestVectorTest =

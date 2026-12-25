@@ -17,6 +17,7 @@
 #include "tink/subtle/aes_gcm_hkdf_stream_segment_decrypter.h"
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -264,6 +265,21 @@ TEST(AesGcmHkdfStreamSegmentDecrypterTest, testWrongCiphertextSegmentSize) {
       }
     }
   }
+}
+
+TEST(AesGcmHkdfStreamSegmentDecrypterTest, CiphertextOffsetNearIntMaxFails) {
+  AesGcmHkdfStreamSegmentDecrypter::Params params;
+  params.ikm = Random::GetRandomKeyBytes(16);
+  params.hkdf_hash = SHA256;
+  params.derived_key_size = 16;
+  params.ciphertext_offset = std::numeric_limits<int>::max() - 10;
+  params.ciphertext_segment_size = 128;
+  params.associated_data = "associated data";
+  auto result = AesGcmHkdfStreamSegmentDecrypter::New(params);
+  EXPECT_THAT(result, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, result.status().code());
+  EXPECT_PRED_FORMAT2(testing::IsSubstring, "too small",
+                      std::string(result.status().message()));
 }
 
 }  // namespace

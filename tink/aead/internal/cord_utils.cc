@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstring>
 #include <utility>
 
 #include "absl/base/nullability.h"
@@ -49,8 +48,12 @@ absl::Span<char> CordWriter::NextWriteBuffer() {
   return current_buffer_span_;
 }
 
-void CordWriter::Advance(int size) {
-  ABSL_CHECK_LE(written_so_far_ + size, max_size_);
+void CordWriter::Advance(size_t size) {
+  ABSL_CHECK_LE(size, current_buffer_span_.size());
+  ABSL_CHECK_LE(size, max_size_ - written_so_far_);
+  if (size == 0) {
+    return;
+  }
   written_so_far_ += size;
   current_buffer_.IncreaseLengthBy(size);
   current_buffer_span_.remove_prefix(size);
@@ -64,9 +67,11 @@ void CordWriter::Write(absl::string_view data) {
   ABSL_CHECK_LE(data.size(), max_size_ - written_so_far_);
   while (!data.empty()) {
     absl::Span<char> buffer = NextWriteBuffer().subspan(0, data.size());
-    std::memcpy(buffer.data(), data.data(), buffer.size());
-    Advance(buffer.size());
-    data.remove_prefix(buffer.size());
+    ABSL_CHECK(!buffer.empty());
+    absl::string_view chunk = data.substr(0, buffer.size());
+    std::copy(chunk.begin(), chunk.end(), buffer.begin());
+    Advance(chunk.size());
+    data.remove_prefix(chunk.size());
   }
 }
 
@@ -101,12 +106,17 @@ void CordReader::Skip(size_t size) {
 void CordReader::ReadN(size_t size, char* /*absl_nonnull - not yet supported*/ dest) {
   // Cannot read more than Available().
   ABSL_CHECK_LE(size, Available());
-  while (size > 0) {
-    absl::string_view chunk = Peek().substr(0, size);
-    std::memcpy(dest, chunk.data(), chunk.size());
-    dest += chunk.size();
+  if (size == 0) {
+    return;
+  }
+  ABSL_CHECK(dest != nullptr);
+  absl::Span<char> remaining_dest = absl::MakeSpan(dest, size);
+  while (!remaining_dest.empty()) {
+    absl::string_view chunk = Peek().substr(0, remaining_dest.size());
+    ABSL_CHECK(!chunk.empty());
+    std::copy(chunk.begin(), chunk.end(), remaining_dest.begin());
+    remaining_dest.remove_prefix(chunk.size());
     Skip(chunk.size());
-    size -= std::min(size, chunk.size());
   }
 }
 

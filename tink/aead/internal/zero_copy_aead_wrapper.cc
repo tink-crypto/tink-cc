@@ -16,7 +16,10 @@
 
 #include "tink/aead/internal/zero_copy_aead_wrapper.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -39,6 +42,9 @@ namespace {
 
 typedef crypto::tink::internal::PrimitiveSet<ZeroCopyAead>::Entry<ZeroCopyAead>
     ZeroCopyAeadEntry;
+
+constexpr uint64_t kMaxAllocationSize = std::min<uint64_t>(
+    std::numeric_limits<size_t>::max(), std::numeric_limits<int64_t>::max());
 
 absl::Status Validate(PrimitiveSet<ZeroCopyAead>* aead_set) {
   if (aead_set == nullptr) {
@@ -80,24 +86,45 @@ class ZeroCopyAeadSetWrapper : public Aead {
 
 absl::StatusOr<std::string> ZeroCopyAeadSetWrapper::Encrypt(
     absl::string_view plaintext, absl::string_view associated_data) const {
+  if (plaintext.size() >
+      static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+    return absl::InvalidArgumentError("Plaintext too large");
+  }
   std::string ciphertext = aead_set_->get_primary()->get_identifier();
-  int64_t key_id_size = ciphertext.size();
+  const size_t key_id_size = ciphertext.size();
   ZeroCopyAead& aead = aead_set_->get_primary()->get_primitive();
+  const int64_t max_encryption_size =
+      aead.MaxEncryptionSize(static_cast<int64_t>(plaintext.size()));
+  if (max_encryption_size < 0 ||
+      static_cast<uint64_t>(key_id_size) > kMaxAllocationSize ||
+      static_cast<uint64_t>(max_encryption_size) >
+          kMaxAllocationSize - static_cast<uint64_t>(key_id_size)) {
+    return absl::InternalError(
+        "ZeroCopyAead::MaxEncryptionSize returned an invalid size");
+  }
   subtle::ResizeStringUninitialized(
-      &ciphertext, key_id_size + aead.MaxEncryptionSize(plaintext.size()));
+      &ciphertext, key_id_size + static_cast<size_t>(max_encryption_size));
 
-  // Write ciphertext at position ciphertext + CryptoFormat::kNonRawPrefixSize.
+  // Write ciphertext at position ciphertext + key_id_size.
   absl::StatusOr<int64_t> ciphertext_size =
       aead.Encrypt(plaintext, associated_data,
                    absl::MakeSpan(ciphertext).subspan(key_id_size));
   if (!ciphertext_size.ok()) return ciphertext_size.status();
-  ciphertext.resize(key_id_size + *ciphertext_size);
+  if (*ciphertext_size < 0 || *ciphertext_size > max_encryption_size) {
+    return absl::InternalError(
+        "ZeroCopyAead::Encrypt returned invalid output length");
+  }
+  ciphertext.resize(key_id_size + static_cast<size_t>(*ciphertext_size));
 
   return ciphertext;
 }
 
 absl::StatusOr<std::string> ZeroCopyAeadSetWrapper::Decrypt(
     absl::string_view ciphertext, absl::string_view associated_data) const {
+  if (ciphertext.size() >
+      static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+    return absl::InvalidArgumentError("Ciphertext too large");
+  }
   if (ciphertext.size() > CryptoFormat::kNonRawPrefixSize) {
     std::string key_id =
         std::string(ciphertext.substr(0, CryptoFormat::kNonRawPrefixSize));
@@ -105,18 +132,33 @@ absl::StatusOr<std::string> ZeroCopyAeadSetWrapper::Decrypt(
         primitives = aead_set_->get_primitives(key_id);
 
     if (primitives.ok() && *primitives != nullptr) {
-      absl::string_view raw_ciphertext =
-          ciphertext.substr(key_id.size(), ciphertext.size());
+      absl::string_view raw_ciphertext = ciphertext.substr(key_id.size());
 
       for (const std::unique_ptr<ZeroCopyAeadEntry>& entry : **primitives) {
         ZeroCopyAead& aead = entry->get_primitive();
+        const int64_t max_decryption_size =
+            aead.MaxDecryptionSize(static_cast<int64_t>(raw_ciphertext.size()));
+        if (max_decryption_size < 0) {
+          return absl::InternalError(
+              "ZeroCopyAead::MaxDecryptionSize returned a negative size");
+        }
+        if constexpr (sizeof(size_t) < sizeof(int64_t)) {
+          if (static_cast<uint64_t>(max_decryption_size) > kMaxAllocationSize) {
+            return absl::InternalError(
+                "ZeroCopyAead::MaxDecryptionSize exceeds size_t");
+          }
+        }
         std::string plaintext;
         subtle::ResizeStringUninitialized(
-            &plaintext, aead.MaxDecryptionSize(raw_ciphertext.size()));
-        absl::StatusOr<int64_t> plaintext_size = entry->get_primitive().Decrypt(
+            &plaintext, static_cast<size_t>(max_decryption_size));
+        absl::StatusOr<int64_t> plaintext_size = aead.Decrypt(
             raw_ciphertext, associated_data, absl::MakeSpan(plaintext));
         if (plaintext_size.ok()) {
-          plaintext.resize(*plaintext_size);
+          if (*plaintext_size < 0 || *plaintext_size > max_decryption_size) {
+            return absl::InternalError(
+                "ZeroCopyAead::Decrypt returned invalid output length");
+          }
+          plaintext.resize(static_cast<size_t>(*plaintext_size));
           return plaintext;
         }
       }
@@ -129,13 +171,29 @@ absl::StatusOr<std::string> ZeroCopyAeadSetWrapper::Decrypt(
   if (raw_primitives.ok() && *raw_primitives != nullptr) {
     for (const std::unique_ptr<ZeroCopyAeadEntry>& entry : **raw_primitives) {
       ZeroCopyAead& aead = entry->get_primitive();
+      const int64_t max_decryption_size =
+          aead.MaxDecryptionSize(static_cast<int64_t>(ciphertext.size()));
+      if (max_decryption_size < 0) {
+        return absl::InternalError(
+            "ZeroCopyAead::MaxDecryptionSize returned a negative size");
+      }
+      if constexpr (sizeof(size_t) < sizeof(int64_t)) {
+        if (static_cast<uint64_t>(max_decryption_size) > kMaxAllocationSize) {
+          return absl::InternalError(
+              "ZeroCopyAead::MaxDecryptionSize exceeds size_t");
+        }
+      }
       std::string plaintext;
       subtle::ResizeStringUninitialized(
-          &plaintext, aead.MaxDecryptionSize(ciphertext.size()));
+          &plaintext, static_cast<size_t>(max_decryption_size));
       absl::StatusOr<int64_t> plaintext_size =
           aead.Decrypt(ciphertext, associated_data, absl::MakeSpan(plaintext));
       if (plaintext_size.ok()) {
-        plaintext.resize(*plaintext_size);
+        if (*plaintext_size < 0 || *plaintext_size > max_decryption_size) {
+          return absl::InternalError(
+              "ZeroCopyAead::Decrypt returned invalid output length");
+        }
+        plaintext.resize(static_cast<size_t>(*plaintext_size));
         return plaintext;
       }
     }

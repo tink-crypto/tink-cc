@@ -17,8 +17,7 @@
 #ifndef TINK_AEAD_INTERNAL_CORD_UTILS_H_
 #define TINK_AEAD_INTERNAL_CORD_UTILS_H_
 
-#include <cstdint>
-#include <cstring>
+#include <cstddef>
 
 #include "absl/base/nullability.h"
 #include "absl/strings/cord.h"
@@ -58,7 +57,7 @@ class CordWriter {
   // size of the buffer returned by the last call to NextWriteBuffer().
   //
   // REQUIRES: current_buffer_span_.size() >= size
-  void Advance(int size);
+  void Advance(size_t size);
 
   // Writes `data` to the destination.
   //
@@ -113,7 +112,7 @@ class CordReader {
 
  private:
   absl::Cord& cord_;
-  int64_t position_ = 0;
+  size_t position_ = 0;
 
   absl::Cord::ChunkIterator next_chunk_it_;
   // Current chunk.

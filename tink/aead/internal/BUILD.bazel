@@ -72,7 +72,6 @@ cc_library(
         "//tink/internal:fips_utils",
         "//tink/internal:ssl_unique_ptr",
         "//tink/subtle:random",
-        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
@@ -605,6 +604,7 @@ cc_library(
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings:str_format",
         "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
         "@boringssl//:crypto",
     ],
 )

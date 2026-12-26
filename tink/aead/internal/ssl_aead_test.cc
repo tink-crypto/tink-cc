@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -117,8 +118,23 @@ TEST_P(SslOneShotAeadTest, CiphertextPlaintextSize) {
             kMessage.size());
   // Minimum size.
   EXPECT_EQ((*aead)->PlaintextSize(test_param.tag_size), 0);
-  // Smaller than the minumum.
+  // Smaller than the minimum, including negative inputs.
   EXPECT_EQ((*aead)->PlaintextSize(0), 0);
+  EXPECT_EQ((*aead)->PlaintextSize(-1), 0);
+  EXPECT_EQ((*aead)->PlaintextSize(std::numeric_limits<int64_t>::min()), 0);
+  EXPECT_EQ((*aead)->PlaintextSize(std::numeric_limits<int64_t>::max()),
+            std::numeric_limits<int64_t>::max() - test_param.tag_size);
+
+  // Negative and overflowing inputs to CiphertextSize.
+  EXPECT_EQ((*aead)->CiphertextSize(0), test_param.tag_size);
+  EXPECT_EQ((*aead)->CiphertextSize(-1), test_param.tag_size);
+  EXPECT_EQ((*aead)->CiphertextSize(std::numeric_limits<int64_t>::min()),
+            test_param.tag_size);
+  EXPECT_EQ((*aead)->CiphertextSize(std::numeric_limits<int64_t>::max() -
+                                    test_param.tag_size),
+            std::numeric_limits<int64_t>::max());
+  EXPECT_EQ((*aead)->CiphertextSize(std::numeric_limits<int64_t>::max()),
+            std::numeric_limits<int64_t>::max());
 }
 
 // Tests that encryption of `message` with `associated_data`, and `iv` succeeds;

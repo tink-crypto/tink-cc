@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -48,8 +49,8 @@ ABSL_CONST_INIT const int kAesGcmSivTagSizeInBytes = 16;
 namespace {
 
 // Returns a pointer to an AES-GCM EVP_AEAD for the given key size.
-absl::StatusOr<const EVP_AEAD*> GetAesGcmAeadForKeySize(
-    uint32_t key_size_in_bytes) {
+absl::StatusOr<const EVP_AEAD *> GetAesGcmAeadForKeySize(
+    size_t key_size_in_bytes) {
   switch (key_size_in_bytes) {
     case 16:
       return EVP_aead_aes_128_gcm();
@@ -57,14 +58,14 @@ absl::StatusOr<const EVP_AEAD*> GetAesGcmAeadForKeySize(
       return EVP_aead_aes_256_gcm();
     default:
       return ToStatusF(absl::StatusCode::kInvalidArgument,
-                       "Invalid key size %d", key_size_in_bytes);
+                       "Invalid key size %zu", key_size_in_bytes);
   }
 }
 
 // Returns a pointer to an AES-GCM-SIV EVP_AEAD for `key_size_in_bytes` or an
 // error if `key_size_in_bytes` is invalid.
-absl::StatusOr<const EVP_AEAD*> GetAesGcmSivAeadCipherForKeySize(
-    int key_size_in_bytes) {
+absl::StatusOr<const EVP_AEAD *> GetAesGcmSivAeadCipherForKeySize(
+    size_t key_size_in_bytes) {
   switch (key_size_in_bytes) {
     case 16:
       return EVP_aead_aes_128_gcm_siv();
@@ -73,7 +74,7 @@ absl::StatusOr<const EVP_AEAD*> GetAesGcmSivAeadCipherForKeySize(
     default:
       return ToStatusF(
           absl::StatusCode::kInvalidArgument,
-          "Invalid key size; valid values are {16, 32} bytes, got %d",
+          "Invalid key size; valid values are {16, 32} bytes, got %zu",
           key_size_in_bytes);
   }
 }
@@ -102,7 +103,14 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
                           "Plaintext and output buffer must not overlap");
     }
 
-    const int64_t min_out_buff_size = CiphertextSize(plaintext.size());
+    if (plaintext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max()) - tag_size_) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Plaintext too large");
+    }
+
+    const int64_t min_out_buff_size =
+        CiphertextSize(static_cast<int64_t>(plaintext.size()));
     ABSL_CHECK_GE(min_out_buff_size, 0);
     if (out.size() < static_cast<size_t>(min_out_buff_size)) {
       return absl::Status(
@@ -130,10 +138,13 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
                                            absl::string_view associated_data,
                                            absl::string_view iv,
                                            absl::Span<char> out) const {
+    uint8_t buffer_if_size_is_zero = 0;
+    uint8_t *buffer_ptr = out.empty() ? &buffer_if_size_is_zero
+                                      : reinterpret_cast<uint8_t *>(out.data());
     size_t out_len = 0;
     if (!EVP_AEAD_CTX_seal(
-            context_.get(), reinterpret_cast<uint8_t *>(&out[0]), &out_len,
-            out.size(), reinterpret_cast<const uint8_t *>(iv.data()), iv.size(),
+            context_.get(), buffer_ptr, &out_len, out.size(),
+            reinterpret_cast<const uint8_t *>(iv.data()), iv.size(),
             reinterpret_cast<const uint8_t *>(plaintext.data()),
             plaintext.size(),
             /*ad=*/
@@ -143,8 +154,13 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
           absl::StatusCode::kInternal,
           absl::StrCat("Encryption failed: ", internal::GetSslErrors()));
     }
+    if (out_len > out.size() ||
+        out_len > static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "Encryption produced invalid output length");
+    }
 
-    return out_len;
+    return static_cast<int64_t>(out_len);
   }
 
   absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
@@ -166,8 +182,14 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
           absl::StrCat("Ciphertext buffer too small; expected at least ",
                        tag_size_, " got ", ciphertext.size()));
     }
+    if (ciphertext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Ciphertext too large");
+    }
 
-    const int64_t min_out_buff_size = PlaintextSize(ciphertext.size());
+    const int64_t min_out_buff_size =
+        PlaintextSize(static_cast<int64_t>(ciphertext.size()));
     ABSL_CHECK_GE(min_out_buff_size, 0);
     if (out.size() < static_cast<size_t>(min_out_buff_size)) {
       return absl::Status(
@@ -190,7 +212,9 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
     // (which does not seem useful), or very long key streams (longer than for
     // the existing ciphertext). Hence, we declare this to be sufficiently safe
     // at the moment.
-    ScopedAssumeRegionCoreDumpSafe scope_object(out.data(), out.size());
+    char dummy = 0;
+    char *scoped_ptr = out.empty() ? &dummy : out.data();
+    ScopedAssumeRegionCoreDumpSafe scope_object(scoped_ptr, out.size());
     absl::StatusOr<int64_t> result =
         internal::CallWithCoreDumpProtection([&]() {
           return DecryptSensitive(ciphertext, associated_data, iv, out);
@@ -199,7 +223,7 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
       return result;
     }
     // The plaintext is declassified due to the API allowing it to leak.
-    crypto::tink::internal::DfsanClearLabel(out.data(), out.size());
+    crypto::tink::internal::DfsanClearLabel(scoped_ptr, out.size());
     return result;
   }
 
@@ -210,10 +234,10 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
     // If out.empty() accessing the 0th element would result in an out of
     // bound violation. This makes sure we pass a pointer to at least one byte
     // when calling into OpenSSL.
-    uint8_t buffer_if_size_is_zero;
+    uint8_t buffer_if_size_is_zero = 0;
     uint8_t *buffer_ptr = &buffer_if_size_is_zero;
     if (!out.empty()) {
-      buffer_ptr = reinterpret_cast<uint8_t *>(&out[0]);
+      buffer_ptr = reinterpret_cast<uint8_t *>(out.data());
     }
 
     size_t out_len = 0;
@@ -229,20 +253,32 @@ class BoringSslOneShotAeadImpl : public SslOneShotAead {
           absl::StatusCode::kInternal,
           absl::StrCat("Authentication failed: ", internal::GetSslErrors()));
     }
+    if (out_len > out.size() ||
+        out_len > static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "Decryption produced invalid output length");
+    }
 
-    return out_len;
+    return static_cast<int64_t>(out_len);
   }
 
   int64_t CiphertextSize(int64_t plaintext_length) const override {
-    return plaintext_length + tag_size_;
+    const int64_t tag_size = static_cast<int64_t>(tag_size_);
+    if (plaintext_length < 0) {
+      return tag_size;
+    }
+    if (plaintext_length > std::numeric_limits<int64_t>::max() - tag_size) {
+      return std::numeric_limits<int64_t>::max();
+    }
+    return plaintext_length + tag_size;
   }
 
   int64_t PlaintextSize(int64_t ciphertext_length) const override {
-    ABSL_CHECK_GE(ciphertext_length, 0);
-    if (static_cast<size_t>(ciphertext_length) < tag_size_) {
+    const int64_t tag_size = static_cast<int64_t>(tag_size_);
+    if (ciphertext_length <= tag_size) {
       return 0;
     }
-    return ciphertext_length - tag_size_;
+    return ciphertext_length - tag_size;
   }
 
  private:
@@ -284,7 +320,7 @@ absl::StatusOr<std::unique_ptr<SslOneShotAead>> CreateAesGcmSivOneShotCrypter(
   internal::SslUniquePtr<EVP_AEAD_CTX> context(
       internal::CallWithCoreDumpProtection([&, aead_cipher = *aead_cipher]() {
         return EVP_AEAD_CTX_new(aead_cipher, key.data(), key.size(),
-                                kAesGcmTagSizeInBytes);
+                                kAesGcmSivTagSizeInBytes);
       }));
   if (context == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,
@@ -307,7 +343,7 @@ CreateXchacha20Poly1305OneShotCrypter(const SecretData &key) {
   internal::SslUniquePtr<EVP_AEAD_CTX> context(
       internal::CallWithCoreDumpProtection([&]() {
         return EVP_AEAD_CTX_new(EVP_aead_xchacha20_poly1305(), key.data(),
-                                key.size(), kAesGcmTagSizeInBytes);
+                                key.size(), kXchacha20Poly1305TagSizeInBytes);
       }));
   if (context == nullptr) {
     return absl::Status(absl::StatusCode::kInternal,

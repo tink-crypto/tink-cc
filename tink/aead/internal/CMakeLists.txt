@@ -62,7 +62,6 @@ tink_cc_library(
   DEPS
     tink::aead::internal::aead_util
     tink::aead::internal::cord_utils
-    absl::absl_check
     absl::status
     absl::status_macros
     absl::statusor
@@ -456,6 +455,7 @@ tink_cc_library(
     absl::statusor
     absl::str_format
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access

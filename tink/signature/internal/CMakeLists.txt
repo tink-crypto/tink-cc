@@ -42,6 +42,7 @@ tink_cc_test(
     tink::internal::ec_util
     tink::internal::fips_utils
     tink::internal::md_util
+    tink::internal::ssl_unique_ptr
     tink::internal::testing::ec_test_vectors
     tink::signature::ecdsa_parameters
     tink::signature::ecdsa_private_key
@@ -61,6 +62,7 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
@@ -68,6 +70,7 @@ tink_cc_library(
     tink::internal::call_with_core_dump_protection
     tink::internal::dfsan_forwarders
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_private_key
     tink::subtle::subtle_util
@@ -108,6 +111,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_public_key
 )
@@ -237,6 +241,7 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
@@ -244,6 +249,7 @@ tink_cc_library(
     tink::internal::call_with_core_dump_protection
     tink::internal::dfsan_forwarders
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::slh_dsa_private_key
     tink::subtle::subtle_util
     tink::util::statusor
@@ -260,6 +266,7 @@ tink_cc_test(
     absl::status
     absl::status_matchers
     absl::statusor
+    absl::string_view
     absl::optional
     tink::internal::boringssl
     tink::core::public_key_sign
@@ -287,6 +294,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::slh_dsa_public_key
     tink::util::statusor
 )
@@ -1666,9 +1674,11 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::partial_key_access
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_public_key
     tink::signature::prehash
@@ -1706,6 +1716,7 @@ tink_cc_library(
     absl::statusor
     absl::strings
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::insecure_secret_key_access
     tink::core::partial_key_access
@@ -1868,9 +1879,11 @@ tink_cc_library(
     absl::status
     absl::statusor
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::partial_key_access
     tink::internal::fips_utils
+    tink::internal::util
     tink::signature::chunked_prehash
     tink::signature::ml_dsa_parameters
     tink::signature::ml_dsa_public_key
@@ -2125,10 +2138,12 @@ tink_cc_library(
     ecdsa_verify_boringssl.cc
     ecdsa_verify_boringssl.h
   DEPS
+    absl::algorithm_container
     absl::status
     absl::status_macros
     absl::statusor
     absl::strings
+    absl::span
     tink::internal::boringssl
     tink::core::partial_key_access
     tink::core::public_key_verify
@@ -2155,6 +2170,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     absl::string_view
+    tink::internal::boringssl
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::rtti
@@ -2185,6 +2201,7 @@ tink_cc_library(
     tink::internal::call_with_core_dump_protection
     tink::internal::dfsan_forwarders
     tink::internal::ec_util
+    tink::internal::err_util
     tink::internal::fips_utils
     tink::internal::secret_buffer
     tink::internal::ssl_unique_ptr
@@ -2228,6 +2245,7 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::internal::ec_util
+    tink::internal::err_util
     tink::internal::fips_utils
     tink::internal::ssl_unique_ptr
     tink::internal::util
@@ -2247,6 +2265,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     absl::string_view
+    tink::internal::boringssl
     tink::core::public_key_verify
     tink::core::rtti
     tink::internal::fips_utils
@@ -2278,6 +2297,7 @@ tink_cc_library(
     tink::internal::md_util
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
+    tink::internal::util
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pkcs1_private_key
     tink::subtle::common_enums
@@ -2311,15 +2331,18 @@ tink_cc_library(
     rsa_ssa_pkcs1_verify_boringssl.cc
     rsa_ssa_pkcs1_verify_boringssl.h
   DEPS
+    absl::algorithm_container
     absl::bits
     absl::status
     absl::status_macros
     absl::statusor
     absl::strings
     absl::string_view
+    absl::span
     tink::internal::boringssl
     tink::core::partial_key_access
     tink::core::public_key_verify
+    tink::internal::err_util
     tink::internal::fips_utils
     tink::internal::md_util
     tink::internal::rsa_util
@@ -2346,6 +2369,7 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     absl::strings
+    tink::internal::boringssl
     tink::core::partial_key_access
     tink::core::public_key_verify
     tink::core::rtti
@@ -2384,6 +2408,7 @@ tink_cc_library(
     tink::internal::rsa_util
     tink::internal::secret_buffer
     tink::internal::ssl_unique_ptr
+    tink::internal::util
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_private_key
     tink::subtle::common_enums
@@ -2435,6 +2460,7 @@ tink_cc_library(
     tink::internal::md_util
     tink::internal::rsa_util
     tink::internal::ssl_unique_ptr
+    tink::internal::util
     tink::signature::rsa_ssa_pss_parameters
     tink::signature::rsa_ssa_pss_public_key
     tink::subtle::common_enums
@@ -2456,6 +2482,7 @@ tink_cc_test(
     absl::statusor
     absl::strings
     absl::string_view
+    tink::internal::boringssl
     tink::core::big_integer
     tink::core::partial_key_access
     tink::core::public_key_verify

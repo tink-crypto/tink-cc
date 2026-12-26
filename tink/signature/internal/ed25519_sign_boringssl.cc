@@ -36,6 +36,7 @@
 #include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/ec_util.h"
+#include "tink/internal/err_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/internal/ssl_unique_ptr.h"
@@ -88,6 +89,7 @@ absl::StatusOr<std::string> Ed25519SignBoringSslImpl::SignWithoutPrefix(
                                                  kEd25519SignatureLenInBytes);
   internal::SslUniquePtr<EVP_MD_CTX> md_ctx(EVP_MD_CTX_create());
   if (md_ctx == nullptr) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_MD_CTX_create failed.");
   }
@@ -98,11 +100,14 @@ absl::StatusOr<std::string> Ed25519SignBoringSslImpl::SignWithoutPrefix(
     return EVP_DigestSignInit(md_ctx.get(), /*pctx=*/nullptr, /*type=*/nullptr,
                               /*e=*/nullptr, priv_key_.get()) == 1 &&
            EVP_DigestSign(
-               md_ctx.get(), reinterpret_cast<uint8_t*>(&out_sig[0]), &sig_len,
+               md_ctx.get(), reinterpret_cast<uint8_t*>(out_sig.data()),
+               &sig_len,
                /*data=*/reinterpret_cast<const uint8_t*>(data.data()),
-               data.size()) == 1;
+               data.size()) == 1 &&
+           sig_len == kEd25519SignatureLenInBytes;
   });
   if (!success) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal, "Signing failed.");
   }
   // It is fine to leak the signature to the adversary so we can now clear the
@@ -154,6 +159,7 @@ absl::StatusOr<std::unique_ptr<PublicKeySign>> NewEd25519SignBoringSsl(
             internal::Ed25519KeyPrivKeySize());
       }));
   if (ssl_priv_key == nullptr) {
+    internal::GetSslErrors();
     return absl::Status(absl::StatusCode::kInternal,
                         "EVP_PKEY_new_raw_private_key failed");
   }

@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -67,11 +68,20 @@ EcdsaRawSignBoringSsl::New(const internal::EcKey& ec_key,
       internal::CheckFipsCompatibility<EcdsaRawSignBoringSsl>());
 
   internal::SslUniquePtr<EC_KEY> key(EC_KEY_new());
+  if (key == nullptr) {
+    return absl::Status(
+        absl::StatusCode::kInternal,
+        absl::StrCat("EC_KEY_new failed: ", internal::GetSslErrors()));
+  }
   absl::Status result = CallWithCoreDumpProtection([&]() -> absl::Status {
     // Check curve.
     ABSL_ASSIGN_OR_RETURN(internal::SslUniquePtr<EC_GROUP> group,
                           internal::EcGroupFromCurveType(ec_key.curve));
-    EC_KEY_set_group(key.get(), group.get());
+    if (EC_KEY_set_group(key.get(), group.get()) != 1) {
+      return absl::Status(
+          absl::StatusCode::kInternal,
+          absl::StrCat("EC_KEY_set_group failed: ", internal::GetSslErrors()));
+    }
 
     // Check key.
     ABSL_ASSIGN_OR_RETURN(
@@ -86,6 +96,11 @@ EcdsaRawSignBoringSsl::New(const internal::EcKey& ec_key,
 
     internal::SslUniquePtr<BIGNUM> priv_key(
         BN_bin2bn(ec_key.priv.data(), ec_key.priv.size(), nullptr));
+    if (priv_key == nullptr) {
+      return absl::Status(
+          absl::StatusCode::kInternal,
+          absl::StrCat("BN_bin2bn failed: ", internal::GetSslErrors()));
+    }
     if (!EC_KEY_set_private_key(key.get(), priv_key.get())) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,
@@ -102,27 +117,41 @@ absl::StatusOr<std::string> EcdsaRawSignBoringSsl::SignDigest(
   // BoringSSL expects a non-null pointer for data,
   // regardless of whether the size is 0.
   data = internal::EnsureStringNonNull(data);
+  if (data.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Digest is too large");
+  }
 
   // Compute the raw signature.
   size_t signature_buffer_size = ECDSA_size(key_.get());
+  if (signature_buffer_size == 0) {
+    internal::GetSslErrors();
+    return absl::Status(absl::StatusCode::kInternal, "ECDSA_size failed");
+  }
   std::vector<uint8_t> buffer(signature_buffer_size);
   // We allow core dump leakage of information written into the buffer. This is
   // anyhow only the signature, which is fine to give to the adversary.
   ScopedAssumeRegionCoreDumpSafe scope(buffer.data(), signature_buffer_size);
-  absl::StatusOr<int> signature_length =
-      CallWithCoreDumpProtection([&]() -> absl::StatusOr<int> {
-        unsigned int sig_length;
+  absl::StatusOr<size_t> signature_length =
+      CallWithCoreDumpProtection([&]() -> absl::StatusOr<size_t> {
+        unsigned int sig_length = 0;
         int result = ECDSA_sign(0 /* unused */,
                           reinterpret_cast<const uint8_t*>(data.data()),
                           data.size(), buffer.data(), &sig_length, key_.get());
         if (result != 1) {
+          internal::GetSslErrors();
           return absl::Status(absl::StatusCode::kInternal,
                               "BoringSSL signing failed");
         }
         // We clear the label from the signature length -- the signature is
         // now public, so the label can be cleared.
         DfsanClearLabel(&sig_length, sizeof(sig_length));
-        return sig_length;
+        if (sig_length == 0 ||
+            static_cast<size_t>(sig_length) > signature_buffer_size) {
+          return absl::Status(absl::StatusCode::kInternal,
+                              "Invalid ECDSA signature length");
+        }
+        return static_cast<size_t>(sig_length);
       });
   if (!signature_length.ok()) {
     return signature_length.status();
@@ -131,10 +160,13 @@ absl::StatusOr<std::string> EcdsaRawSignBoringSsl::SignDigest(
   // We now remove DFSan labels from the signature - this is fine to leak.
   DfsanClearLabel(buffer.data(), *signature_length);
   if (encoding_ == subtle::EcdsaSignatureEncoding::IEEE_P1363) {
+    const EC_GROUP* group = EC_KEY_get0_group(key_.get());
+    if (group == nullptr) {
+      return absl::Status(absl::StatusCode::kInternal, "EC_KEY has no group");
+    }
     return internal::EcSignatureDerToIeee(
-        EC_KEY_get0_group(key_.get()),
-        absl::string_view(reinterpret_cast<char*>(buffer.data()),
-                          *signature_length));
+        group, absl::string_view(reinterpret_cast<char*>(buffer.data()),
+                                 *signature_length));
   }
 
   return std::string(reinterpret_cast<char*>(buffer.data()), *signature_length);

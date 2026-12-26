@@ -23,11 +23,12 @@
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/match.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 #include "openssl/slhdsa.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/internal/slh_dsa_parameter_set.h"
@@ -86,6 +87,8 @@ class SlhDsaVerifyBoringSsl : public PublicKeyVerify {
   // Verifies that 'signature' is a digital signature for 'data'.
   absl::Status Verify(absl::string_view signature,
                       absl::string_view data) const override {
+    signature = EnsureStringNonNull(signature);
+    data = EnsureStringNonNull(data);
     absl::StatusOr<SlhDsaParameterSet> parameter_set =
         GetSlhDsaParameterSet(public_key_.GetParameters());
     if (!parameter_set.ok()) {
@@ -113,16 +116,15 @@ class SlhDsaVerifyBoringSsl : public PublicKeyVerify {
               *signature_size + public_key_.GetOutputPrefix().size()));
     }
 
-    if (!absl::StartsWith(signature, public_key_.GetOutputPrefix())) {
+    if (!absl::ConsumePrefix(&signature, public_key_.GetOutputPrefix())) {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "Verification failed: invalid output prefix");
     }
 
     if (1 !=
         (*verify_func)(
-            reinterpret_cast<const uint8_t*>(
-                signature.data() + public_key_.GetOutputPrefix().size()),
-            *signature_size,
+            reinterpret_cast<const uint8_t*>(signature.data()),
+            signature.size(),
             reinterpret_cast<const uint8_t*>(
                 public_key_.GetPublicKeyBytes(GetPartialKeyAccess()).data()),
             reinterpret_cast<const uint8_t*>(data.data()), data.size(),

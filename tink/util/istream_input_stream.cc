@@ -16,18 +16,16 @@
 
 #include "tink/util/istream_input_stream.h"
 
-#include <errno.h>
-#include <stdint.h>
-
 #include <algorithm>
-#include <cstring>
+#include <cstddef>
+#include <cstdint>
+#include <ios>
 #include <istream>
 #include <memory>
 #include <utility>
 
-#include "absl/memory/memory.h"
 #include "absl/status/status.h"
-#include "tink/util/errors.h"
+#include "absl/types/span.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 
@@ -42,40 +40,59 @@ IstreamInputStream::IstreamInputStream(std::unique_ptr<std::istream> input,
   count_in_buffer_ = 0;
   count_backedup_ = 0;
   position_ = 0;
-  buffer_ = std::make_unique<uint8_t[]>(buffer_size_);
   buffer_offset_ = 0;
   status_ = absl::OkStatus();
+  if (input_ == nullptr || input_->rdbuf() == nullptr) {
+    // All subsequent operations fail with this status, without dereferencing
+    // `input_`.
+    status_ = absl::InvalidArgumentError(
+        "IstreamInputStream requires a non-null istream with a stream buffer");
+    return;
+  }
+  buffer_.resize(buffer_size_);
 }
 
 absl::StatusOr<int> IstreamInputStream::Next(const void** data) {
+  if (data == nullptr) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Data pointer must not be nullptr");
+  }
   if (!status_.ok()) return status_;
   if (count_backedup_ > 0) {  // Return the backed-up bytes.
     buffer_offset_ = buffer_offset_ + (count_in_buffer_ - count_backedup_);
     count_in_buffer_ = count_backedup_;
     count_backedup_ = 0;
-    *data = buffer_.get() + buffer_offset_;
+    *data = absl::MakeConstSpan(buffer_).subspan(buffer_offset_).data();
     position_ = position_ + count_in_buffer_;
     return count_in_buffer_;
   }
   // Read new bytes to buffer_.
-  input_->read(reinterpret_cast<char*>(buffer_.get()), buffer_size_);
-  int count_read = input_->gcount();
+  input_->read(reinterpret_cast<char*>(buffer_.data()), buffer_.size());
+  std::streamsize count_read = input_->gcount();
+  if (count_read < 0 || static_cast<size_t>(count_read) > buffer_.size()) {
+    status_ = absl::Status(absl::StatusCode::kInternal,
+                           "I/O error: unexpected read count");
+    return status_;
+  }
   if (count_read == 0) {  // Could not read bytes, EOF or an I/O error.
-    if (input_->good()) return count_read;  // No bytes could be read.
+    if (input_->good()) {
+      *data = buffer_.data();
+      return 0;  // No bytes could be read.
+    }
     // If !good(), distinguish EOF from other failures.
     if (input_->eof()) {
       status_ = absl::Status(absl::StatusCode::kOutOfRange, "EOF");
     } else {
-      status_ = ToStatusF(absl::StatusCode::kInternal, "I/O error: %s",
-                          strerror(errno));
+      status_ = absl::Status(absl::StatusCode::kInternal,
+                             "I/O error: failed to read from input stream");
     }
     return status_;
   }
   buffer_offset_ = 0;
   count_backedup_ = 0;
-  count_in_buffer_ = count_read;
+  count_in_buffer_ = static_cast<int>(count_read);
   position_ = position_ + count_in_buffer_;
-  *data = buffer_.get();
+  *data = buffer_.data();
   return count_in_buffer_;
 }
 

@@ -16,6 +16,7 @@
 
 #include "tink/util/file_input_stream.h"
 
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -24,6 +25,7 @@
 #include <cstdint>
 
 #include "absl/status/status.h"
+#include "absl/types/span.h"
 #include "tink/util/errors.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
@@ -35,10 +37,10 @@ namespace {
 
 constexpr int kDefaultBufferSize = 128 * 1024;
 
-// Attempts to read 'count' bytes of data data from file descriptor fd
+// Attempts to read 'count' bytes of data from file descriptor fd
 // to 'buf' while ignoring EINTR.
-int read_ignoring_eintr(int fd, void *buf, size_t count) {
-  int result;
+ssize_t read_ignoring_eintr(int fd, void* buf, size_t count) {
+  ssize_t result;
   do {
     result = read(fd, buf, count);
   } while (result < 0 && errno == EINTR);
@@ -62,24 +64,30 @@ absl::StatusOr<int> FileInputStream::Next(const void** data) {
     buffer_offset_ = buffer_offset_ + (count_in_buffer_ - count_backedup_);
     count_in_buffer_ = count_backedup_;
     count_backedup_ = 0;
-    *data = buffer_.data() + buffer_offset_;
+    *data = absl::MakeConstSpan(buffer_).subspan(buffer_offset_).data();
     position_ = position_ + count_in_buffer_;
     return count_in_buffer_;
   }
   // Read new bytes to buffer_.
-  int read_result = read_ignoring_eintr(fd_, buffer_.data(), buffer_.size());
+  ssize_t read_result =
+      read_ignoring_eintr(fd_, buffer_.data(), buffer_.size());
   if (read_result <= 0) {  // EOF or an I/O error.
     if (read_result == 0) {
       status_ = absl::Status(absl::StatusCode::kOutOfRange, "EOF");
     } else {
-      status_ =
-          ToStatusF(absl::StatusCode::kInternal, "I/O error: %d", read_result);
+      status_ = ToStatusF(absl::StatusCode::kInternal, "I/O error: %d", errno);
     }
+    return status_;
+  }
+  if (static_cast<size_t>(read_result) > buffer_.size()) {
+    status_ =
+        absl::Status(absl::StatusCode::kInternal,
+                     "I/O error: read returned more bytes than requested");
     return status_;
   }
   buffer_offset_ = 0;
   count_backedup_ = 0;
-  count_in_buffer_ = read_result;
+  count_in_buffer_ = static_cast<int>(read_result);
   position_ = position_ + count_in_buffer_;
   *data = buffer_.data();
   return count_in_buffer_;
@@ -92,7 +100,11 @@ void FileInputStream::BackUp(int count) {
   position_ = position_ - actual_count;
 }
 
-FileInputStream::~FileInputStream() { close(fd_); }
+FileInputStream::~FileInputStream() {
+  if (fd_ >= 0) {
+    close(fd_);
+  }
+}
 
 int64_t FileInputStream::Position() const { return position_; }
 

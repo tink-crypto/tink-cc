@@ -25,6 +25,7 @@
 #include <istream>
 #include <memory>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -199,6 +200,45 @@ TEST_F(IstreamInputStreamTest, testBackupAndPosition) {
   EXPECT_EQ(2 * buffer_size, input_stream->Position());
   EXPECT_EQ(file_contents.substr(buffer_size, buffer_size),
             std::string(static_cast<const char*>(buffer), buffer_size));
+}
+
+TEST_F(IstreamInputStreamTest, NullIstreamFails) {
+  util::IstreamInputStream input_stream(/*input=*/nullptr);
+  const void* buffer = nullptr;
+  EXPECT_THAT(input_stream.Next(&buffer),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  input_stream.BackUp(10);
+  EXPECT_EQ(input_stream.Position(), 0);
+}
+
+TEST_F(IstreamInputStreamTest, IstreamWithoutStreambufFails) {
+  util::IstreamInputStream input_stream(
+      std::make_unique<std::istream>(/*sb=*/nullptr));
+  const void* buffer = nullptr;
+  EXPECT_THAT(input_stream.Next(&buffer),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(IstreamInputStreamTest, NextFailsIfDataIsNull) {
+  util::IstreamInputStream input_stream(
+      std::make_unique<std::stringstream>("hello world"), /*buffer_size=*/16);
+  EXPECT_THAT(input_stream.Next(nullptr),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  // Stream remains usable after rejecting a null data pointer.
+  std::string contents;
+  EXPECT_THAT(ReadTillEnd(&input_stream, &contents),
+              StatusIs(absl::StatusCode::kOutOfRange));
+  EXPECT_EQ(contents, "hello world");
+}
+
+TEST_F(IstreamInputStreamTest, NextReturnsErrorWhenStreamIsBad) {
+  auto failing_stream = std::make_unique<std::stringstream>("unused");
+  failing_stream->setstate(std::ios::badbit);
+  util::IstreamInputStream input_stream(std::move(failing_stream),
+                                        /*buffer_size=*/16);
+  const void* buffer = nullptr;
+  EXPECT_THAT(input_stream.Next(&buffer),
+              StatusIs(absl::StatusCode::kInternal));
 }
 
 }  // namespace

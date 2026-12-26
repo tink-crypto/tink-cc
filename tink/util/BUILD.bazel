@@ -134,6 +134,7 @@ cc_library(
         ":statusor",
         "//tink:input_stream",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -151,8 +152,8 @@ cc_library(
         ":status",
         ":statusor",
         "//tink:output_stream",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -171,7 +172,6 @@ cc_library(
         ":status",
         ":statusor",
         "//tink:random_access_stream",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -183,12 +183,11 @@ cc_library(
     hdrs = ["istream_input_stream.h"],
     visibility = ["//visibility:public"],
     deps = [
-        ":errors",
         ":status",
         ":statusor",
         "//tink:input_stream",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -202,8 +201,8 @@ cc_library(
         ":status",
         ":statusor",
         "//tink:output_stream",
-        "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -298,8 +297,8 @@ cc_library(
         "//tink/internal:safe_stringops",
         "//tink/internal:secret_buffer",
         "@abseil-cpp//absl/algorithm:container",
+        "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
-        "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:span",
     ],
 )
@@ -545,10 +544,12 @@ cc_test(
         ":istream_input_stream",
         ":status",
         ":test_matchers",
+        "//tink:input_stream",
         "//tink:secret_data",
         "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
         "@googletest//:gtest_main",
     ],
 )

@@ -246,6 +246,41 @@ TEST(FileRandomAccessStreamTest, ReadPositionAfterEof) {
   }
 }
 
+TEST(FileRandomAccessStreamTest, PReadFailsIfDestBufferIsNull) {
+  std::string filename = absl::StrCat(
+      "null_buf_", crypto::tink::internal::GetTestFileNamePrefix(), ".bin");
+  ASSERT_THAT(crypto::tink::internal::CreateTestFile(filename, "abcdefgh"),
+              IsOk());
+  absl::StatusOr<int> input_fd = OpenTestFileToRead(filename);
+  ASSERT_THAT(input_fd, IsOk());
+  util::FileRandomAccessStream ra_stream(*input_fd);
+  EXPECT_THAT(ra_stream.PRead(/*position=*/0, /*count=*/4, nullptr),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(FileRandomAccessStreamTest, PReadFailsIfCountExceedsBufferCapacity) {
+  std::string filename = absl::StrCat(
+      "small_buf_", crypto::tink::internal::GetTestFileNamePrefix(), ".bin");
+  ASSERT_THAT(crypto::tink::internal::CreateTestFile(filename, "abcdefgh"),
+              IsOk());
+  absl::StatusOr<int> input_fd = OpenTestFileToRead(filename);
+  ASSERT_THAT(input_fd, IsOk());
+  util::FileRandomAccessStream ra_stream(*input_fd);
+  auto buffer = std::move(Buffer::New(4).value());
+  EXPECT_THAT(ra_stream.PRead(/*position=*/0, /*count=*/8, buffer.get()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(FileRandomAccessStreamTest, InvalidFdFailsCleanlyAndDestructsSafely) {
+  util::FileRandomAccessStream ra_stream(/*file_descriptor=*/-1);
+  auto buffer = std::move(Buffer::New(8).value());
+  EXPECT_THAT(ra_stream.PRead(/*position=*/0, /*count=*/4, buffer.get()),
+              StatusIs(absl::StatusCode::kUnknown));
+  EXPECT_EQ(buffer->size(), 0);
+  EXPECT_THAT(ra_stream.size().status(),
+              StatusIs(absl::StatusCode::kUnavailable));
+}
+
 }  // namespace
 }  // namespace util
 }  // namespace tink

@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <ostream>
+#include <vector>
 
 #include "tink/output_stream.h"
 #include "tink/util/status.h"
@@ -51,7 +52,7 @@ class OstreamOutputStream : public crypto::tink::OutputStream {
  private:
   absl::Status status_;
   std::unique_ptr<std::ostream> output_;
-  std::unique_ptr<uint8_t[]> buffer_;
+  std::vector<uint8_t> buffer_;
   const int buffer_size_;
   int64_t position_;     // current position in the ostream (from the beginning)
 
@@ -59,7 +60,7 @@ class OstreamOutputStream : public crypto::tink::OutputStream {
   // count_in_buffer_ is always equal to (buffer_size_ - count_backedup_),
   // except initially (before the first call to Next()).
   // In other words, we have an invariant:
-  // (count_in_buffer_ == buffer_size_ - count_backedup_) || buffer_ == nullptr
+  // (count_in_buffer_ == buffer_size_ - count_backedup_) || buffer_.empty()
   int count_in_buffer_;  // # bytes in buffer_ that will be eventually written
   int count_backedup_;   // # bytes in buffer_ that were backed up
   int buffer_offset_;    // offset where the returned *data starts in buffer_

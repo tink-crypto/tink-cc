@@ -513,7 +513,11 @@ TEST(PublicKeyVerifyWrapperTest, WrapNullptr) {
 }
 
 TEST(PublicKeyVerifyWrapperTest, WrapEmpty) {
-  auto pk_verify_set = std::make_unique<PrimitiveSet<PublicKeyVerify>>();
+  absl::StatusOr<PrimitiveSet<PublicKeyVerify>> empty_pk_verify_set =
+      PrimitiveSet<PublicKeyVerify>::Builder().Build();
+  ASSERT_THAT(empty_pk_verify_set, IsOk());
+  auto pk_verify_set = std::make_unique<PrimitiveSet<PublicKeyVerify>>(
+      *std::move(empty_pk_verify_set));
   absl::StatusOr<std::unique_ptr<PublicKeyVerify>> pk_verify_result =
       PublicKeyVerifyWrapper().Wrap(std::move(pk_verify_set));
   EXPECT_THAT(pk_verify_result, StatusIs(absl::StatusCode::kInvalidArgument,

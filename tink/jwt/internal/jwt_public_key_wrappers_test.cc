@@ -210,8 +210,13 @@ TEST_F(JwtPublicKeyWrappersTest, WrapNullptrVerify) {
 }
 
 TEST_F(JwtPublicKeyWrappersTest, WrapEmptySign) {
+  absl::StatusOr<internal::PrimitiveSet<JwtPublicKeySignInternal>>
+      empty_jwt_sign_set =
+          internal::PrimitiveSet<JwtPublicKeySignInternal>::Builder().Build();
+  ASSERT_THAT(empty_jwt_sign_set, IsOk());
   auto jwt_sign_set =
-      std::make_unique<internal::PrimitiveSet<JwtPublicKeySignInternal>>();
+      std::make_unique<internal::PrimitiveSet<JwtPublicKeySignInternal>>(
+          *std::move(empty_jwt_sign_set));
   auto result = JwtPublicKeySignWrapper().Wrap(std::move(jwt_sign_set));
   EXPECT_THAT(result, Not(IsOk()));
 }

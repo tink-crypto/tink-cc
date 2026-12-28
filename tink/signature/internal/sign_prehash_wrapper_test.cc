@@ -70,7 +70,11 @@ TEST(SignPrehashWrapperTest, WrapNullPtr) {
 }
 
 TEST(SignPrehashWrapperTest, WrapEmpty) {
-  auto prehash_sign_set = std::make_unique<PrimitiveSet<SignPrehash>>();
+  absl::StatusOr<PrimitiveSet<SignPrehash>> empty_prehash_sign_set =
+      PrimitiveSet<SignPrehash>::Builder().Build();
+  ASSERT_THAT(empty_prehash_sign_set, IsOk());
+  auto prehash_sign_set = std::make_unique<PrimitiveSet<SignPrehash>>(
+      *std::move(empty_prehash_sign_set));
   EXPECT_THAT(SignPrehashWrapper().Wrap(std::move(prehash_sign_set)).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }

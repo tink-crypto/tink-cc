@@ -274,7 +274,11 @@ TEST(PublicKeySignWrapperTest, WrapNullptr) {
 }
 
 TEST(PublicKeySignWrapperTest, WrapEmpty) {
-  auto pk_sign_set = std::make_unique<PrimitiveSet<PublicKeySign>>();
+  absl::StatusOr<PrimitiveSet<PublicKeySign>> empty_pk_sign_set =
+      PrimitiveSet<PublicKeySign>::Builder().Build();
+  ASSERT_THAT(empty_pk_sign_set, IsOk());
+  auto pk_sign_set = std::make_unique<PrimitiveSet<PublicKeySign>>(
+      *std::move(empty_pk_sign_set));
   absl::StatusOr<std::unique_ptr<PublicKeySign>> pk_sign_result =
       PublicKeySignWrapper().Wrap(std::move(pk_sign_set));
   EXPECT_THAT(pk_sign_result, StatusIs(absl::StatusCode::kInvalidArgument,

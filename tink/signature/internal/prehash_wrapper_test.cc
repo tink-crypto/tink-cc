@@ -53,7 +53,11 @@ TEST(PrehashWrapperTest, WrapNullPtr) {
 }
 
 TEST(PrehashWrapperTest, WrapEmpty) {
-  auto prehash_set = std::make_unique<PrimitiveSet<Prehash>>();
+  absl::StatusOr<PrimitiveSet<Prehash>> empty_prehash_set =
+      PrimitiveSet<Prehash>::Builder().Build();
+  ASSERT_THAT(empty_prehash_set, IsOk());
+  auto prehash_set =
+      std::make_unique<PrimitiveSet<Prehash>>(*std::move(empty_prehash_set));
   EXPECT_THAT(PrehashWrapper().Wrap(std::move(prehash_set)).status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }

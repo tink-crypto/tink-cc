@@ -143,7 +143,11 @@ TEST_F(JwtMacWrapperTest, WrapNullptr) {
 }
 
 TEST_F(JwtMacWrapperTest, WrapEmpty) {
-  auto jwt_mac_set = std::make_unique<PrimitiveSet<JwtMacInternal>>();
+  absl::StatusOr<PrimitiveSet<JwtMacInternal>> empty_jwt_mac_set =
+      PrimitiveSet<JwtMacInternal>::Builder().Build();
+  ASSERT_THAT(empty_jwt_mac_set, IsOk());
+  auto jwt_mac_set = std::make_unique<PrimitiveSet<JwtMacInternal>>(
+      *std::move(empty_jwt_mac_set));
   absl::StatusOr<std::unique_ptr<crypto::tink::JwtMac>> jwt_mac_result =
       JwtMacWrapper().Wrap(std::move(jwt_mac_set));
   EXPECT_THAT(jwt_mac_result, Not(IsOk()));

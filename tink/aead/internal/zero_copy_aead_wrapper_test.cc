@@ -69,9 +69,13 @@ TEST(ZeroCopyAeadWrapperEmptyTest, Nullptr) {
 }
 
 TEST(ZeroCopyAeadWrapperEmptyTest, Empty) {
+  absl::StatusOr<PrimitiveSet<ZeroCopyAead>> empty_aead_set =
+      PrimitiveSet<ZeroCopyAead>::Builder().Build();
+  ASSERT_THAT(empty_aead_set, IsOk());
   ZeroCopyAeadWrapper wrapper;
   absl::StatusOr<std::unique_ptr<Aead>> aead_set =
-      wrapper.Wrap(std::make_unique<PrimitiveSet<ZeroCopyAead>>());
+      wrapper.Wrap(std::make_unique<PrimitiveSet<ZeroCopyAead>>(
+          *std::move(empty_aead_set)));
   EXPECT_THAT(aead_set.status(), StatusIs(absl::StatusCode::kInvalidArgument,
                                           HasSubstr("no primary")));
 }

@@ -59,8 +59,12 @@ TEST(AeadSetWrapperTest, WrapNullptr) {
 }
 
 TEST(AeadSetWrapperTest, WrapEmpty) {
+  absl::StatusOr<PrimitiveSet<CordAead>> empty_aead_set =
+      PrimitiveSet<CordAead>::Builder().Build();
+  ASSERT_THAT(empty_aead_set, IsOk());
   CordAeadWrapper wrapper;
-  auto aead_result = wrapper.Wrap(std::make_unique<PrimitiveSet<CordAead>>());
+  auto aead_result = wrapper.Wrap(
+      std::make_unique<PrimitiveSet<CordAead>>(*std::move(empty_aead_set)));
   EXPECT_THAT(aead_result.status(),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        testing::HasSubstr("no primary")));

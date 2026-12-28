@@ -58,9 +58,13 @@ TEST(KeysetDeriverWrapperTest, WrapNullptr) {
 }
 
 TEST(KeysetDeriverWrapperTest, WrapEmpty) {
+  absl::StatusOr<PrimitiveSet<KeysetDeriver>> empty_deriver_set =
+      PrimitiveSet<KeysetDeriver>::Builder().Build();
+  ASSERT_THAT(empty_deriver_set, IsOk());
   EXPECT_THAT(
       KeysetDeriverWrapper()
-          .Wrap(std::make_unique<PrimitiveSet<KeysetDeriver>>())
+          .Wrap(std::make_unique<PrimitiveSet<KeysetDeriver>>(
+              *std::move(empty_deriver_set)))
           .status(),
       StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("no primary")));
 }

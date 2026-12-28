@@ -82,7 +82,11 @@ TEST_F(HybridEncryptSetWrapperTest, testBasic) {
   }
 
   { // hybrid_encrypt_set has no primary primitive.
-    auto hybrid_encrypt_set = std::make_unique<PrimitiveSet<HybridEncrypt>>();
+    absl::StatusOr<PrimitiveSet<HybridEncrypt>> empty_hybrid_encrypt_set =
+        PrimitiveSet<HybridEncrypt>::Builder().Build();
+    ASSERT_THAT(empty_hybrid_encrypt_set, IsOk());
+    auto hybrid_encrypt_set = std::make_unique<PrimitiveSet<HybridEncrypt>>(
+        *std::move(empty_hybrid_encrypt_set));
     auto hybrid_encrypt_result = HybridEncryptWrapper().Wrap(
         std::move(hybrid_encrypt_set));
     EXPECT_THAT(hybrid_encrypt_result, Not(IsOk()));

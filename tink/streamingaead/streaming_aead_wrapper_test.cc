@@ -120,8 +120,12 @@ TEST(StreamingAeadSetWrapperTest, WrapNullptr) {
 }
 
 TEST(StreamingAeadSetWrapperTest, WrapEmpty) {
+  absl::StatusOr<PrimitiveSet<StreamingAead>> empty_saead_set =
+      PrimitiveSet<StreamingAead>::Builder().Build();
+  ASSERT_THAT(empty_saead_set, IsOk());
   StreamingAeadWrapper wrapper;
-  auto result = wrapper.Wrap(std::make_unique<PrimitiveSet<StreamingAead>>());
+  auto result = wrapper.Wrap(std::make_unique<PrimitiveSet<StreamingAead>>(
+      *std::move(empty_saead_set)));
   EXPECT_THAT(result, Not(IsOk()));
   EXPECT_EQ(absl::StatusCode::kInvalidArgument, result.status().code());
   EXPECT_PRED_FORMAT2(testing::IsSubstring, "no primary",

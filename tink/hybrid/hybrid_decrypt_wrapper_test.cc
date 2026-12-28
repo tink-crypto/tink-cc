@@ -84,7 +84,11 @@ TEST_F(HybridDecryptSetWrapperTest, Basic) {
   }
 
   { // hybrid_decrypt_set has no primary primitive.
-    auto hybrid_decrypt_set = std::make_unique<PrimitiveSet<HybridDecrypt>>();
+    absl::StatusOr<PrimitiveSet<HybridDecrypt>> empty_hybrid_decrypt_set =
+        PrimitiveSet<HybridDecrypt>::Builder().Build();
+    ASSERT_THAT(empty_hybrid_decrypt_set, IsOk());
+    auto hybrid_decrypt_set = std::make_unique<PrimitiveSet<HybridDecrypt>>(
+        *std::move(empty_hybrid_decrypt_set));
     auto hybrid_decrypt_result = HybridDecryptWrapper().Wrap(
         std::move(hybrid_decrypt_set));
     EXPECT_THAT(hybrid_decrypt_result, Not(IsOk()));

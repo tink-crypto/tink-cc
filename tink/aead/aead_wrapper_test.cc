@@ -183,9 +183,12 @@ TEST_P(AeadSetWrapperTest, WrapNullptr) {
 }
 
 TEST_P(AeadSetWrapperTest, WrapEmpty) {
+  absl::StatusOr<PrimitiveSet<Aead>> empty_aead_set =
+      PrimitiveSet<Aead>::Builder().Build();
+  ASSERT_THAT(empty_aead_set, IsOk());
   AeadWrapper wrapper;
-  absl::StatusOr<std::unique_ptr<Aead>> aead =
-      wrapper.Wrap(std::make_unique<PrimitiveSet<Aead>>());
+  absl::StatusOr<std::unique_ptr<Aead>> aead = wrapper.Wrap(
+      std::make_unique<PrimitiveSet<Aead>>(*std::move(empty_aead_set)));
   EXPECT_THAT(aead, Not(IsOk()));
   EXPECT_THAT(aead.status(), StatusIs(absl::StatusCode::kInvalidArgument));
   EXPECT_PRED_FORMAT2(IsSubstring, "no primary",

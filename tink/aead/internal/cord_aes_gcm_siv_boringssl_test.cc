@@ -505,9 +505,7 @@ TEST_F(CordAesGcmSivBoringSslTest, CrossCompatibilityWithSubtleAead) {
         NewCordAesGcmSivBoringSsl(*key128);
     ASSERT_THAT(cord_aead128, IsOk());
     absl::StatusOr<std::unique_ptr<Aead>> string_aead128 =
-        subtle::AesGcmSivBoringSsl::New(
-            key128->GetKeyBytes(GetPartialKeyAccess())
-                .Get(InsecureSecretKeyAccess::Get()));
+        subtle::AesGcmSivBoringSsl::New(*key128);
     ASSERT_THAT(string_aead128, IsOk());
 
     // Cord Encrypt -> String Decrypt
@@ -535,9 +533,7 @@ TEST_F(CordAesGcmSivBoringSslTest, CrossCompatibilityWithSubtleAead) {
         NewCordAesGcmSivBoringSsl(*key256);
     ASSERT_THAT(cord_aead256, IsOk());
     absl::StatusOr<std::unique_ptr<Aead>> string_aead256 =
-        subtle::AesGcmSivBoringSsl::New(
-            key256->GetKeyBytes(GetPartialKeyAccess())
-                .Get(InsecureSecretKeyAccess::Get()));
+        subtle::AesGcmSivBoringSsl::New(*key256);
     ASSERT_THAT(string_aead256, IsOk());
 
     // Cord Encrypt -> String Decrypt

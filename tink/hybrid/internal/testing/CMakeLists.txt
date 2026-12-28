@@ -79,7 +79,6 @@ tink_cc_library(
     tink::internal::testing::ec_test_vectors
     tink::subtle::common_enums
     tink::util::enums
-    tink::util::secret_data
     tink::proto::aes_ctr_cc_proto
     tink::proto::aes_ctr_hmac_aead_cc_proto
     tink::proto::aes_gcm_cc_proto

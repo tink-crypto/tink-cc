@@ -28,7 +28,6 @@
 #include "tink/internal/testing/ec_test_vectors.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/util/enums.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_ctr.pb.h"
 #include "proto/aes_ctr_hmac_aead.pb.h"
 #include "proto/aes_gcm.pb.h"
@@ -53,7 +52,7 @@ google::crypto::tink::EciesAeadHkdfPrivateKey GetEciesAeadHkdfTestKey(
 
   google::crypto::tink::EciesAeadHkdfPrivateKey ecies_key;
   ecies_key.set_version(0);
-  ecies_key.set_key_value(util::SecretDataAsStringView(test_key.priv));
+  ecies_key.set_key_value(test_key.priv.AsStringView());
   google::crypto::tink::EciesAeadHkdfPublicKey* public_key =
       ecies_key.mutable_public_key();
   public_key->set_version(0);

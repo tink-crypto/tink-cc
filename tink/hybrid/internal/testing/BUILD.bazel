@@ -95,6 +95,5 @@ cc_library(
         "//tink/internal/testing:ec_test_vectors",
         "//tink/subtle:common_enums",
         "//tink/util:enums",
-        "//tink/util:secret_data",
     ],
 )

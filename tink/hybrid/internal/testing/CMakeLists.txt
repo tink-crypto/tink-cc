@@ -29,13 +29,13 @@ tink_cc_library(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
+    tink::core::secret_data
     tink::hybrid::hpke_parameters
     tink::hybrid::hpke_private_key
     tink::hybrid::hpke_public_key
     tink::internal::mlkem_util
     tink::internal::testing::ec_test_vectors
     tink::subtle::common_enums
-    tink::util::secret_data
     tink::util::test_util
   TESTONLY
 )

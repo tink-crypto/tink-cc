@@ -40,15 +40,14 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/common_enums.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto::tink::internal {
 namespace {
 
 using ::crypto::tink::test::HexDecodeOrDie;
-using ::crypto::tink::util::SecretDataFromStringView;
 
 // X-Wing public and private key from RFC 9180 /
 // draft-connolly-cfrg-xwing-kem-09.
@@ -597,7 +596,7 @@ std::string XWingPublicValue() { return HexDecodeOrDie(kXWingPublicKeyHex); }
 
 RestrictedData XWingSecretValue() {
   return RestrictedData(
-      SecretDataFromStringView(HexDecodeOrDie(kXWingPrivateKeyHex)),
+      SecretData(HexDecodeOrDie(kXWingPrivateKeyHex)),
       InsecureSecretKeyAccess::Get());
 }
 
@@ -607,7 +606,7 @@ std::string MlKem768PublicValue() {
 
 RestrictedData MlKem768SecretValue() {
   return RestrictedData(
-      SecretDataFromStringView(HexDecodeOrDie(kMlKemPrivateKeyHex)),
+      SecretData(HexDecodeOrDie(kMlKemPrivateKeyHex)),
       InsecureSecretKeyAccess::Get());
 }
 
@@ -617,7 +616,7 @@ std::string MlKem1024PublicValue() {
 
 RestrictedData MlKem1024SecretValue() {
   return RestrictedData(
-      SecretDataFromStringView(HexDecodeOrDie(kMlKemPrivateKeyHex)),
+      SecretData(HexDecodeOrDie(kMlKemPrivateKeyHex)),
       InsecureSecretKeyAccess::Get());
 }
 

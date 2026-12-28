@@ -89,6 +89,7 @@
 #include "tink/registry.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
+#include "tink/secret_data.h"
 #include "tink/secret_key_access_token.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ecdsa_private_key.h"
@@ -118,7 +119,6 @@
 #include "tink/subtle/prf/streaming_prf.h"
 #include "tink/subtle/random.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_cmac_prf.pb.h"
@@ -181,8 +181,7 @@ using KeyDeriversTest = TestWithParam<std::shared_ptr<Parameters>>;
 std::unique_ptr<InputStream> Randomness() {
   std::unique_ptr<StreamingPrf> streaming_prf =
       subtle::HkdfStreamingPrf::New(
-          subtle::HashType::SHA256,
-          util::SecretDataFromStringView(subtle::Random::GetRandomBytes(48)),
+          subtle::HashType::SHA256, subtle::Random::GetRandomKeyBytes(48),
           "salty")
           .value();
   return streaming_prf->ComputePrf("input");

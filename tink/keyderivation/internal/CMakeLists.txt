@@ -230,6 +230,7 @@ tink_cc_test(
     tink::core::registry
     tink::core::restricted_data
     tink::core::rtti
+    tink::core::secret_data
     tink::core::secret_key_access_token
     tink::aead::aes_ctr_hmac_aead_key
     tink::aead::aes_ctr_hmac_aead_key_manager
@@ -306,7 +307,6 @@ tink_cc_test(
     tink::subtle::prf::hkdf_streaming_prf
     tink::subtle::prf::streaming_prf
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::util::test_matchers
     tink::util::test_util
     tink::proto::aes_cmac_prf_cc_proto

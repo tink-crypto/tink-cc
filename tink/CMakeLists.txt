@@ -1286,7 +1286,6 @@ tink_cc_test(
     absl::span
     benchmark::benchmark_main
     tink::internal::secret_buffer
-    tink::util::secret_data
 )
 
 tink_cc_test(

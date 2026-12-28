@@ -30,7 +30,6 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "tink/internal/secret_buffer.h"
-#include "tink/util/secret_data.h"
 
 namespace crypto {
 namespace tink {
@@ -38,7 +37,6 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::crypto::tink::internal::SecretBuffer;
-using ::testing::ElementsAreArray;
 using ::testing::Eq;
 using ::testing::Lt;
 using ::testing::Not;
@@ -388,62 +386,6 @@ TEST(SecretDataTest, ValidateCrc32cFailsWithWrongGivenCrc) {
   }
 }
 
-TEST(SecretDataTest, SecretDataFromSpan) {
-  constexpr unsigned char kContents[] = {41, 42, 64, 12, 41,  0,
-                                         52, 56, 6,  12, 127, 13};
-  SecretData data = util::SecretDataFromSpan(kContents);
-  EXPECT_THAT(data, ElementsAreArray(kContents));
-}
-
-TEST(SecretDataTest, SecretDataFromStringViewConstructor) {
-  constexpr unsigned char kContents[] = {41, 42, 64, 12, 41,  0,
-                                         52, 56, 6,  12, 124, 16};
-  std::string s;
-  for (unsigned char c : kContents) {
-    s.push_back(c);
-  }
-  SecretData data = util::SecretDataFromStringView(s);
-  EXPECT_THAT(data, ElementsAreArray(kContents));
-}
-
-TEST(SecretDataTest, StringViewFromSecretData) {
-  constexpr unsigned char kContents[] = {41, 42, 64, 12, 41,  0,
-                                         52, 56, 6,  12, 124, 16};
-  std::string s;
-  for (unsigned char c : kContents) {
-    s.push_back(c);
-  }
-  SecretData data = util::SecretDataFromStringView(s);
-  absl::string_view data_view = util::SecretDataAsStringView(data);
-  EXPECT_THAT(data_view, Eq(s));
-}
-
-TEST(SecretDataTest, SecretDataCopy) {
-  constexpr unsigned char kContents[] = {41, 42, 64, 12, 41,  0,
-                                         52, 56, 6,  12, 127, 13};
-  SecretData data = util::SecretDataFromSpan(kContents);
-  SecretData data_copy = data;
-  EXPECT_THAT(data_copy, ElementsAreArray(kContents));
-}
-
-TEST(SecretDataTest, SecretDataEqualsTrue) {
-  SecretData d1 = util::SecretDataFromStringView("abc");
-  SecretData d2 = util::SecretDataFromStringView("abc");
-  EXPECT_THAT(util::SecretDataEquals(d1, d2), Eq(true));
-}
-
-TEST(SecretDataTest, SecretDataEqualsFalse) {
-  SecretData d1 = util::SecretDataFromStringView("abc");
-  SecretData d2 = util::SecretDataFromStringView("1234");
-  EXPECT_THAT(util::SecretDataEquals(d1, d2), Eq(false));
-}
-
-TEST(SecretDataTest, SecretDataEqualsFalseSize) {
-  SecretData d1 = util::SecretDataFromStringView("abc");
-  SecretData d2 = util::SecretDataFromStringView("ab");
-  EXPECT_THAT(util::SecretDataEquals(d1, d2), Eq(false));
-}
-
 void BM_SecretDataFromSecretBuffer(benchmark::State& state) {
   for (auto s : state) {
     state.PauseTiming();
@@ -470,7 +412,7 @@ void BM_SecretDataFromStringView(benchmark::State& state) {
   std::string data(state.range(0), 'x');
   benchmark::DoNotOptimize(data);
   for (auto s : state) {
-    SecretData secret_data = util::SecretDataFromStringView(data);
+    SecretData secret_data(data);
     benchmark::DoNotOptimize(secret_data);
   }
   state.SetBytesProcessed(state.iterations() * state.range(0));

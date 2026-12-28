@@ -1290,7 +1290,6 @@ cc_test(
     deps = [
         ":secret_data",
         "//tink/internal:secret_buffer",
-        "//tink/util:secret_data",
         "@abseil-cpp//absl/crc:crc32c",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/strings",

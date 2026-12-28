@@ -42,13 +42,13 @@ tink_cc_test(
     tink::core::insecure_secret_key_access_testonly
     tink::core::partial_key_access
     tink::core::restricted_data
+    tink::core::secret_data
     tink::experimental::pqcrypto::kem::ml_kem_parameters
     tink::experimental::pqcrypto::kem::ml_kem_private_key
     tink::experimental::pqcrypto::kem::ml_kem_public_key
     tink::internal::fips_utils
     tink::kem::internal::raw_kem_decapsulate
     tink::kem::internal::raw_kem_encapsulate
-    tink::util::secret_data
     tink::util::statusor
     tink::util::test_matchers
     tink::util::test_util

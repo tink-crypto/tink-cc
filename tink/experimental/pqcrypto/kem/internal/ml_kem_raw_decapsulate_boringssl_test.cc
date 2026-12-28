@@ -37,7 +37,7 @@
 #include "tink/kem/internal/raw_kem_encapsulate.h"
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
-#include "tink/util/secret_data.h"
+#include "tink/secret_data.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
 #include "tink/util/test_util.h"
@@ -262,7 +262,7 @@ TEST(MlKemRawDecapsulateBoringSslTest, TestVectorEncapsulateDecapsulate) {
 
   EXPECT_THAT(
       shared_secret->Get(InsecureSecretKeyAccess::Get()),
-      EqualsSecretData(util::SecretDataFromStringView(expected_shared_secret)));
+      EqualsSecretData(SecretData(expected_shared_secret)));
 }
 
 }  // namespace

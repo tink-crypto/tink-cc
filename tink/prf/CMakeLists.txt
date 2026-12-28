@@ -473,10 +473,10 @@ tink_cc_test(
     absl::status_matchers
     absl::statusor
     tink::core::key_manager_impl
+    tink::core::secret_data
     tink::subtle::hmac_boringssl
     tink::util::enums
     tink::util::istream_input_stream
-    tink::util::secret_data
     tink::util::test_matchers
     tink::proto::hmac_prf_cc_proto
     tink::proto::tink_cc_proto

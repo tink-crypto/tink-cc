@@ -27,10 +27,10 @@
 #include "absl/status/statusor.h"
 #include "tink/core/key_manager_impl.h"
 #include "tink/prf/prf_set.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/hmac_boringssl.h"
 #include "tink/util/enums.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "proto/hmac_prf.pb.h"
 #include "proto/tink.pb.h"
@@ -172,7 +172,7 @@ TEST(HmacPrfKeyManagerTest, GetPrimitive) {
 
   auto direct_prf_or = subtle::HmacBoringSsl::New(
       util::Enums::ProtoToSubtle(key.params().hash()), 16,
-      util::SecretDataFromStringView(key.key_value()));
+      SecretData(key.key_value()));
   ASSERT_THAT(direct_prf_or, IsOk());
   auto direct_prf_value_or =
       direct_prf_or.value()->ComputeMac("some plaintext");

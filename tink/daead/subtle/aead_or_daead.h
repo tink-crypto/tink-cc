@@ -20,9 +20,9 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "absl/strings/string_view.h"
-#include "absl/types/variant.h"
 #include "tink/aead.h"
 #include "tink/deterministic_aead.h"
 #include "tink/util/statusor.h"

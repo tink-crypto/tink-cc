@@ -16,7 +16,6 @@ cc_library(
         "//tink/util:statusor",
         "@abseil-cpp//absl/functional:bind_front",
         "@abseil-cpp//absl/strings:string_view",
-        "@abseil-cpp//absl/types:variant",
     ],
 )
 

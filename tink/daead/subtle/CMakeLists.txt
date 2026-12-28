@@ -8,7 +8,6 @@ tink_cc_library(
   DEPS
     absl::bind_front
     absl::string_view
-    absl::variant
     tink::core::aead
     tink::core::deterministic_aead
     tink::util::statusor

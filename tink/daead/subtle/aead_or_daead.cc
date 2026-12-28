@@ -19,10 +19,10 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "absl/functional/bind_front.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/variant.h"
 #include "tink/daead/subtle/aead_or_daead.h"
 #include "tink/deterministic_aead.h"
 #include "tink/util/statusor.h"
@@ -64,14 +64,14 @@ struct DecryptFunctor {
 
 absl::StatusOr<std::string> AeadOrDaead::Encrypt(
     absl::string_view plaintext, absl::string_view associated_data) const {
-  return absl::visit(
+  return std::visit(
       absl::bind_front(EncryptFunctor(), plaintext, associated_data),
       primitive_variant_);
 }
 
 absl::StatusOr<std::string> AeadOrDaead::Decrypt(
     absl::string_view ciphertext, absl::string_view associated_data) const {
-  return absl::visit(
+  return std::visit(
       absl::bind_front(DecryptFunctor(), ciphertext, associated_data),
       primitive_variant_);
 }

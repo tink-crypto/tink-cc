@@ -715,10 +715,10 @@ tink_cc_test(
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
-    tink::internal::tink_proto_structs
     tink::subtle::random
     tink::util::test_matchers
     tink::proto::jwt_hmac_cc_proto
+    tink::proto::tink_cc_tinkpb
 )
 
 tink_cc_test(

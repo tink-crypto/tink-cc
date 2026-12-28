@@ -29,10 +29,10 @@
 #include "tink/chunked_mac.h"
 #include "tink/core/key_manager_impl.h"
 #include "tink/mac.h"
+#include "tink/secret_data.h"
 #include "tink/subtle/hmac_boringssl.h"
 #include "tink/util/enums.h"
 #include "tink/util/istream_input_stream.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_matchers.h"
 #include "proto/hmac.pb.h"
 #include "proto/tink.pb.h"
@@ -313,7 +313,7 @@ TEST(HmacKeyManagerTest, GetMacPrimitive) {
 
   auto direct_mac_or = subtle::HmacBoringSsl::New(
       util::Enums::ProtoToSubtle(key.params().hash()), key.params().tag_size(),
-      util::SecretDataFromStringView(key.key_value()));
+      SecretData(key.key_value()));
   ASSERT_THAT(direct_mac_or, IsOk());
   EXPECT_THAT(
       direct_mac_or.value()->VerifyMac(mac_value_or.value(), "some plaintext"),

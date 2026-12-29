@@ -1286,6 +1286,7 @@ cc_test(
         ":aead_key_templates",
         ":kms_envelope_aead",
         "//proto:aes_gcm_cc_proto",
+        "//proto:kms_envelope_cc_proto",
         "//proto:tink_cc_proto",
         "//tink:aead",
         "//tink:keyset_handle",

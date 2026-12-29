@@ -1207,6 +1207,7 @@ tink_cc_test(
     tink::util::fake_kms_client
     tink::util::test_util
     tink::proto::aes_gcm_cc_proto
+    tink::proto::kms_envelope_cc_proto
     tink::proto::tink_cc_proto
 )
 

@@ -41,6 +41,7 @@
 #include "tink/util/fake_kms_client.h"
 #include "tink/util/test_util.h"
 #include "proto/aes_gcm.pb.h"
+#include "proto/kms_envelope.pb.h"
 #include "proto/tink.pb.h"
 
 namespace crypto {
@@ -295,8 +296,15 @@ TEST_F(KmsEnvelopeAeadTest, PrimitiveFromTemplateAndFromNewAreCompatible) {
       test::FakeKmsClient::RegisterNewClient(kek_uri, /*credentials_path=*/"");
   ASSERT_THAT(register_status, IsOk());
   // Create a KmsEnvelopeAeadKey template.
-  KeyTemplate env_template =
-      AeadKeyTemplates::KmsEnvelopeAead(kek_uri, dek_template);
+  google::crypto::tink::KmsEnvelopeAeadKeyFormat key_format;
+  key_format.set_kek_uri(kek_uri);
+  *key_format.mutable_dek_template() = dek_template;
+  KeyTemplate env_template;
+  env_template.set_type_url(
+      "type.googleapis.com/google.crypto.tink.KmsEnvelopeAeadKey");
+  env_template.set_output_prefix_type(
+      google::crypto::tink::OutputPrefixType::RAW);
+  ASSERT_TRUE(key_format.SerializeToString(env_template.mutable_value()));
   // Get KMS envelope AEAD primitive.
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
       KeysetHandle::GenerateNew(env_template, KeyGenConfigGlobalRegistry());

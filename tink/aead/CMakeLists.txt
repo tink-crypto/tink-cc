@@ -1012,18 +1012,22 @@ tink_cc_test(
     aes_eax_key_manager_test.cc
   DEPS
     tink::aead::aead_config
+    tink::aead::aes_eax_key
     tink::aead::aes_eax_key_manager
+    tink::aead::aes_eax_parameters
     GTest::gmock
     absl::status_matchers
     tink::core::aead
+    tink::core::insecure_secret_key_access_testonly
     tink::core::key_status
     tink::core::keyset_handle
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::aead::internal::testing::aead_test_vector
     tink::aead::internal::testing::aes_eax_test_vectors
     tink::config::global_registry
     tink::subtle::aead_test_util
     tink::subtle::aes_eax_boringssl
-    tink::util::secret_data
     tink::util::status
     tink::util::statusor
     tink::util::test_matchers

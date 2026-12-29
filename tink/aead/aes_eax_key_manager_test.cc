@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
@@ -26,14 +27,18 @@
 #include "absl/status/status_matchers.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_config.h"
+#include "tink/aead/aes_eax_key.h"
+#include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_eax_test_vectors.h"
 #include "tink/config/global_registry.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/key_status.h"
 #include "tink/keyset_handle.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/aead_test_util.h"
 #include "tink/subtle/aes_eax_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/status.h"
 #include "tink/util/statusor.h"
 #include "tink/util/test_matchers.h"
@@ -191,10 +196,23 @@ TEST(AesGcmKeyManagerTest, CreateAead) {
 
   ASSERT_THAT(aead_or, IsOk());
 
+  absl::StatusOr<AesEaxParameters> params =
+      AesEaxParameters::Builder()
+          .SetKeySizeInBytes(key_or.value().key_value().size())
+          .SetIvSizeInBytes(key_or.value().params().iv_size())
+          .SetTagSizeInBytes(16)
+          .SetVariant(AesEaxParameters::Variant::kNoPrefix)
+          .Build();
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<AesEaxKey> eax_key = AesEaxKey::Create(
+      *params,
+      RestrictedData(key_or.value().key_value(),
+                     InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  ASSERT_THAT(eax_key, IsOk());
+
   absl::StatusOr<std::unique_ptr<Aead>> boring_ssl_aead_or =
-      subtle::AesEaxBoringSsl::New(
-          SecretData(key_or.value().key_value()),
-          key_or.value().params().iv_size());
+      subtle::AesEaxBoringSsl::New(*eax_key);
   ASSERT_THAT(boring_ssl_aead_or, IsOk());
 
   ASSERT_THAT(EncryptThenDecrypt(*aead_or.value(), *boring_ssl_aead_or.value(),

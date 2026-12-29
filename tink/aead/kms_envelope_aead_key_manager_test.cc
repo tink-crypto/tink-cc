@@ -259,8 +259,14 @@ TEST_P(KmsEnvelopeAeadKeyManagerDekTemplatesTest, EncryptDecryp) {
   ASSERT_THAT(register_fake_kms_client_status, IsOk());
 
   KeyTemplate dek_template = GetParam();
-  KeyTemplate env_template =
-      AeadKeyTemplates::KmsEnvelopeAead(kek_uri, dek_template);
+  KmsEnvelopeAeadKeyFormat key_format;
+  key_format.set_kek_uri(kek_uri);
+  *key_format.mutable_dek_template() = dek_template;
+  KeyTemplate env_template;
+  env_template.set_type_url(KmsEnvelopeAeadKeyManager().get_key_type());
+  env_template.set_output_prefix_type(
+      google::crypto::tink::OutputPrefixType::RAW);
+  ASSERT_TRUE(key_format.SerializeToString(env_template.mutable_value()));
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
       KeysetHandle::GenerateNew(env_template, KeyGenConfigGlobalRegistry());
   ASSERT_THAT(handle, IsOk());

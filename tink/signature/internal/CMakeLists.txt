@@ -1489,6 +1489,7 @@ tink_cc_library(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::internal::configuration_impl
+    tink::internal::primitive_mode
     tink::internal::serialization_registry
     tink::signature::chunked_prehash
     tink::signature::composite_ml_dsa_private_key
@@ -1539,13 +1540,16 @@ tink_cc_test(
     tink::core::public_key_sign
     tink::core::public_key_verify
     tink::internal::configuration_impl
+    tink::internal::fips_utils
     tink::internal::key_gen_configuration_impl
     tink::internal::keyset_wrapper_store
     tink::internal::mutable_serialization_registry
+    tink::internal::primitive_mode
     tink::internal::proto_key_serialization
     tink::internal::proto_parameters_serialization
     tink::internal::serialization
     tink::internal::serialization_registry
+    tink::internal::testing::scoped_fips_restriction
     tink::signature::chunked_prehash
     tink::signature::composite_ml_dsa_parameters
     tink::signature::ecdsa_parameters

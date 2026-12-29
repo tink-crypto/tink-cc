@@ -29,13 +29,16 @@
 #include "tink/configuration.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/fips_utils.h"
 #include "tink/internal/key_gen_configuration_impl.h"
 #include "tink/internal/keyset_wrapper_store.h"
 #include "tink/internal/mutable_serialization_registry.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/proto_key_serialization.h"
 #include "tink/internal/proto_parameters_serialization.h"
 #include "tink/internal/serialization.h"
 #include "tink/internal/serialization_registry.h"
+#include "tink/internal/testing/scoped_fips_restriction.h"
 #include "tink/key.h"
 #include "tink/key_gen_configuration.h"
 #include "tink/key_status.h"
@@ -77,6 +80,7 @@ using ::absl_testing::StatusIs;
 using ::testing::Eq;
 using ::testing::Not;
 using ::testing::Pointee;
+using ::testing::StartsWith;
 
 TEST(Signature2026Test, PrimitiveWrappers) {
   Configuration config;
@@ -86,10 +90,20 @@ TEST(Signature2026Test, PrimitiveWrappers) {
   ASSERT_THAT(store, IsOk());
 
   EXPECT_THAT((*store)->Get<PublicKeySign>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeySign>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<PublicKeyVerify>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeyVerify>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<Prehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Prehash>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<SignPrehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<SignPrehash>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<ChunkedPrehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedPrehash>(),
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
 }
 
 TEST(SignatureConfig2026Test, MlDsaPrehashPrimitiveCreatorWorks) {
@@ -335,6 +349,13 @@ TEST_P(DeterministicSignatureTests, ComputeSignatureInTestVector) {
   absl::StatusOr<std::string> signature = (*signer)->Sign(param.message);
   ASSERT_THAT(signature, IsOk());
   EXPECT_THAT(*signature, Eq(param.signature));
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> full_signer =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+          config, *param.signature_private_key);
+  ASSERT_THAT(full_signer, IsOk());
+  EXPECT_THAT((*full_signer)->Sign(param.message),
+              IsOkAndHolds(Eq(param.signature)));
 }
 
 TEST_P(DeterministicSignatureTests, VerifySignatureInTestVector) {
@@ -358,6 +379,16 @@ TEST_P(DeterministicSignatureTests, VerifySignatureInTestVector) {
       (*public_handle)->GetPrimitive<PublicKeyVerify>(config);
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(param.signature, param.message), IsOk());
+  EXPECT_THAT((*verifier)->Verify(param.signature, "wrong_message"),
+              Not(IsOk()));
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> full_verifier =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          config, param.signature_private_key->GetPublicKey());
+  ASSERT_THAT(full_verifier, IsOk());
+  EXPECT_THAT((*full_verifier)->Verify(param.signature, param.message), IsOk());
+  EXPECT_THAT((*full_verifier)->Verify(param.signature, "wrong_message"),
+              Not(IsOk()));
 }
 
 // Tests that the config allows correct use with randomized signatures.
@@ -384,6 +415,8 @@ TEST_P(RandomizedSignaturesTest, ComputeSignatureInTestVector) {
   ASSERT_THAT(signer, IsOk());
   absl::StatusOr<std::string> signature = (*signer)->Sign(param.message);
   ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT(*signature,
+              StartsWith(param.signature_private_key->GetOutputPrefix()));
 
   absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
       handle->GetPublicKeysetHandle(key_gen_config);
@@ -392,6 +425,23 @@ TEST_P(RandomizedSignaturesTest, ComputeSignatureInTestVector) {
       (*public_handle)->GetPrimitive<PublicKeyVerify>(config);
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(*signature, param.message), IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> full_signer =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+          config, *param.signature_private_key);
+  ASSERT_THAT(full_signer, IsOk());
+  absl::StatusOr<std::string> full_signature =
+      (*full_signer)->Sign(param.message);
+  ASSERT_THAT(full_signature, IsOk());
+  EXPECT_THAT(*full_signature,
+              StartsWith(param.signature_private_key->GetOutputPrefix()));
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> full_verifier =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          config, param.signature_private_key->GetPublicKey());
+  ASSERT_THAT(full_verifier, IsOk());
+  EXPECT_THAT((*full_verifier)->Verify(*full_signature, param.message), IsOk());
+  EXPECT_THAT((*verifier)->Verify(*full_signature, param.message), IsOk());
 }
 
 TEST_P(RandomizedSignaturesTest, VerifySignatureInTestVector) {
@@ -415,6 +465,12 @@ TEST_P(RandomizedSignaturesTest, VerifySignatureInTestVector) {
       (*public_handle)->GetPrimitive<PublicKeyVerify>(config);
   ASSERT_THAT(verifier, IsOk());
   EXPECT_THAT((*verifier)->Verify(param.signature, param.message), IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> full_verifier =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          config, param.signature_private_key->GetPublicKey());
+  ASSERT_THAT(full_verifier, IsOk());
+  EXPECT_THAT((*full_verifier)->Verify(param.signature, param.message), IsOk());
 }
 
 TEST_P(RandomizedSignaturesTest, VerifyWrongMessageInTestVectorFails) {
@@ -637,6 +693,99 @@ TEST_P(Signature2026KeysTest, GetPrimitiveWrongKeyTypeReturnsInvalidArgument) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+using MlDsaPrehashTest = testing::TestWithParam<internal::SignatureTestVector>;
+
+TEST_P(MlDsaPrehashTest, GetPrimitiveFromKeyWorks) {
+  const SignatureTestVector& test_vector = GetParam();
+  Configuration config;
+  ASSERT_THAT(AddSignature2026(config), IsOk());
+  ASSERT_TRUE(test_vector.prehash.has_value());
+
+  absl::StatusOr<std::unique_ptr<Prehash>> prehasher =
+      ConfigurationImpl::GetPrimitiveFromKey<Prehash>(
+          config, test_vector.signature_private_key->GetPublicKey());
+  ASSERT_THAT(prehasher, IsOk());
+  EXPECT_THAT((*prehasher)->Compute(test_vector.message),
+              IsOkAndHolds(Eq(*test_vector.prehash)));
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehash>> chunked_prehasher =
+      ConfigurationImpl::GetPrimitiveFromKey<ChunkedPrehash>(
+          config, test_vector.signature_private_key->GetPublicKey());
+  ASSERT_THAT(chunked_prehasher, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> computation =
+      (*chunked_prehasher)->CreateComputation();
+  ASSERT_THAT(computation, IsOk());
+  EXPECT_THAT((*computation)->Update(test_vector.message), IsOk());
+  EXPECT_THAT((*computation)->GetPrehash(),
+              IsOkAndHolds(Eq(*test_vector.prehash)));
+
+  absl::StatusOr<std::unique_ptr<SignPrehash>> prehash_signer =
+      ConfigurationImpl::GetPrimitiveFromKey<SignPrehash>(
+          config, *test_vector.signature_private_key);
+  ASSERT_THAT(prehash_signer, IsOk());
+  absl::StatusOr<std::string> signature =
+      (*prehash_signer)->Sign(*test_vector.prehash);
+  ASSERT_THAT(signature, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          config, test_vector.signature_private_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message), IsOk());
+}
+
+INSTANTIATE_TEST_SUITE_P(MlDsaPrehashTestSuite, MlDsaPrehashTest,
+                         testing::ValuesIn(internal::CreateMlDsaTestVectors()));
+
+TEST(SignatureConfig2026Test,
+     GetFipsPrimitiveFromKeyWithFipsRestrictionSucceedsWithBoringCrypto) {
+  if (!IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Requires BoringCrypto";
+  }
+  Configuration config;
+  ASSERT_THAT(AddSignature2026(config), IsOk());
+  const SignatureTestVector& ecdsa_tv = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kIeeeP1363,
+      EcdsaParameters::Variant::kTink);
+  const SignatureTestVector& ed25519_tv =
+      GetEd25519TestVector(Ed25519Parameters::Variant::kTink);
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+                  config, *ecdsa_tv.signature_private_key),
+              IsOk());
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+                  config, ecdsa_tv.signature_private_key->GetPublicKey()),
+              IsOk());
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+                  config, *ed25519_tv.signature_private_key),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+                  config, ed25519_tv.signature_private_key->GetPublicKey()),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(SignatureConfig2026Test,
+     GetEcdsaPrimitiveFromKeyWithFipsRestrictionFailsWithoutBoringCrypto) {
+  if (IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only applies when BoringCrypto is not enabled";
+  }
+  Configuration config;
+  ASSERT_THAT(AddSignature2026(config), IsOk());
+  const SignatureTestVector& ecdsa_tv = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kIeeeP1363,
+      EcdsaParameters::Variant::kTink);
+
+  ScopedFipsRestriction fips_restriction;
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+                  config, *ecdsa_tv.signature_private_key),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+                  config, ecdsa_tv.signature_private_key->GetPublicKey()),
+              StatusIs(absl::StatusCode::kInternal));
+}
 }  // namespace
 }  // namespace internal
 }  // namespace tink

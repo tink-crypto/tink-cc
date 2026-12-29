@@ -442,10 +442,13 @@ tink_cc_test(
     tink::prf::internal::aes_cmac_prf_test_vectors
     tink::prf::internal::hkdf_prf_test_vectors
     tink::prf::internal::hmac_prf_test_vectors
+    tink::signature::chunked_prehash
     tink::signature::ecdsa_parameters
     tink::signature::ed25519_parameters
+    tink::signature::prehash
     tink::signature::rsa_ssa_pkcs1_parameters
     tink::signature::rsa_ssa_pss_parameters
+    tink::signature::sign_prehash
     tink::signature::internal::testing::ecdsa_test_vectors
     tink::signature::internal::testing::ed25519_test_vectors
     tink::signature::internal::testing::rsa_ssa_pkcs1_test_vectors

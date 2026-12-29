@@ -65,6 +65,7 @@
 #include "tink/prf/prf_set.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
+#include "tink/signature/chunked_prehash.h"
 #include "tink/signature/ecdsa_parameters.h"
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/internal/testing/ecdsa_test_vectors.h"
@@ -72,8 +73,10 @@
 #include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
 #include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
 #include "tink/signature/internal/testing/signature_test_vector.h"
+#include "tink/signature/prehash.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
 #include "tink/signature/rsa_ssa_pss_parameters.h"
+#include "tink/signature/sign_prehash.h"
 #include "tink/streaming_aead.h"
 #include "tink/streamingaead/internal/testing/aes_ctr_hmac_streaming_test_vectors.h"
 #include "tink/streamingaead/internal/testing/aes_gcm_hkdf_streaming_test_vectors.h"
@@ -86,6 +89,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
+using ::testing::Not;
 using ::testing::TestParamInfo;
 using ::testing::TestWithParam;
 using ::testing::Values;
@@ -112,7 +116,20 @@ TEST(Config2026Test, PrimitiveWrappers) {
   EXPECT_THAT((*store)->Get<HybridDecrypt>(), IsOk());
   EXPECT_THAT((*store)->Get<PrfSet>(), IsOk());
   EXPECT_THAT((*store)->Get<PublicKeySign>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeySign>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<PublicKeyVerify>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeyVerify>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
+  EXPECT_THAT((*store)->Get<Prehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<Prehash>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
+  EXPECT_THAT((*store)->Get<SignPrehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<SignPrehash>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
+  EXPECT_THAT((*store)->Get<ChunkedPrehash>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<ChunkedPrehash>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
 }
 
 absl::StatusOr<KeysetHandle> BuildKeysetHandle(const Key& key) {
@@ -350,7 +367,9 @@ TEST_P(Config2026SignatureTest, GetPrimitive) {
   absl::StatusOr<KeysetHandle> handle =
       BuildKeysetHandle(*test_vector.signature_private_key);
   ASSERT_THAT(handle, IsOk());
-  EXPECT_THAT(handle->GetPrimitive<PublicKeySign>(Config2026()), IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> sign =
+      handle->GetPrimitive<PublicKeySign>(Config2026());
+  ASSERT_THAT(sign, IsOk());
 
   absl::StatusOr<KeysetHandle> public_handle =
       BuildKeysetHandle(test_vector.signature_private_key->GetPublicKey());
@@ -360,6 +379,11 @@ TEST_P(Config2026SignatureTest, GetPrimitive) {
   ASSERT_THAT(verify, IsOk());
   EXPECT_THAT((*verify)->Verify(test_vector.signature, test_vector.message),
               IsOk());
+
+  absl::StatusOr<std::string> sig = (*sign)->Sign("data");
+  ASSERT_THAT(sig, IsOk());
+  EXPECT_THAT((*verify)->Verify(*sig, "data"), IsOk());
+  EXPECT_THAT((*verify)->Verify(*sig, "wrong data"), Not(IsOk()));
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -369,7 +393,13 @@ INSTANTIATE_TEST_SUITE_P(
                EcdsaParameters::HashType::kSha256,
                EcdsaParameters::SignatureEncoding::kIeeeP1363,
                EcdsaParameters::Variant::kTink),
+           &internal::GetEcdsaTestVector(
+               EcdsaParameters::CurveType::kNistP256,
+               EcdsaParameters::HashType::kSha256,
+               EcdsaParameters::SignatureEncoding::kIeeeP1363,
+               EcdsaParameters::Variant::kLegacy),
            &internal::GetEd25519TestVector(Ed25519Parameters::Variant::kTink),
+           &internal::GetEd25519TestVector(Ed25519Parameters::Variant::kLegacy),
            &internal::GetRsaSsaPkcs1TestVector(
                /*modulus_size_in_bits=*/2048,
                RsaSsaPkcs1Parameters::HashType::kSha512,

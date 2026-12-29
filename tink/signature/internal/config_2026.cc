@@ -23,6 +23,7 @@
 #include "absl/status/statusor.h"
 #include "tink/configuration.h"
 #include "tink/internal/configuration_impl.h"
+#include "tink/internal/primitive_mode.h"
 #include "tink/internal/serialization_registry.h"
 #include "tink/public_key_sign.h"
 #include "tink/public_key_verify.h"
@@ -112,27 +113,31 @@ absl::Status AddSignature2026(Configuration& config) {
       *serialization_registry));
 
   absl::Status status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<PublicKeySignWrapper>(), config);
+      std::make_unique<PublicKeySignWrapper>(), config,
+      PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<PublicKeyVerifyWrapper>(), config);
+      std::make_unique<PublicKeyVerifyWrapper>(), config,
+      PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<PrehashWrapper>(), config);
+      std::make_unique<PrehashWrapper>(), config, PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<SignPrehashWrapper>(), config);
+      std::make_unique<SignPrehashWrapper>(), config,
+      PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<ChunkedPrehashWrapper>(), config);
+      std::make_unique<ChunkedPrehashWrapper>(), config,
+      PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }

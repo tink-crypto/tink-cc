@@ -15,6 +15,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "benchmark/benchmark.h"
@@ -22,24 +23,36 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "tink/config/tink_fips.h"
+#include "tink/daead/aes_siv_key.h"
+#include "tink/daead/aes_siv_parameters.h"
 #include "tink/deterministic_aead.h"
-#include "tink/secret_data.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/aes_siv_boringssl.h"
-#include "tink/subtle/random.h"
 
 namespace crypto {
 namespace tink {
 namespace subtle {
 namespace {
 
+AesSivKey CreateRandomAesSivKey() {
+  absl::StatusOr<AesSivParameters> params =
+      AesSivParameters::Create(64, AesSivParameters::Variant::kNoPrefix);
+  ABSL_CHECK_OK(params.status());
+  absl::StatusOr<AesSivKey> key = AesSivKey::Create(
+      *params, RestrictedData(/*num_random_bytes=*/64),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  ABSL_CHECK_OK(key.status());
+  return *key;
+}
+
 void AesSivEncryptBenchmark(benchmark::State& state) {
   if (IsFipsModeEnabled()) {
     state.SetLabel("Not supported in FIPS-only mode");
     return;
   }
-  SecretData key = subtle::Random::GetRandomKeyBytes(64);
   absl::StatusOr<std::unique_ptr<DeterministicAead>> cipher =
-      AesSivBoringSsl::New(key);
+      AesSivBoringSsl::New(CreateRandomAesSivKey());
   ABSL_CHECK_OK(cipher.status());
   std::string data(state.range(0), 'x');
   benchmark::DoNotOptimize(data);
@@ -58,9 +71,8 @@ void AesSivDecryptBenchmark(benchmark::State& state) {
     state.SetLabel("Not supported in FIPS-only mode");
     return;
   }
-  SecretData key = subtle::Random::GetRandomKeyBytes(64);
   absl::StatusOr<std::unique_ptr<DeterministicAead>> cipher =
-      AesSivBoringSsl::New(key);
+      AesSivBoringSsl::New(CreateRandomAesSivKey());
   ABSL_CHECK_OK(cipher.status());
   std::string data(state.range(0), 'x');
   absl::StatusOr<std::string> ct =

@@ -1187,15 +1187,17 @@ tink_cc_test(
     aes_siv_boringssl_benchmark.cc
   DEPS
     tink::subtle::aes_siv_boringssl
-    tink::subtle::random
     GTest::gmock
     absl::absl_check
     absl::status
     absl::statusor
     benchmark::benchmark_main
     tink::core::deterministic_aead
-    tink::core::secret_data
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::config::tink_fips
+    tink::daead::aes_siv_key
+    tink::daead::aes_siv_parameters
 )
 
 tink_cc_test(

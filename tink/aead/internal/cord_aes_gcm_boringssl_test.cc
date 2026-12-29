@@ -46,9 +46,7 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/rtti.h"
-#include "tink/secret_data.h"
 #include "tink/subtle/aes_gcm_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "tink/util/test_util.h"
 
 namespace crypto {
@@ -92,16 +90,16 @@ class CordAesGcmBoringSslTest : public Test {
       GTEST_SKIP() << "Not supported in FIPS-only mode without BoringCrypto.";
     }
     std::string raw_key = test::HexDecodeOrDie(key_128);
-    key_ = SecretData(raw_key);
     absl::StatusOr<AesGcmKey> aes_gcm_key = CreateAesGcmKey(raw_key);
     ASSERT_THAT(aes_gcm_key, IsOk());
+    key_ = *aes_gcm_key;
     absl::StatusOr<std::unique_ptr<CordAead>> res =
         NewCordAesGcmBoringSsl(*aes_gcm_key);
     ASSERT_THAT(res, IsOk());
     cipher_ = std::move(*res);
   }
 
-  SecretData key_;
+  std::optional<AesGcmKey> key_;
   std::unique_ptr<CordAead> cipher_;
 };
 
@@ -157,7 +155,7 @@ TEST_F(CordAesGcmBoringSslTest, CanDecryptWithStringAead) {
 
   // Decrypt as string and check if it gives same result.
   absl::StatusOr<std::unique_ptr<Aead>> string_aead =
-      subtle::AesGcmBoringSsl::New(key_);
+      subtle::AesGcmBoringSsl::New(*key_);
   ASSERT_THAT(string_aead, IsOk());
   absl::StatusOr<std::string> plaintext =
       (*string_aead)

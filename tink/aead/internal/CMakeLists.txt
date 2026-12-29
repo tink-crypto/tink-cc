@@ -271,7 +271,6 @@ tink_cc_test(
     tink::core::partial_key_access
     tink::core::restricted_data
     tink::core::rtti
-    tink::core::secret_data
     tink::aead::aes_gcm_key
     tink::aead::aes_gcm_parameters
     tink::aead::cord_aead
@@ -280,7 +279,6 @@ tink_cc_test(
     tink::internal::fips_utils
     tink::internal::testing::scoped_fips_restriction
     tink::subtle::aes_gcm_boringssl
-    tink::util::secret_data
     tink::util::test_util
 )
 

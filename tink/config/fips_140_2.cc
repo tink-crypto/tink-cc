@@ -51,6 +51,11 @@
 #include "tink/prf/hmac_prf_key_manager.h"
 #include "tink/prf/internal/hmac_prf_proto_serialization_impl.h"
 #include "tink/prf/prf_set_wrapper.h"
+#include "tink/public_key_sign.h"
+#include "tink/public_key_verify.h"
+#include "tink/signature/ecdsa_private_key.h"
+#include "tink/signature/ecdsa_proto_serialization.h"
+#include "tink/signature/ecdsa_public_key.h"
 #include "tink/signature/ecdsa_sign_key_manager.h"
 #include "tink/signature/ecdsa_verify_key_manager.h"
 #include "tink/signature/internal/ecdsa_proto_serialization_impl.h"
@@ -58,10 +63,22 @@
 #include "tink/signature/internal/rsa_ssa_pss_proto_serialization_impl.h"
 #include "tink/signature/public_key_sign_wrapper.h"
 #include "tink/signature/public_key_verify_wrapper.h"
+#include "tink/signature/rsa_ssa_pkcs1_private_key.h"
+#include "tink/signature/rsa_ssa_pkcs1_proto_serialization.h"
+#include "tink/signature/rsa_ssa_pkcs1_public_key.h"
 #include "tink/signature/rsa_ssa_pkcs1_sign_key_manager.h"
 #include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
+#include "tink/signature/rsa_ssa_pss_private_key.h"
+#include "tink/signature/rsa_ssa_pss_proto_serialization.h"
+#include "tink/signature/rsa_ssa_pss_public_key.h"
 #include "tink/signature/rsa_ssa_pss_sign_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
+#include "tink/signature/subtle/create_ecdsa_signer.h"
+#include "tink/signature/subtle/create_ecdsa_verifier.h"
+#include "tink/signature/subtle/create_rsa_ssa_pkcs1_signer.h"
+#include "tink/signature/subtle/create_rsa_ssa_pkcs1_verifier.h"
+#include "tink/signature/subtle/create_rsa_ssa_pss_signer.h"
+#include "tink/signature/subtle/create_rsa_ssa_pss_verifier.h"
 
 namespace crypto {
 namespace tink {
@@ -169,14 +186,19 @@ absl::Status AddSignature(Configuration& config) {
   ABSL_RETURN_IF_ERROR(
       internal::RegisterRsaSsaPkcs1ProtoSerializationWithRegistry(
           *serialization_registry));
+  ABSL_RETURN_IF_ERROR(RegisterEcdsaProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterRsaSsaPssProtoSerialization());
+  ABSL_RETURN_IF_ERROR(RegisterRsaSsaPkcs1ProtoSerialization());
 
   absl::Status status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<PublicKeySignWrapper>(), config);
+      std::make_unique<PublicKeySignWrapper>(), config,
+      internal::PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
   status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<PublicKeyVerifyWrapper>(), config);
+      std::make_unique<PublicKeyVerifyWrapper>(), config,
+      internal::PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }
@@ -187,15 +209,52 @@ absl::Status AddSignature(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeySign,
+                                                           EcdsaPrivateKey>(
+      subtle::CreateEcdsaPublicKeySign, config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
+                                                           EcdsaPublicKey>(
+      subtle::CreateEcdsaPublicKeyVerify, config);
+  if (!status.ok()) {
+    return status;
+  }
   status = internal::ConfigurationImpl::AddAsymmetricKeyManagers(
       std::make_unique<RsaSsaPssSignKeyManager>(),
       std::make_unique<RsaSsaPssVerifyKeyManager>(), config);
   if (!status.ok()) {
     return status;
   }
-  return internal::ConfigurationImpl::AddAsymmetricKeyManagers(
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeySign,
+                                                           RsaSsaPssPrivateKey>(
+      subtle::CreateRsaSsaPssPublicKeySign, config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
+                                                           RsaSsaPssPublicKey>(
+      subtle::CreateRsaSsaPssPublicKeyVerify, config);
+  if (!status.ok()) {
+    return status;
+  }
+  status = internal::ConfigurationImpl::AddAsymmetricKeyManagers(
       std::make_unique<RsaSsaPkcs1SignKeyManager>(),
       std::make_unique<RsaSsaPkcs1VerifyKeyManager>(), config);
+  if (!status.ok()) {
+    return status;
+  }
+  status =
+      internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeySign,
+                                                      RsaSsaPkcs1PrivateKey>(
+          subtle::CreateRsaSsaPkcs1PublicKeySign, config);
+  if (!status.ok()) {
+    return status;
+  }
+  return internal::ConfigurationImpl::AddPrimitiveGetter<PublicKeyVerify,
+                                                         RsaSsaPkcs1PublicKey>(
+      subtle::CreateRsaSsaPkcs1PublicKeyVerify, config);
 }
 
 }  // namespace

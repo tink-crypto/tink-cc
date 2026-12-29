@@ -91,8 +91,14 @@
 #include "tink/signature/ed25519_parameters.h"
 #include "tink/signature/internal/ed25519_key_creator.h"
 #include "tink/signature/internal/ed25519_proto_serialization_impl.h"
+#include "tink/signature/internal/testing/ecdsa_test_vectors.h"
+#include "tink/signature/internal/testing/rsa_ssa_pkcs1_test_vectors.h"
+#include "tink/signature/internal/testing/rsa_ssa_pss_test_vectors.h"
+#include "tink/signature/internal/testing/signature_test_vector.h"
 #include "tink/signature/rsa_ssa_pkcs1_verify_key_manager.h"
 #include "tink/signature/rsa_ssa_pss_verify_key_manager.h"
+#include "tink/signature/signature_private_key.h"
+#include "tink/signature/signature_public_key.h"
 
 namespace crypto {
 namespace tink {
@@ -147,7 +153,11 @@ TEST_F(Fips1402Test, PrimitiveWrappers) {
               IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<PrfSet>(), IsOk());
   EXPECT_THAT((*store)->Get<PublicKeySign>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeySign>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<PublicKeyVerify>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<PublicKeyVerify>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
 }
 
 TEST_F(Fips1402Test, AeadGlobalProtoSerializationsRegistered) {
@@ -206,6 +216,39 @@ TEST_F(Fips1402Test, MacGlobalProtoSerializationsRegistered) {
         IsOkAndHolds(Pointee(Eq(std::cref(*mac_key)))));
   }
   EXPECT_EQ(checked_mac_keys, 1);
+}
+
+TEST_F(Fips1402Test, SignatureGlobalProtoSerializationsRegistered) {
+  if (!internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Only test in FIPS mode";
+  }
+
+  (void)ConfigFips140_2();
+
+  int checked_signature_keys = 0;
+  for (const Fips1402KeyTestCase& test_case : AllowedFips1402Keys()) {
+    const Key* key =
+        DynamicCast<const SignaturePrivateKey*>(test_case.key.get());
+    if (key == nullptr) {
+      key = DynamicCast<const SignaturePublicKey*>(test_case.key.get());
+    }
+    if (key == nullptr) {
+      continue;
+    }
+    ++checked_signature_keys;
+    SCOPED_TRACE(test_case.name);
+    absl::StatusOr<std::unique_ptr<internal::ProtoKeySerialization>>
+        serialized_key =
+            internal::MutableSerializationRegistry::GlobalInstance()
+                .SerializeKey<internal::ProtoKeySerialization>(
+                    *key, InsecureSecretKeyAccess::Get());
+    ASSERT_THAT(serialized_key, IsOk());
+    EXPECT_THAT(
+        internal::MutableSerializationRegistry::GlobalInstance().ParseKey(
+            **serialized_key, InsecureSecretKeyAccess::Get()),
+        IsOkAndHolds(Pointee(Eq(std::cref(*key)))));
+  }
+  EXPECT_EQ(checked_signature_keys, 6);
 }
 
 TEST_F(Fips1402Test, KeyManagers) {
@@ -759,8 +802,137 @@ TEST_P(Fips1402SignatureTest, SignVerify) {
   EXPECT_THAT((*verifier)->Verify(*signature, "wrong data"), Not(IsOk()));
 }
 
+TEST_P(Fips1402SignatureTest, GetPrimitiveFromKey) {
+  absl::StatusOr<KeysetHandle> handle = GenerateKeyset(KeyGenConfigFips140_2());
+  ASSERT_THAT(handle, IsOk());
+  std::shared_ptr<const Key> key = handle->GetPrimary().GetKey();
+  const SignaturePrivateKey* private_key =
+      DynamicCast<const SignaturePrivateKey*>(key.get());
+  ASSERT_THAT(private_key, NotNull());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+          ConfigFips140_2(), *private_key);
+  ASSERT_THAT(signer, IsOk());
+
+  std::string data = "data";
+  absl::StatusOr<std::string> signature = (*signer)->Sign(data);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT(*signature, StartsWith(private_key->GetOutputPrefix()));
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          ConfigFips140_2(), private_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, data), IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, "wrong data"), Not(IsOk()));
+
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(KeyGenConfigFips140_2());
+  ASSERT_THAT(public_handle, IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> wrapped_verifier =
+      (*public_handle)->GetPrimitive<PublicKeyVerify>(ConfigFips140_2());
+  ASSERT_THAT(wrapped_verifier, IsOk());
+  EXPECT_THAT((*wrapped_verifier)->Verify(*signature, data), IsOk());
+}
+
 INSTANTIATE_TEST_SUITE_P(Fips1402SignatureTests, Fips1402SignatureTest,
                          ValuesIn(AllowedSignatureParameters()), TestCaseName);
+
+class Fips1402SignatureVectorsTest
+    : public ::testing::TestWithParam<internal::SignatureTestVector> {
+ protected:
+  void SetUp() override {
+    if (!internal::IsFipsEnabledInSsl()) {
+      GTEST_SKIP() << "Only test in FIPS mode";
+    }
+    internal::SetFipsRestricted();
+  }
+
+  void TearDown() override { internal::UnSetFipsRestricted(); }
+};
+
+TEST_P(Fips1402SignatureVectorsTest, SignAndVerifyViaKeysetHandle) {
+  const internal::SignatureTestVector& test_vector = GetParam();
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              test_vector.signature_private_key, KeyStatus::kEnabled,
+              /*is_primary=*/true))
+          .Build(KeyGenConfigFips140_2());
+  ASSERT_THAT(handle, IsOk());
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(KeyGenConfigFips140_2());
+  ASSERT_THAT(public_handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      (*public_handle)->GetPrimitive<PublicKeyVerify>(ConfigFips140_2());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
+  EXPECT_THAT(
+      (*verifier)->Verify(test_vector.signature, test_vector.message + "x"),
+      Not(IsOk()));
+  ASSERT_FALSE(test_vector.signature.empty());
+  for (size_t idx : {size_t{0}, test_vector.signature.size() / 2,
+                     test_vector.signature.size() - 1}) {
+    std::string modified_signature = test_vector.signature;
+    modified_signature[idx] ^= 0x01;
+    EXPECT_THAT((*verifier)->Verify(modified_signature, test_vector.message),
+                Not(IsOk()));
+  }
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      handle->GetPrimitive<PublicKeySign>(ConfigFips140_2());
+  ASSERT_THAT(signer, IsOk());
+  absl::StatusOr<std::string> signature = (*signer)->Sign(test_vector.message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT(*signature,
+              StartsWith(test_vector.signature_private_key->GetOutputPrefix()));
+  EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message), IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message + "x"),
+              Not(IsOk()));
+}
+
+TEST_P(Fips1402SignatureVectorsTest, GetPrimitiveFromKey) {
+  const internal::SignatureTestVector& test_vector = GetParam();
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+          ConfigFips140_2(), test_vector.signature_private_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+  EXPECT_THAT((*verifier)->Verify(test_vector.signature, test_vector.message),
+              IsOk());
+  EXPECT_THAT(
+      (*verifier)->Verify(test_vector.signature, test_vector.message + "x"),
+      Not(IsOk()));
+  ASSERT_FALSE(test_vector.signature.empty());
+  for (size_t idx : {size_t{0}, test_vector.signature.size() / 2,
+                     test_vector.signature.size() - 1}) {
+    std::string modified_signature = test_vector.signature;
+    modified_signature[idx] ^= 0x01;
+    EXPECT_THAT((*verifier)->Verify(modified_signature, test_vector.message),
+                Not(IsOk()));
+  }
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+          ConfigFips140_2(), *test_vector.signature_private_key);
+  ASSERT_THAT(signer, IsOk());
+  absl::StatusOr<std::string> signature = (*signer)->Sign(test_vector.message);
+  ASSERT_THAT(signature, IsOk());
+  EXPECT_THAT(*signature,
+              StartsWith(test_vector.signature_private_key->GetOutputPrefix()));
+  EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message), IsOk());
+  EXPECT_THAT((*verifier)->Verify(*signature, test_vector.message + "x"),
+              Not(IsOk()));
+}
+
+INSTANTIATE_TEST_SUITE_P(Ecdsa, Fips1402SignatureVectorsTest,
+                         ValuesIn(internal::CreateEcdsaTestVectors()));
+INSTANTIATE_TEST_SUITE_P(RsaSsaPkcs1, Fips1402SignatureVectorsTest,
+                         ValuesIn(internal::CreateRsaSsaPkcs1TestVectors()));
+INSTANTIATE_TEST_SUITE_P(RsaSsaPss, Fips1402SignatureVectorsTest,
+                         ValuesIn(internal::CreateRsaSsaPssTestVectors()));
 
 using Fips1402DeniedSignatureTest = Fips1402ParamTest;
 
@@ -778,6 +950,23 @@ TEST_P(Fips1402DeniedSignatureTest, GetPrimitiveFails) {
   EXPECT_THAT(
       (*public_handle)->GetPrimitive<PublicKeyVerify>(ConfigFips140_2()),
       Not(IsOk()));
+}
+
+TEST_P(Fips1402DeniedSignatureTest, GetPrimitiveFromKeyFails) {
+  absl::StatusOr<KeysetHandle> handle = GenerateNonFipsKeyset();
+  ASSERT_THAT(handle, IsOk());
+  internal::UnSetFipsRestricted();
+  absl::StatusOr<std::unique_ptr<KeysetHandle>> public_handle =
+      handle->GetPublicKeysetHandle(NonFipsKeyGenConfig());
+  internal::SetFipsRestricted();
+  ASSERT_THAT(public_handle, IsOk());
+
+  EXPECT_THAT(internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeySign>(
+                  ConfigFips140_2(), *handle->GetPrimary().GetKey()),
+              StatusIs(absl::StatusCode::kNotFound));
+  EXPECT_THAT(internal::ConfigurationImpl::GetPrimitiveFromKey<PublicKeyVerify>(
+                  ConfigFips140_2(), *(*public_handle)->GetPrimary().GetKey()),
+              StatusIs(absl::StatusCode::kNotFound));
 }
 
 INSTANTIATE_TEST_SUITE_P(Fips1402DeniedSignatureTests,

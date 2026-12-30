@@ -45,6 +45,7 @@ namespace test {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::TestRandomAccessStream;
 using ::google::crypto::tink::AesGcmKey;
@@ -124,6 +125,15 @@ TEST(DummyTests, AeadCord) {
 
   EXPECT_THAT(DummyCordAead("dummy").Encrypt(plaintext, aad).value(),
               Eq("5:3:dummybarfoo"));
+
+  absl::StatusOr<absl::Cord> prefixed_ct =
+      DummyCordAead("dummy", "prefix_").Encrypt(plaintext, aad);
+  ASSERT_THAT(prefixed_ct, IsOk());
+  EXPECT_THAT(*prefixed_ct, Eq("prefix_5:3:dummybarfoo"));
+  EXPECT_THAT(DummyCordAead("dummy", "prefix_").Decrypt(*prefixed_ct, aad),
+              IsOkAndHolds(plaintext));
+  EXPECT_THAT(DummyCordAead("dummy", "other_").Decrypt(*prefixed_ct, aad),
+              Not(IsOk()));
 }
 
 TEST(DummyTests, AeadCordMultipleChunks) {

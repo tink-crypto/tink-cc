@@ -206,7 +206,9 @@ class DummyAead : public Aead {
 // as a parameter of the constructor.
 class DummyCordAead : public CordAead {
  public:
-  explicit DummyCordAead(absl::string_view aead_name) : aead_(aead_name) {}
+  explicit DummyCordAead(absl::string_view aead_name,
+                         absl::string_view output_prefix = "")
+      : aead_(aead_name, output_prefix) {}
 
   // Computes a dummy ciphertext, which is concatenation of provided 'plaintext'
   // with the name of this DummyCordAead.

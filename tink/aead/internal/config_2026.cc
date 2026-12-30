@@ -88,8 +88,8 @@ absl::Status AddAead2026(Configuration& config) {
   if (!status.ok()) {
     return status;
   }
-  status = internal::ConfigurationImpl::AddPrimitiveWrapper(
-      std::make_unique<CordAeadWrapper>(), config);
+  status = ConfigurationImpl::AddPrimitiveWrapper(
+      std::make_unique<CordAeadWrapper>(), config, PrimitiveMode::kPreferFull);
   if (!status.ok()) {
     return status;
   }

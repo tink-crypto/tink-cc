@@ -87,7 +87,7 @@ TEST(Aead2026Test, PrimitiveWrappers) {
               IsOkAndHolds(PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<CordAead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<CordAead>(),
-              IsOkAndHolds(PrimitiveMode::kLegacyOnly));
+              IsOkAndHolds(PrimitiveMode::kPreferFull));
 }
 
 using Aead2026KeyTypesTest = TestWithParam<KeyTemplate>;
@@ -315,6 +315,33 @@ TEST_P(CordAead2026PrimitiveGetterTest, GetPrimitiveFromKey) {
   absl::StatusOr<std::unique_ptr<CordAead>> aead =
       ConfigurationImpl::GetPrimitiveFromKey<CordAead>(config,
                                                        *vector.aead_key);
+  ASSERT_THAT(aead, IsOk());
+
+  EXPECT_THAT((*aead)->Decrypt(absl::Cord(vector.ciphertext),
+                               absl::Cord(vector.associated_data)),
+              IsOkAndHolds(vector.plaintext));
+  absl::StatusOr<absl::Cord> ciphertext = (*aead)->Encrypt(
+      absl::Cord(vector.plaintext), absl::Cord(vector.associated_data));
+  ASSERT_THAT(ciphertext, IsOk());
+  EXPECT_TRUE(ciphertext->StartsWith(vector.aead_key->GetOutputPrefix()));
+  EXPECT_THAT((*aead)->Decrypt(*ciphertext, absl::Cord(vector.associated_data)),
+              IsOkAndHolds(vector.plaintext));
+}
+
+TEST_P(CordAead2026PrimitiveGetterTest, GetPrimitive) {
+  Configuration config;
+  ASSERT_THAT(AddAead2026(config), IsOk());
+
+  const AeadTestVector& vector = GetParam().vector;
+  absl::StatusOr<KeysetHandle> handle =
+      KeysetHandleBuilder()
+          .AddEntry(KeysetHandleBuilder::Entry::CreateFromKey(
+              vector.aead_key, KeyStatus::kEnabled, /*is_primary=*/true))
+          .Build();
+  ASSERT_THAT(handle, IsOk());
+
+  absl::StatusOr<std::unique_ptr<CordAead>> aead =
+      handle->GetPrimitive<CordAead>(config);
   ASSERT_THAT(aead, IsOk());
 
   EXPECT_THAT((*aead)->Decrypt(absl::Cord(vector.ciphertext),

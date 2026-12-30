@@ -29,6 +29,7 @@
 #include "tink/aead/aes_eax_parameters.h"
 #include "tink/aead/aes_gcm_parameters.h"
 #include "tink/aead/aes_gcm_siv_parameters.h"
+#include "tink/aead/cord_aead.h"
 #include "tink/aead/internal/testing/aead_test_vector.h"
 #include "tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.h"
 #include "tink/aead/internal/testing/aes_eax_test_vectors.h"
@@ -107,6 +108,9 @@ TEST(Config2026Test, PrimitiveWrappers) {
               IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<Aead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<Aead>(),
+              IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
+  EXPECT_THAT((*store)->Get<CordAead>(), IsOk());
+  EXPECT_THAT((*store)->GetPrimitiveMode<CordAead>(),
               IsOkAndHolds(internal::PrimitiveMode::kPreferFull));
   EXPECT_THAT((*store)->Get<DeterministicAead>(), IsOk());
   EXPECT_THAT((*store)->GetPrimitiveMode<DeterministicAead>(),

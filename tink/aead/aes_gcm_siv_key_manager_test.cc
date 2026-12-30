@@ -202,6 +202,17 @@ TEST(AesGcmSivKeyManagerTest, CreateAeadSucceeds) {
               IsOk());
 }
 
+TEST(AesGcmSivKeyManagerTest, CreateAeadFailsWithInvalidKeySize) {
+  for (int invalid_size : {0, 1, 15, 17, 24, 31, 33}) {
+    SCOPED_TRACE(invalid_size);
+    AesGcmSivKeyProto key;
+    key.set_version(0);
+    key.set_key_value(std::string(invalid_size, 'a'));
+    EXPECT_THAT(AesGcmSivKeyManager().GetPrimitive<Aead>(key).status(),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 TEST(AesGcmSivKeyManagerTest, CreateCordAeadFailsWithInvalidKeySize) {
   for (int invalid_size : {0, 1, 15, 17, 24, 31, 33}) {
     AesGcmSivKeyProto key;

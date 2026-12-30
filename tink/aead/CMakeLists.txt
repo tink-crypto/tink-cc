@@ -44,12 +44,14 @@ tink_cc_library(
     cord_aead_wrapper.h
   DEPS
     tink::aead::cord_aead
+    absl::core_headers
     absl::status
+    absl::statusor
     absl::cord
     tink::core::crypto_format
     tink::core::primitive_wrapper
+    tink::aead::internal::full_cord_aead_adapter
     tink::internal::primitive_set
-    tink::util::status
     tink::util::statusor
 )
 
@@ -1253,8 +1255,10 @@ tink_cc_test(
     absl::memory
     absl::status
     absl::status_matchers
+    absl::statusor
     absl::strings
     absl::cord
+    tink::core::crypto_format
     tink::internal::primitive_set
     tink::util::status
     tink::util::test_matchers

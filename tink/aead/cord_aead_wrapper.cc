@@ -17,16 +17,18 @@
 #include "tink/aead/cord_aead_wrapper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/cord.h"
 #include "tink/aead/cord_aead.h"
+#include "tink/aead/internal/full_cord_aead_adapter.h"
 #include "tink/crypto_format.h"
 #include "tink/internal/primitive_set.h"
-#include "tink/util/status.h"
-#include "tink/util/statusor.h"
 
 namespace crypto {
 namespace tink {
@@ -43,12 +45,32 @@ absl::Status Validate(internal::PrimitiveSet<CordAead>* aead_set) {
                         "aead_set has no primary");
   }
   for (const auto* entry : aead_set->get_all()) {
-    if (!entry->has_primitive()) {
-      return absl::Status(absl::StatusCode::kInvalidArgument,
-                          "aead_set contains an entry without a primitive");
+    if (!entry->has_primitive() && !entry->has_full_primitive()) {
+      return absl::Status(
+          absl::StatusCode::kInvalidArgument,
+          "aead_set contains an entry without a primitive or full_primitive");
     }
   }
   return absl::OkStatus();
+}
+
+// Returns the full primitive for `aead_entry`, constructing a
+// `FullCordAeadAdapter` in `full_aead_storage` if needed. The returned
+// reference may refer to `aead_entry` or `full_aead_storage`, which must both
+// outlive it.
+const CordAead& GetFullPrimitive(
+    const internal::PrimitiveSet<CordAead>::Entry<CordAead>& aead_entry
+        ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    std::optional<internal::FullCordAeadAdapter>& full_aead_storage
+        ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  if (aead_entry.has_full_primitive()) {
+    return aead_entry.get_full_primitive();
+  }
+  if (aead_entry.get_identifier().empty()) {
+    return aead_entry.get_primitive();
+  }
+  return full_aead_storage.emplace(&aead_entry.get_primitive(),
+                                   aead_entry.get_identifier());
 }
 
 class CordAeadSetWrapper : public CordAead {
@@ -71,13 +93,11 @@ class CordAeadSetWrapper : public CordAead {
 
 absl::StatusOr<absl::Cord> CordAeadSetWrapper::Encrypt(
     absl::Cord plaintext, absl::Cord associated_data) const {
-  auto encrypt_result = aead_set_->get_primary()->get_primitive().Encrypt(
-      std::move(plaintext), std::move(associated_data));
-  if (!encrypt_result.ok()) return encrypt_result.status();
-  absl::Cord result;
-  result.Append(aead_set_->get_primary()->get_identifier());
-  result.Append(std::move(*encrypt_result));
-  return result;
+  const internal::PrimitiveSet<CordAead>::Entry<CordAead>* primary =
+      aead_set_->get_primary();
+  std::optional<internal::FullCordAeadAdapter> full_aead_storage;
+  return GetFullPrimitive(*primary, full_aead_storage)
+      .Encrypt(std::move(plaintext), std::move(associated_data));
 }
 
 absl::StatusOr<absl::Cord> CordAeadSetWrapper::Decrypt(
@@ -85,28 +105,32 @@ absl::StatusOr<absl::Cord> CordAeadSetWrapper::Decrypt(
   if (ciphertext.size() > CryptoFormat::kNonRawPrefixSize) {
     std::string key_id =
         std::string(ciphertext.Subcord(0, CryptoFormat::kNonRawPrefixSize));
-    auto primitives_result = aead_set_->get_primitives(key_id);
-    if (primitives_result.ok()) {
-      auto raw_ciphertext =
-          ciphertext.Subcord(key_id.size(), ciphertext.size());
-      for (auto& aead_entry : *(primitives_result.value())) {
-        CordAead& aead = aead_entry->get_primitive();
-        auto decrypt_result = aead.Decrypt(raw_ciphertext, associated_data);
-        if (decrypt_result.ok()) {
-          return std::move(decrypt_result.value());
+    if (absl::StatusOr<const internal::PrimitiveSet<CordAead>::Primitives*>
+            primitives = aead_set_->get_primitives(key_id);
+        primitives.ok()) {
+      for (const auto& aead_entry : **primitives) {
+        std::optional<internal::FullCordAeadAdapter> full_aead_storage;
+        if (absl::StatusOr<absl::Cord> plaintext =
+                GetFullPrimitive(*aead_entry, full_aead_storage)
+                    .Decrypt(ciphertext, associated_data);
+            plaintext.ok()) {
+          return plaintext;
         }
       }
     }
   }
 
   // No matching key succeeded with decryption, try all RAW keys.
-  auto raw_primitives_result = aead_set_->get_raw_primitives();
-  if (raw_primitives_result.ok()) {
-    for (auto& aead_entry : *(raw_primitives_result.value())) {
-      CordAead& aead = aead_entry->get_primitive();
-      auto decrypt_result = aead.Decrypt(ciphertext, associated_data);
-      if (decrypt_result.ok()) {
-        return std::move(decrypt_result.value());
+  if (absl::StatusOr<const internal::PrimitiveSet<CordAead>::Primitives*>
+          raw_primitives = aead_set_->get_raw_primitives();
+      raw_primitives.ok()) {
+    for (const auto& aead_entry : **raw_primitives) {
+      std::optional<internal::FullCordAeadAdapter> full_aead_storage;
+      if (absl::StatusOr<absl::Cord> plaintext =
+              GetFullPrimitive(*aead_entry, full_aead_storage)
+                  .Decrypt(ciphertext, associated_data);
+          plaintext.ok()) {
+        return plaintext;
       }
     }
   }

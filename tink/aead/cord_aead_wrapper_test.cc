@@ -27,11 +27,14 @@
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/cord.h"
 #include "absl/strings/cord_test_helpers.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
 #include "absl/strings/string_view.h"
 #include "tink/aead/cord_aead.h"
+#include "tink/crypto_format.h"
 #include "tink/internal/primitive_set.h"
 #include "tink/util/status.h"
 #include "tink/util/test_matchers.h"
@@ -43,12 +46,33 @@ namespace tink {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::crypto::tink::internal::PrimitiveSet;
 using ::crypto::tink::test::DummyCordAead;
 using ::google::crypto::tink::KeysetInfo;
 using ::google::crypto::tink::KeyStatusType;
 using ::google::crypto::tink::OutputPrefixType;
+using ::testing::Eq;
+
+class FailingCordAead : public CordAead {
+ public:
+  absl::StatusOr<absl::Cord> Encrypt(absl::Cord, absl::Cord) const override {
+    return absl::InternalError("unexpected Encrypt call");
+  }
+  absl::StatusOr<absl::Cord> Decrypt(absl::Cord, absl::Cord) const override {
+    return absl::InternalError("unexpected Decrypt call");
+  }
+};
+
+KeysetInfo::KeyInfo MakeKeyInfo(uint32_t key_id,
+                                OutputPrefixType output_prefix_type) {
+  KeysetInfo::KeyInfo key_info;
+  key_info.set_key_id(key_id);
+  key_info.set_output_prefix_type(output_prefix_type);
+  key_info.set_status(KeyStatusType::ENABLED);
+  return key_info;
+}
 
 TEST(AeadSetWrapperTest, WrapNullptr) {
   CordAeadWrapper wrapper;
@@ -271,6 +295,168 @@ TEST(AeadSetWrapperTest, WrapFailsWhenEntryHasNoPrimitive) {
     EXPECT_THAT(CordAeadWrapper().Wrap(std::move(aead_set)).status(),
                 StatusIs(absl::StatusCode::kInvalidArgument));
   }
+}
+
+TEST(AeadSetWrapperTest, FullPrimitivesOnlyEncryptAndDecrypt) {
+  KeysetInfo::KeyInfo primary_info =
+      MakeKeyInfo(/*key_id=*/1234543, OutputPrefixType::TINK);
+  KeysetInfo::KeyInfo non_primary_info =
+      MakeKeyInfo(/*key_id=*/42, OutputPrefixType::TINK);
+  KeysetInfo::KeyInfo raw_info =
+      MakeKeyInfo(/*key_id=*/99, OutputPrefixType::RAW);
+  absl::StatusOr<std::string> primary_prefix =
+      CryptoFormat::GetOutputPrefix(primary_info);
+  ASSERT_THAT(primary_prefix, IsOk());
+  absl::StatusOr<std::string> non_primary_prefix =
+      CryptoFormat::GetOutputPrefix(non_primary_info);
+  ASSERT_THAT(non_primary_prefix, IsOk());
+
+  absl::StatusOr<PrimitiveSet<CordAead>> built_set =
+      PrimitiveSet<CordAead>::Builder()
+          .AddPrimaryPrimitive(
+              /*primitive=*/nullptr,
+              std::make_unique<DummyCordAead>("aead0", *primary_prefix),
+              primary_info)
+          .AddPrimitive(/*primitive=*/nullptr,
+                        std::make_unique<FailingCordAead>(), non_primary_info)
+          .AddPrimitive(
+              /*primitive=*/nullptr,
+              std::make_unique<DummyCordAead>("aead1", *non_primary_prefix),
+              non_primary_info)
+          .AddPrimitive(/*primitive=*/nullptr,
+                        std::make_unique<FailingCordAead>(), raw_info)
+          .AddPrimitive(/*primitive=*/nullptr,
+                        std::make_unique<DummyCordAead>("aead2"), raw_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<CordAead>> wrapped = CordAeadWrapper().Wrap(
+      std::make_unique<PrimitiveSet<CordAead>>(*std::move(built_set)));
+  ASSERT_THAT(wrapped, IsOk());
+
+  absl::Cord aad("some_aad");
+  absl::StatusOr<absl::Cord> ciphertext =
+      (*wrapped)->Encrypt(absl::Cord("pt0"), aad);
+  ASSERT_THAT(ciphertext, IsOk());
+  absl::StatusOr<absl::Cord> expected_ciphertext =
+      DummyCordAead("aead0", *primary_prefix).Encrypt(absl::Cord("pt0"), aad);
+  ASSERT_THAT(expected_ciphertext, IsOk());
+  EXPECT_THAT(*ciphertext, Eq(*expected_ciphertext));
+  EXPECT_THAT((*wrapped)->Decrypt(*ciphertext, aad),
+              IsOkAndHolds(absl::Cord("pt0")));
+
+  absl::StatusOr<absl::Cord> non_primary_ct =
+      DummyCordAead("aead1", *non_primary_prefix)
+          .Encrypt(absl::Cord("pt1"), aad);
+  ASSERT_THAT(non_primary_ct, IsOk());
+  EXPECT_THAT((*wrapped)->Decrypt(*non_primary_ct, aad),
+              IsOkAndHolds(absl::Cord("pt1")));
+
+  absl::StatusOr<absl::Cord> raw_ct =
+      DummyCordAead("aead2").Encrypt(absl::Cord("pt2"), aad);
+  ASSERT_THAT(raw_ct, IsOk());
+  EXPECT_THAT((*wrapped)->Decrypt(*raw_ct, aad),
+              IsOkAndHolds(absl::Cord("pt2")));
+
+  EXPECT_THAT((*wrapped)->Decrypt(absl::Cord("bad ciphertext"), aad),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AeadSetWrapperTest, MixedFullAndLegacyPrimitives) {
+  KeysetInfo::KeyInfo primary_info =
+      MakeKeyInfo(/*key_id=*/1234543, OutputPrefixType::TINK);
+  KeysetInfo::KeyInfo legacy_tink_info =
+      MakeKeyInfo(/*key_id=*/42, OutputPrefixType::TINK);
+  KeysetInfo::KeyInfo legacy_raw_info =
+      MakeKeyInfo(/*key_id=*/99, OutputPrefixType::RAW);
+  absl::StatusOr<std::string> primary_prefix =
+      CryptoFormat::GetOutputPrefix(primary_info);
+  ASSERT_THAT(primary_prefix, IsOk());
+  absl::StatusOr<std::string> legacy_tink_prefix =
+      CryptoFormat::GetOutputPrefix(legacy_tink_info);
+  ASSERT_THAT(legacy_tink_prefix, IsOk());
+
+  absl::StatusOr<PrimitiveSet<CordAead>> built_set =
+      PrimitiveSet<CordAead>::Builder()
+          // Primary carries both legacy and full primitives; full must be used.
+          .AddPrimaryPrimitive(
+              std::make_unique<FailingCordAead>(),
+              std::make_unique<DummyCordAead>("aead0", *primary_prefix),
+              primary_info)
+          .AddPrimitive(std::make_unique<DummyCordAead>("aead1"),
+                        legacy_tink_info)
+          .AddPrimitive(std::make_unique<DummyCordAead>("aead2"),
+                        legacy_raw_info)
+          .Build();
+  ASSERT_THAT(built_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<CordAead>> wrapped = CordAeadWrapper().Wrap(
+      std::make_unique<PrimitiveSet<CordAead>>(*std::move(built_set)));
+  ASSERT_THAT(wrapped, IsOk());
+
+  absl::Cord aad("some_aad");
+  absl::StatusOr<absl::Cord> primary_ct =
+      (*wrapped)->Encrypt(absl::Cord("pt0"), aad);
+  ASSERT_THAT(primary_ct, IsOk());
+  EXPECT_THAT((*wrapped)->Decrypt(*primary_ct, aad),
+              IsOkAndHolds(absl::Cord("pt0")));
+
+  absl::StatusOr<absl::Cord> raw_tink_ct =
+      DummyCordAead("aead1").Encrypt(absl::Cord("pt1"), aad);
+  ASSERT_THAT(raw_tink_ct, IsOk());
+  EXPECT_THAT((*wrapped)->Decrypt(
+                  absl::Cord(absl::StrCat(*legacy_tink_prefix, *raw_tink_ct)),
+                  aad),
+              IsOkAndHolds(absl::Cord("pt1")));
+
+  absl::StatusOr<absl::Cord> legacy_raw_ct =
+      DummyCordAead("aead2").Encrypt(absl::Cord("pt2"), aad);
+  ASSERT_THAT(legacy_raw_ct, IsOk());
+  EXPECT_THAT((*wrapped)->Decrypt(*legacy_raw_ct, aad),
+              IsOkAndHolds(absl::Cord("pt2")));
+}
+
+TEST(AeadSetWrapperTest, RawPrimaryEncryptAndDecrypt) {
+  KeysetInfo::KeyInfo raw_info =
+      MakeKeyInfo(/*key_id=*/99, OutputPrefixType::RAW);
+  absl::Cord plaintext("pt_raw");
+  absl::Cord aad("some_aad");
+  absl::StatusOr<absl::Cord> expected_ct =
+      DummyCordAead("aead_raw").Encrypt(plaintext, aad);
+  ASSERT_THAT(expected_ct, IsOk());
+
+  // Full primitive RAW primary.
+  absl::StatusOr<PrimitiveSet<CordAead>> full_set =
+      PrimitiveSet<CordAead>::Builder()
+          .AddPrimaryPrimitive(/*primitive=*/nullptr,
+                               std::make_unique<DummyCordAead>("aead_raw"),
+                               raw_info)
+          .Build();
+  ASSERT_THAT(full_set, IsOk());
+  absl::StatusOr<std::unique_ptr<CordAead>> full_wrapped =
+      CordAeadWrapper().Wrap(
+          std::make_unique<PrimitiveSet<CordAead>>(*std::move(full_set)));
+  ASSERT_THAT(full_wrapped, IsOk());
+  EXPECT_THAT((*full_wrapped)->Encrypt(plaintext, aad),
+              IsOkAndHolds(*expected_ct));
+  EXPECT_THAT((*full_wrapped)->Decrypt(*expected_ct, aad),
+              IsOkAndHolds(plaintext));
+
+  // Legacy primitive RAW primary.
+  absl::StatusOr<PrimitiveSet<CordAead>> legacy_set =
+      PrimitiveSet<CordAead>::Builder()
+          .AddPrimaryPrimitive(std::make_unique<DummyCordAead>("aead_raw"),
+                               raw_info)
+          .Build();
+  ASSERT_THAT(legacy_set, IsOk());
+  absl::StatusOr<std::unique_ptr<CordAead>> legacy_wrapped =
+      CordAeadWrapper().Wrap(
+          std::make_unique<PrimitiveSet<CordAead>>(*std::move(legacy_set)));
+  ASSERT_THAT(legacy_wrapped, IsOk());
+  EXPECT_THAT((*legacy_wrapped)->Encrypt(plaintext, aad),
+              IsOkAndHolds(*expected_ct));
+  EXPECT_THAT((*legacy_wrapped)->Decrypt(*expected_ct, aad),
+              IsOkAndHolds(plaintext));
 }
 
 }  // namespace

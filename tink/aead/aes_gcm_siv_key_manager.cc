@@ -29,31 +29,39 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/subtle/aes_gcm_siv_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_gcm_siv.pb.h"
 
 namespace crypto {
 namespace tink {
+namespace {
 
-absl::StatusOr<std::unique_ptr<Aead>> AesGcmSivKeyManager::AeadFactory::Create(
-    const google::crypto::tink::AesGcmSivKey& key) const {
-  return subtle::AesGcmSivBoringSsl::New(
-      SecretData(key.key_value()));
-}
-
-absl::StatusOr<std::unique_ptr<CordAead>>
-AesGcmSivKeyManager::CordAeadFactory::Create(
-    const google::crypto::tink::AesGcmSivKey& key) const {
+absl::StatusOr<crypto::tink::AesGcmSivKey> BuildAesGcmSivKey(
+    const google::crypto::tink::AesGcmSivKey& key) {
   absl::StatusOr<AesGcmSivParameters> params = AesGcmSivParameters::Create(
       key.key_value().size(), AesGcmSivParameters::Variant::kNoPrefix);
   if (!params.ok()) {
     return params.status();
   }
-  absl::StatusOr<crypto::tink::AesGcmSivKey> siv_key =
-      crypto::tink::AesGcmSivKey::Create(
-          *params,
-          RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
-          /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  return crypto::tink::AesGcmSivKey::Create(
+      *params, RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<Aead>> AesGcmSivKeyManager::AeadFactory::Create(
+    const google::crypto::tink::AesGcmSivKey& key) const {
+  absl::StatusOr<crypto::tink::AesGcmSivKey> siv_key = BuildAesGcmSivKey(key);
+  if (!siv_key.ok()) {
+    return siv_key.status();
+  }
+  return subtle::AesGcmSivBoringSsl::New(*siv_key);
+}
+
+absl::StatusOr<std::unique_ptr<CordAead>>
+AesGcmSivKeyManager::CordAeadFactory::Create(
+    const google::crypto::tink::AesGcmSivKey& key) const {
+  absl::StatusOr<crypto::tink::AesGcmSivKey> siv_key = BuildAesGcmSivKey(key);
   if (!siv_key.ok()) {
     return siv_key.status();
   }

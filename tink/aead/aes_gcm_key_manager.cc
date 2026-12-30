@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <optional>
-#include <utility>
 
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -31,23 +30,14 @@
 #include "tink/partial_key_access.h"
 #include "tink/restricted_data.h"
 #include "tink/subtle/aes_gcm_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_gcm.pb.h"
 
 namespace crypto {
 namespace tink {
+namespace {
 
-absl::StatusOr<std::unique_ptr<Aead>> AesGcmKeyManager::AeadFactory::Create(
-    const google::crypto::tink::AesGcmKey& key) const {
-  auto aes_gcm_result = subtle::AesGcmBoringSsl::New(
-      SecretData(key.key_value()));
-  if (!aes_gcm_result.ok()) return aes_gcm_result.status();
-  return {std::move(aes_gcm_result.value())};
-}
-
-absl::StatusOr<std::unique_ptr<CordAead>>
-AesGcmKeyManager::CordAeadFactory::Create(
-    const google::crypto::tink::AesGcmKey& key) const {
+absl::StatusOr<crypto::tink::AesGcmKey> BuildAesGcmKey(
+    const google::crypto::tink::AesGcmKey& key) {
   ABSL_ASSIGN_OR_RETURN(AesGcmParameters params,
                         AesGcmParameters::Builder()
                             .SetKeySizeInBytes(key.key_value().size())
@@ -55,12 +45,23 @@ AesGcmKeyManager::CordAeadFactory::Create(
                             .SetTagSizeInBytes(16)
                             .SetVariant(AesGcmParameters::Variant::kNoPrefix)
                             .Build());
-  ABSL_ASSIGN_OR_RETURN(
-      crypto::tink::AesGcmKey gcm_key,
-      crypto::tink::AesGcmKey::Create(
-          params,
-          RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
-          /*id_requirement=*/std::nullopt, GetPartialKeyAccess()));
+  return crypto::tink::AesGcmKey::Create(
+      params, RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+}
+
+}  // namespace
+
+absl::StatusOr<std::unique_ptr<Aead>> AesGcmKeyManager::AeadFactory::Create(
+    const google::crypto::tink::AesGcmKey& key) const {
+  ABSL_ASSIGN_OR_RETURN(crypto::tink::AesGcmKey gcm_key, BuildAesGcmKey(key));
+  return subtle::AesGcmBoringSsl::New(gcm_key);
+}
+
+absl::StatusOr<std::unique_ptr<CordAead>>
+AesGcmKeyManager::CordAeadFactory::Create(
+    const google::crypto::tink::AesGcmKey& key) const {
+  ABSL_ASSIGN_OR_RETURN(crypto::tink::AesGcmKey gcm_key, BuildAesGcmKey(key));
   return internal::NewCordAesGcmBoringSsl(gcm_key);
 }
 

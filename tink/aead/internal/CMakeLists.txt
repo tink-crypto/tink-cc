@@ -2222,3 +2222,35 @@ tink_cc_test(
     tink::subtle::aes_gcm_boringssl
     tink::util::test_util
 )
+
+tink_cc_library(
+  NAME full_cord_aead_adapter
+  SRCS
+    full_cord_aead_adapter.h
+  DEPS
+    absl::core_headers
+    absl::nullability
+    absl::status
+    absl::status_macros
+    absl::statusor
+    absl::cord
+    absl::string_view
+    tink::aead::cord_aead
+)
+
+tink_cc_test(
+  NAME full_cord_aead_adapter_test
+  SRCS
+    full_cord_aead_adapter_test.cc
+  DEPS
+    tink::aead::internal::full_cord_aead_adapter
+    GTest::gmock
+    absl::status
+    absl::status_matchers
+    absl::statusor
+    absl::strings
+    absl::cord
+    absl::string_view
+    tink::aead::cord_aead
+    tink::util::test_util
+)

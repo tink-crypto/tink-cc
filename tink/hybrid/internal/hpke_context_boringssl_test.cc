@@ -17,6 +17,8 @@
 #include "tink/hybrid/internal/hpke_context_boringssl.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -197,6 +199,56 @@ TEST(HpkeContextBoringSslWithMissingPrivateKeyTest, ZeroLengthPrivateKeyFails) {
           params.encapsulated_key, params.application_info);
   ASSERT_THAT(hpke_context.status(),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HpkeContextBoringSslExportLengthTest, NegativeSecretLengthFails) {
+  HpkeParams hpke_params = {HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
+                            HpkeAead::kAes128Gcm};
+  HpkeTestParams params = DefaultHpkeTestParams();
+  absl::StatusOr<SenderHpkeContextBoringSsl> sender_hpke_context =
+      TestHpkeContextBoringSsl::SetupSender(
+          hpke_params, params.recipient_public_key, params.application_info,
+          params.seed_for_testing);
+  ASSERT_THAT(sender_hpke_context, IsOk());
+
+  EXPECT_THAT(sender_hpke_context->context->Export("context", -1).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      sender_hpke_context->context
+          ->Export("context", std::numeric_limits<int64_t>::min())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(HpkeContextBoringSslExportLengthTest, ExcessiveSecretLengthFails) {
+  HpkeParams hpke_params = {HpkeKem::kX25519HkdfSha256, HpkeKdf::kHkdfSha256,
+                            HpkeAead::kAes128Gcm};
+  HpkeTestParams params = DefaultHpkeTestParams();
+  absl::StatusOr<SenderHpkeContextBoringSsl> sender_hpke_context =
+      TestHpkeContextBoringSsl::SetupSender(
+          hpke_params, params.recipient_public_key, params.application_info,
+          params.seed_for_testing);
+  ASSERT_THAT(sender_hpke_context, IsOk());
+
+  // RFC 9180 Section 5.3: max export length for HKDF-SHA256 is 255 * 32.
+  constexpr int64_t kMaxSha256ExportLength = 255 * 32;
+  absl::StatusOr<SecretData> max_secret =
+      sender_hpke_context->context->Export("context", kMaxSha256ExportLength);
+  ASSERT_THAT(max_secret, IsOk());
+  EXPECT_EQ(max_secret->size(), kMaxSha256ExportLength);
+
+  EXPECT_THAT(sender_hpke_context->context
+                  ->Export("context", kMaxSha256ExportLength + 1)
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(sender_hpke_context->context->Export("context", int64_t{1} << 40)
+                  .status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      sender_hpke_context->context
+          ->Export("context", std::numeric_limits<int64_t>::max())
+          .status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

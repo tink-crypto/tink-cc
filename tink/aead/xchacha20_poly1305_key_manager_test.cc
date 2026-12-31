@@ -194,6 +194,17 @@ TEST(XChaCha20Poly1305KeyManagerTest, CreateAeadSucceeds) {
               IsOk());
 }
 
+TEST(XChaCha20Poly1305KeyManagerTest, CreateAeadFailsWithInvalidKeySize) {
+  for (int invalid_size : {0, 1, 16, 31, 33, 64}) {
+    SCOPED_TRACE(invalid_size);
+    XChaCha20Poly1305KeyProto key;
+    key.set_version(0);
+    key.set_key_value(std::string(invalid_size, 'a'));
+    EXPECT_THAT(XChaCha20Poly1305KeyManager().GetPrimitive<Aead>(key),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 using XChaCha20Poly1305KeyManagerTestVectorTest =
     testing::TestWithParam<internal::AeadTestVector>;
 

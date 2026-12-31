@@ -68,6 +68,7 @@ absl::Status ValidateParams(const AesGcmHkdfStreamingParams& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "unsupported hkdf_hash_type");
   }
+  ABSL_RETURN_IF_ERROR(ValidateAesKeySize(params.derived_key_size()));
   int header_size = 1 + params.derived_key_size() +
       AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes;
   if (params.ciphertext_segment_size() <=
@@ -76,7 +77,7 @@ absl::Status ValidateParams(const AesGcmHkdfStreamingParams& params) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext_segment_size too small");
   }
-  return ValidateAesKeySize(params.derived_key_size());
+  return absl::OkStatus();
 }
 
 }  // namespace

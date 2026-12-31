@@ -893,7 +893,9 @@ TEST_F(KeysetHandleTest, WriteEncryptedKeysetWithAssociatedData) {
   auto reader =
       std::move(BinaryKeysetReader::New(keyset.SerializeAsString()).value());
   auto keyset_handle =
-      std::move(CleartextKeysetHandle::Read(std::move(reader)).value());
+      std::move(CleartextKeysetHandle::Read(std::move(reader),
+                                            InsecureSecretKeyAccess::Get())
+                    .value());
 
   // Prepare a keyset writer.
   DummyAead aead("dummy aead 42");

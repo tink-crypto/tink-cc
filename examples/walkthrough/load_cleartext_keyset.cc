@@ -24,6 +24,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "tink/cleartext_keyset_handle.h"
+#include "tink/insecure_secret_key_access.h"
 #include "tink/json/json_keyset_reader.h"
 #include "tink/keyset_handle.h"
 #include "tink/keyset_reader.h"
@@ -46,7 +47,8 @@ absl::StatusOr<std::unique_ptr<crypto::tink::KeysetHandle>> LoadKeyset(
       crypto::tink::JsonKeysetReader::New(serialized_keyset);
   if (!reader.ok()) return reader.status();
   // Parse and obtain the keyset using the reader.
-  return crypto::tink::CleartextKeysetHandle::Read(*std::move(reader));
+  return crypto::tink::CleartextKeysetHandle::Read(
+      *std::move(reader), crypto::tink::InsecureSecretKeyAccess::Get());
 }
 
 }  // namespace tink_walkthrough

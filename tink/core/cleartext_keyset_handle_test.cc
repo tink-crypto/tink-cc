@@ -71,7 +71,8 @@ TEST_F(CleartextKeysetHandleTest, testRead) {
   {  // Reader that reads a valid keyset.
     auto reader =
         std::move(BinaryKeysetReader::New(keyset.SerializeAsString()).value());
-    auto result = CleartextKeysetHandle::Read(std::move(reader));
+    auto result = CleartextKeysetHandle::Read(
+        std::move(reader), InsecureSecretKeyAccess::Get());
     EXPECT_THAT(result, IsOk());
     auto handle = std::move(result.value());
     EXPECT_EQ(keyset.SerializeAsString(),
@@ -81,7 +82,8 @@ TEST_F(CleartextKeysetHandleTest, testRead) {
   {  // Reader that fails upon read.
     auto reader =
         std::move(BinaryKeysetReader::New("invalid serialized keyset").value());
-    auto result = CleartextKeysetHandle::Read(std::move(reader));
+    auto result = CleartextKeysetHandle::Read(
+        std::move(reader), InsecureSecretKeyAccess::Get());
     EXPECT_THAT(result, StatusIs(absl::StatusCode::kInvalidArgument));
   }
 }
@@ -100,7 +102,9 @@ TEST_F(CleartextKeysetHandleTest, ReadWithAnnotations) {
   const absl::flat_hash_map<std::string, std::string> annotations = {
       {"key1", "value1"}, {"key2", "value2"}};
   absl::StatusOr<std::unique_ptr<KeysetHandle>> handle =
-      CleartextKeysetHandle::Read(*std::move(reader), annotations);
+      CleartextKeysetHandle::Read(*std::move(reader),
+                                  InsecureSecretKeyAccess::Get(),
+                                  annotations);
   ASSERT_THAT(handle, IsOk());
 
   absl::StatusOr<const internal::LegacyAnnotations&> handle_annotations =
@@ -128,11 +132,13 @@ TEST_F(CleartextKeysetHandleTest, testWrite) {
       test::DummyKeysetWriter::New(std::move(destination_stream)).value();
 
   // Write a valid keyset.
-  EXPECT_EQ(CleartextKeysetHandle::Write(writer.get(), *(handle.get())),
+  EXPECT_EQ(CleartextKeysetHandle::Write(writer.get(), *(handle.get()),
+                                         InsecureSecretKeyAccess::Get()),
             absl::OkStatus());
 
   // Null writer.
-  EXPECT_NE(CleartextKeysetHandle::Write(nullptr, *(handle.get())),
+  EXPECT_NE(CleartextKeysetHandle::Write(nullptr, *(handle.get()),
+                                         InsecureSecretKeyAccess::Get()),
             absl::OkStatus());
 }
 

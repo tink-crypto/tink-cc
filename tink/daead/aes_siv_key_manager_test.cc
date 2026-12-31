@@ -214,6 +214,17 @@ TEST(AesSivKeyManagerTest, GetPrimitive) {
   ASSERT_THAT(encryption_or.value(), Eq(direct_encryption_or.value()));
 }
 
+TEST(AesSivKeyManagerTest, GetPrimitiveFailsWithInvalidKeySize) {
+  for (int invalid_size : {0, 1, 16, 31, 33, 48, 63, 65}) {
+    SCOPED_TRACE(invalid_size);
+    AesSivKey key;
+    key.set_version(0);
+    key.set_key_value(std::string(invalid_size, 'a'));
+    EXPECT_THAT(AesSivKeyManager().GetPrimitive<DeterministicAead>(key),
+                StatusIs(absl::StatusCode::kInvalidArgument));
+  }
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

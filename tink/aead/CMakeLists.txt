@@ -116,6 +116,8 @@ tink_cc_library(
     aes_eax_key_manager.cc
     aes_eax_key_manager.h
   DEPS
+    tink::aead::aes_eax_key
+    tink::aead::aes_eax_parameters
     absl::memory
     absl::status
     absl::statusor
@@ -123,7 +125,10 @@ tink_cc_library(
     tink::core::aead
     tink::core::key_type_manager
     tink::core::template_util
+    tink::core::insecure_secret_key_access
     tink::core::key_manager
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::subtle::aes_eax_boringssl
     tink::subtle::random
     tink::util::constants

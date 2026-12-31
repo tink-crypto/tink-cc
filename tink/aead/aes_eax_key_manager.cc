@@ -17,11 +17,17 @@
 #include "tink/aead/aes_eax_key_manager.h"
 
 #include <memory>
+#include <optional>
 
+#include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "tink/aead.h"
+#include "tink/aead/aes_eax_key.h"
+#include "tink/aead/aes_eax_parameters.h"
+#include "tink/insecure_secret_key_access.h"
+#include "tink/partial_key_access.h"
+#include "tink/restricted_data.h"
 #include "tink/subtle/aes_eax_boringssl.h"
-#include "tink/util/secret_data.h"
 #include "proto/aes_eax.pb.h"
 
 namespace crypto {
@@ -29,8 +35,30 @@ namespace tink {
 
 absl::StatusOr<std::unique_ptr<Aead>> AesEaxKeyManager::AeadFactory::Create(
     const google::crypto::tink::AesEaxKey& key) const {
-  return subtle::AesEaxBoringSsl::New(
-      SecretData(key.key_value()), key.params().iv_size());
+  if (key.key_value().size() > 32) {
+    return absl::InvalidArgumentError("Invalid key size");
+  }
+  if (key.params().iv_size() > 16) {
+    return absl::InvalidArgumentError("Invalid nonce size");
+  }
+  absl::StatusOr<AesEaxParameters> parameters =
+      AesEaxParameters::Builder()
+          .SetKeySizeInBytes(static_cast<int>(key.key_value().size()))
+          .SetIvSizeInBytes(static_cast<int>(key.params().iv_size()))
+          .SetTagSizeInBytes(16)
+          .SetVariant(AesEaxParameters::Variant::kNoPrefix)
+          .Build();
+  if (!parameters.ok()) {
+    return parameters.status();
+  }
+  absl::StatusOr<AesEaxKey> aes_eax_key = AesEaxKey::Create(
+      *parameters,
+      RestrictedData(key.key_value(), InsecureSecretKeyAccess::Get()),
+      /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+  if (!aes_eax_key.ok()) {
+    return aes_eax_key.status();
+  }
+  return subtle::AesEaxBoringSsl::New(*aes_eax_key);
 }
 
 }  // namespace tink

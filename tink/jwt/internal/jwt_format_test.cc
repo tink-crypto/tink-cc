@@ -449,6 +449,12 @@ TEST(RawJwt, FromJsonWithBadRegisteredTypes) {
               Not(IsOk()));
   EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"sub":123})"),
               Not(IsOk()));
+  EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"jti":123})"),
+              Not(IsOk()));
+  EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"jti":null})"),
+              Not(IsOk()));
+  EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"jti":["abc"]})"),
+              Not(IsOk()));
   EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"aud":123})"),
               Not(IsOk()));
   EXPECT_THAT(RawJwtParser::FromJson(std::nullopt, R"({"aud":[]})"),

@@ -1018,6 +1018,7 @@ tink_cc_test(
     tink::aead::aes_eax_key_manager
     tink::aead::aes_eax_parameters
     GTest::gmock
+    absl::status
     absl::status_matchers
     tink::core::aead
     tink::core::insecure_secret_key_access_testonly

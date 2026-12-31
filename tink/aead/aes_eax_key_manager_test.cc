@@ -18,12 +18,15 @@
 
 #include <stdint.h>
 
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "tink/aead.h"
 #include "tink/aead/aead_config.h"
@@ -49,6 +52,7 @@ namespace crypto {
 namespace tink {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 using AesEaxKeyProto = ::google::crypto::tink::AesEaxKey;
 using ::google::crypto::tink::AesEaxKeyFormat;
 using ::testing::Eq;
@@ -218,6 +222,96 @@ TEST(AesGcmKeyManagerTest, CreateAead) {
   ASSERT_THAT(EncryptThenDecrypt(*aead_or.value(), *boring_ssl_aead_or.value(),
                                  "message", "aad"),
               IsOk());
+}
+
+TEST(AesEaxKeyManagerTest, CreateAeadAllKeyAndIvSizes) {
+  for (int key_size : {16, 32}) {
+    for (int iv_size : {12, 16}) {
+      SCOPED_TRACE(testing::Message()
+                   << "key_size=" << key_size << ", iv_size=" << iv_size);
+      AesEaxKeyFormat format;
+      format.set_key_size(key_size);
+      format.mutable_params()->set_iv_size(iv_size);
+      absl::StatusOr<AesEaxKeyProto> key = AesEaxKeyManager().CreateKey(format);
+      ASSERT_THAT(key, IsOk());
+
+      absl::StatusOr<std::unique_ptr<Aead>> aead =
+          AesEaxKeyManager().GetPrimitive<Aead>(*key);
+      ASSERT_THAT(aead, IsOk());
+
+      absl::StatusOr<AesEaxParameters> parameters =
+          AesEaxParameters::Builder()
+              .SetKeySizeInBytes(key_size)
+              .SetIvSizeInBytes(iv_size)
+              .SetTagSizeInBytes(16)
+              .SetVariant(AesEaxParameters::Variant::kNoPrefix)
+              .Build();
+      ASSERT_THAT(parameters, IsOk());
+      absl::StatusOr<AesEaxKey> aes_eax_key = AesEaxKey::Create(
+          *parameters,
+          RestrictedData(key->key_value(), InsecureSecretKeyAccess::Get()),
+          /*id_requirement=*/std::nullopt, GetPartialKeyAccess());
+      ASSERT_THAT(aes_eax_key, IsOk());
+
+      absl::StatusOr<std::unique_ptr<Aead>> boring_ssl_aead =
+          subtle::AesEaxBoringSsl::New(*aes_eax_key);
+      ASSERT_THAT(boring_ssl_aead, IsOk());
+
+      EXPECT_THAT(
+          EncryptThenDecrypt(**aead, **boring_ssl_aead, "message", "aad"),
+          IsOk());
+      EXPECT_THAT(
+          EncryptThenDecrypt(**boring_ssl_aead, **aead, "message", "aad"),
+          IsOk());
+
+      const std::string message = "message";
+      absl::StatusOr<std::string> ciphertext = (*aead)->Encrypt(message, "aad");
+      ASSERT_THAT(ciphertext, IsOk());
+      EXPECT_THAT(*ciphertext,
+                  SizeIs(message.size() + static_cast<size_t>(iv_size) + 16));
+    }
+  }
+}
+
+TEST(AesEaxKeyManagerTest, CreateAeadFailsWithInvalidKeySize) {
+  for (int invalid_key_size : {0, 1, 15, 17, 24, 31, 33, 64}) {
+    for (int iv_size : {12, 16}) {
+      SCOPED_TRACE(testing::Message() << "key_size=" << invalid_key_size
+                                      << ", iv_size=" << iv_size);
+      AesEaxKeyProto key;
+      key.set_version(0);
+      key.set_key_value(std::string(invalid_key_size, 'a'));
+      key.mutable_params()->set_iv_size(iv_size);
+      EXPECT_THAT(AesEaxKeyManager().GetPrimitive<Aead>(key),
+                  StatusIs(absl::StatusCode::kInvalidArgument));
+    }
+  }
+}
+
+TEST(AesEaxKeyManagerTest, CreateAeadFailsWithInvalidIvSize) {
+  const uint32_t invalid_iv_sizes[] = {
+      0,
+      1,
+      11,
+      13,
+      15,
+      17,
+      32,
+      static_cast<uint32_t>(std::numeric_limits<int>::max()) + 1,
+      std::numeric_limits<uint32_t>::max(),
+  };
+  for (int key_size : {16, 32}) {
+    for (uint32_t invalid_iv_size : invalid_iv_sizes) {
+      SCOPED_TRACE(testing::Message() << "key_size=" << key_size
+                                      << ", iv_size=" << invalid_iv_size);
+      AesEaxKeyProto key;
+      key.set_version(0);
+      key.set_key_value(std::string(key_size, 'a'));
+      key.mutable_params()->set_iv_size(invalid_iv_size);
+      EXPECT_THAT(AesEaxKeyManager().GetPrimitive<Aead>(key),
+                  StatusIs(absl::StatusCode::kInvalidArgument));
+    }
+  }
 }
 
 using AesEaxKeyManagerTestVectorTest =

@@ -9,6 +9,8 @@ tink_cc_library(
     aes_siv_key_manager.cc
     aes_siv_key_manager.h
   DEPS
+    tink::daead::aes_siv_key
+    tink::daead::aes_siv_parameters
     absl::memory
     absl::status
     absl::statusor
@@ -17,6 +19,9 @@ tink_cc_library(
     tink::core::template_util
     tink::core::deterministic_aead
     tink::core::input_stream
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::subtle::aes_siv_boringssl
     tink::subtle::random
     tink::util::constants

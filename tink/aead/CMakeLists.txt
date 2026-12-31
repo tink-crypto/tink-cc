@@ -250,6 +250,8 @@ tink_cc_library(
     xchacha20_poly1305_key_manager.cc
     xchacha20_poly1305_key_manager.h
   DEPS
+    tink::aead::xchacha20_poly1305_key
+    tink::aead::xchacha20_poly1305_parameters
     absl::memory
     absl::status
     absl::statusor
@@ -258,6 +260,9 @@ tink_cc_library(
     tink::core::key_type_manager
     tink::core::template_util
     tink::core::input_stream
+    tink::core::insecure_secret_key_access
+    tink::core::partial_key_access
+    tink::core::restricted_data
     tink::subtle::subtle
     tink::subtle::xchacha20_poly1305_boringssl
     tink::util::constants

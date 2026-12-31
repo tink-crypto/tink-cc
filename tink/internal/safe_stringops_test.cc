@@ -65,6 +65,20 @@ TEST(MemMoveTest, OverlapPrefix) {
   EXPECT_THAT(mem, StrEq("elloo"));
 }
 
+TEST(MemCopyTest, ZeroLengthNullPointers) {
+  char buf[] = "hello";
+  EXPECT_EQ(SafeMemCopy(nullptr, nullptr, 0), nullptr);
+  EXPECT_EQ(SafeMemCopy(buf, nullptr, 0), buf);
+  EXPECT_EQ(SafeMemCopy(nullptr, buf, 0), nullptr);
+}
+
+TEST(MemMoveTest, ZeroLengthNullPointers) {
+  char buf[] = "hello";
+  EXPECT_EQ(SafeMemMove(nullptr, nullptr, 0), nullptr);
+  EXPECT_EQ(SafeMemMove(buf, nullptr, 0), buf);
+  EXPECT_EQ(SafeMemMove(nullptr, buf, 0), nullptr);
+}
+
 TEST(MemEqualsTest, Equal) {
   char a[] = "hello";
   char b[] = "hello";

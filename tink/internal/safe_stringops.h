@@ -30,11 +30,17 @@ namespace internal {
 // arguments in the core dump.
 
 inline void* SafeMemCopy(void* dst, const void* src, size_t n) {
+  if (n == 0) {
+    return dst;
+  }
   return CallWithCoreDumpProtection(
       [dst, src, n]() { return memcpy(dst, src, n); });
 }
 
 inline void* SafeMemMove(void* dst, const void* src, size_t n) {
+  if (n == 0) {
+    return dst;
+  }
   return CallWithCoreDumpProtection(
       [dst, src, n]() { return memmove(dst, src, n); });
 }

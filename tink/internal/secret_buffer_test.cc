@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -34,6 +35,7 @@ namespace internal {
 namespace {
 
 using testing::Eq;
+using testing::HasSubstr;
 using testing::IsFalse;
 using testing::IsTrue;
 
@@ -284,6 +286,220 @@ TEST(SecretBufferTest, ZeroSizeConstructor) {
   EXPECT_THAT(buffer_with_value.empty(), IsTrue());
   EXPECT_THAT(buffer_with_value.size(), Eq(0));
   EXPECT_THAT(buffer_with_value.data(), Eq(nullptr));
+}
+
+TEST(SecretBufferTest, AppendSelfSpanTriggersReallocationSafely) {
+  SecretBuffer buffer("some secret data");
+  ASSERT_THAT(buffer.capacity(), Eq(buffer.size()));
+  buffer.append(buffer);
+  EXPECT_THAT(buffer.AsStringView(), Eq("some secret datasome secret data"));
+
+  // Append self again when capacity already matches size.
+  buffer.append(absl::MakeConstSpan(buffer.data(), buffer.size()));
+  EXPECT_THAT(
+      buffer.AsStringView(),
+      Eq("some secret datasome secret datasome secret datasome secret data"));
+}
+
+TEST(SecretBufferTest, AppendSelfStringViewTriggersReallocationSafely) {
+  SecretBuffer buffer("some secret data");
+  ASSERT_THAT(buffer.capacity(), Eq(buffer.size()));
+  buffer.append(buffer.AsStringView());
+  EXPECT_THAT(buffer.AsStringView(), Eq("some secret datasome secret data"));
+}
+
+TEST(SecretBufferTest, AppendAliasedSubspanAndSubview) {
+  SecretBuffer buffer("0123456789");
+  // Middle subspan requiring reallocation.
+  buffer.append(absl::MakeConstSpan(buffer.data() + 2, 5));
+  EXPECT_THAT(buffer.AsStringView(), Eq("012345678923456"));
+
+  // Suffix subview requiring reallocation.
+  buffer.append(buffer.AsStringView().substr(10, 5));
+  EXPECT_THAT(buffer.AsStringView(), Eq("01234567892345623456"));
+
+  // Aliased append without reallocation.
+  buffer.reserve(100);
+  const uint8_t* ptr_before = buffer.data();
+  buffer.append(buffer.AsStringView().substr(0, 4));
+  EXPECT_THAT(buffer.data(), Eq(ptr_before));
+  EXPECT_THAT(buffer.AsStringView(), Eq("012345678923456234560123"));
+
+  // Aliased empty subviews (beginning, middle, end) are no-ops.
+  buffer.append(buffer.AsStringView().substr(0, 0));
+  buffer.append(buffer.AsStringView().substr(5, 0));
+  buffer.append(buffer.AsStringView().substr(buffer.size(), 0));
+  EXPECT_THAT(buffer.AsStringView(), Eq("012345678923456234560123"));
+}
+
+TEST(SecretBufferDeathTest, AppendSpanSizeOverflow) {
+  SecretBuffer buffer("abc");
+  EXPECT_DEATH(buffer.append(absl::Span<const uint8_t>(
+                   buffer.data(), std::numeric_limits<size_t>::max() - 1)),
+               HasSubstr("SecretBuffer::append size overflow"));
+}
+
+TEST(SecretBufferDeathTest, AppendStringViewSizeOverflow) {
+  SecretBuffer buffer("abc");
+  EXPECT_DEATH(buffer.append(absl::string_view(
+                   reinterpret_cast<const char*>(buffer.data()),
+                   std::numeric_limits<size_t>::max())),
+               HasSubstr("SecretBuffer::append size overflow"));
+}
+
+TEST(SecretBufferDeathTest, AppendAliasedOutOfBoundsSpan) {
+  SecretBuffer buffer("abc");
+  buffer.reserve(16);
+  EXPECT_DEATH(buffer.append(absl::Span<const uint8_t>(buffer.data() + 1, 5)),
+               HasSubstr("SecretBuffer::append aliased span out of bounds"));
+  EXPECT_DEATH(buffer.append(absl::Span<const uint8_t>(buffer.data() + 4, 2)),
+               HasSubstr("SecretBuffer::append aliased span out of bounds"));
+  EXPECT_DEATH(buffer.append(absl::Span<const uint8_t>(buffer.data() + 16, 4)),
+               HasSubstr("SecretBuffer::append aliased span out of bounds"));
+}
+
+TEST(SecretBufferTest, ResizeShrinkZeroesDiscardedBytes) {
+  SecretBuffer buffer("secret_payload_1234567890");
+  const uint8_t* raw_ptr = buffer.data();
+  const size_t old_size = buffer.size();
+
+  buffer.resize(6);
+  ASSERT_THAT(buffer.data(), Eq(raw_ptr));
+  EXPECT_THAT(buffer.AsStringView(), Eq("secret"));
+  for (size_t i = 6; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+
+  buffer.resize(0);
+  ASSERT_THAT(buffer.data(), Eq(raw_ptr));
+  EXPECT_THAT(buffer.empty(), IsTrue());
+  for (size_t i = 0; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+}
+
+TEST(SecretBufferTest, CopyAssignShorterOrEmptyZeroesDiscardedBytes) {
+  SecretBuffer buffer("long_secret_key_material");
+  const uint8_t* raw_ptr = buffer.data();
+  const size_t old_size = buffer.size();
+
+  const SecretBuffer shorter("short");
+  buffer = shorter;
+  ASSERT_THAT(buffer.data(), Eq(raw_ptr));
+  EXPECT_THAT(buffer.AsStringView(), Eq("short"));
+  for (size_t i = 5; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+
+  const SecretBuffer& self_ref = buffer;
+  buffer = self_ref;
+  EXPECT_THAT(buffer.AsStringView(), Eq("short"));
+
+  const SecretBuffer empty;
+  buffer = empty;
+  ASSERT_THAT(buffer.data(), Eq(raw_ptr));
+  EXPECT_THAT(buffer.empty(), IsTrue());
+  for (size_t i = 0; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+}
+
+TEST(SecretBufferTest, SubstrRvalueZeroesDiscardedBytes) {
+  SecretBuffer buffer("0123456789abcdef");
+  const size_t old_size = buffer.size();
+
+  SecretBuffer sub = std::move(buffer).substr(4, 4);
+  EXPECT_THAT(sub.AsStringView(), Eq("4567"));
+  ASSERT_THAT(sub.capacity(), Eq(old_size));
+  const uint8_t* raw_ptr = sub.data();
+  for (size_t i = 4; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+
+  SecretBuffer empty_sub = std::move(sub).substr(2, 0);
+  EXPECT_THAT(empty_sub.empty(), IsTrue());
+  ASSERT_THAT(empty_sub.data(), Eq(raw_ptr));
+  for (size_t i = 0; i < old_size; ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+}
+
+TEST(SecretBufferTest, MoveAssignmentClearsOldStorageAndEmptiesSource) {
+  SecretBuffer dst("old_secret_data");
+  SecretBuffer src("new_secret");
+  dst = std::move(src);
+  EXPECT_THAT(dst.AsStringView(), Eq("new_secret"));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_THAT(src.empty(), IsTrue());
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_THAT(src.capacity(), Eq(0));
+  // NOLINTNEXTLINE(bugprone-use-after-move)
+  EXPECT_THAT(src.data(), Eq(nullptr));
+
+  // Self move-assignment preserves contents.
+  SecretBuffer& dst_ref = dst;
+  dst = std::move(dst_ref);
+  EXPECT_THAT(dst.AsStringView(), Eq("new_secret"));
+}
+
+TEST(SecretBufferTest, EmptyAndNullInputOperationsAreSafe) {
+  SecretBuffer empty_sv(absl::string_view{});
+  EXPECT_THAT(empty_sv.empty(), IsTrue());
+  EXPECT_THAT(empty_sv.data(), Eq(nullptr));
+
+  SecretBuffer empty_span(absl::Span<const uint8_t>{});
+  EXPECT_THAT(empty_span.empty(), IsTrue());
+  EXPECT_THAT(empty_span.data(), Eq(nullptr));
+  EXPECT_THAT(empty_sv == empty_span, IsTrue());
+
+  SecretBuffer copy_empty(empty_sv);
+  EXPECT_THAT(copy_empty.empty(), IsTrue());
+  EXPECT_THAT(copy_empty.data(), Eq(nullptr));
+
+  SecretBuffer assigned;
+  assigned = empty_sv;
+  EXPECT_THAT(assigned.empty(), IsTrue());
+  EXPECT_THAT(assigned.data(), Eq(nullptr));
+
+  empty_sv.append(absl::string_view{});
+  empty_sv.append(absl::Span<const uint8_t>{});
+  EXPECT_THAT(empty_sv.empty(), IsTrue());
+
+  SecretBuffer sub = std::move(empty_sv).substr(0, 0);
+  EXPECT_THAT(sub.empty(), IsTrue());
+
+  // Reallocating a reserved-but-empty buffer does not copy from size 0.
+  SecretBuffer reserved;
+  reserved.reserve(8);
+  reserved.reserve(32);
+  EXPECT_THAT(reserved.empty(), IsTrue());
+  EXPECT_THAT(reserved.capacity(), Eq(32));
+}
+
+TEST(SecretBufferTest, SecretDataCopyAssignShorterOrEmptyPreservesCrc) {
+  SecretData data("long_secret_key_material");
+  const uint8_t* raw_ptr = data.data();
+  const size_t old_size = data.size();
+
+  const SecretData shorter("short");
+  data = shorter;
+  EXPECT_THAT(data.AsStringView(), Eq("short"));
+  EXPECT_THAT(data.ValidateCrc32c().ok(), IsTrue());
+  EXPECT_THAT(data == shorter, IsTrue());
+  ASSERT_THAT(data.data(), Eq(raw_ptr));
+  // Bytes past the new payload + 4-byte CRC32C slot are zeroed.
+  for (size_t i = shorter.size() + sizeof(uint32_t);
+       i < old_size + sizeof(uint32_t); ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
+
+  const SecretData empty;
+  data = empty;
+  EXPECT_THAT(data.empty(), IsTrue());
+  EXPECT_THAT(data.ValidateCrc32c().ok(), IsTrue());
+  for (size_t i = 0; i < old_size + sizeof(uint32_t); ++i) {
+    EXPECT_THAT(raw_ptr[i], Eq(0)) << "byte at index " << i;
+  }
 }
 
 }  // namespace

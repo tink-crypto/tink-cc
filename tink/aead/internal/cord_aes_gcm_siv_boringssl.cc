@@ -17,6 +17,7 @@
 #include "tink/aead/internal/cord_aes_gcm_siv_boringssl.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -36,6 +37,7 @@
 #include "openssl/aead.h"
 #include "openssl/crypto.h"
 #include "openssl/evp.h"
+#include "openssl/mem.h"
 #include "tink/aead/aes_gcm_siv_key.h"
 #include "tink/aead/cord_aead.h"
 #include "tink/aead/internal/cord_utils.h"
@@ -57,9 +59,9 @@ namespace {
 constexpr int kIvSizeInBytes = 12;
 constexpr int kTagSizeInBytes = 16;
 
-absl::Status ValidateMaxBuffers(int num_buffers) {
+absl::Status ValidateMaxBuffers([[maybe_unused]] size_t num_buffers) {
 #ifdef CRYPTO_IOVEC_MAX
-  if (num_buffers > CRYPTO_IOVEC_MAX) {
+  if (num_buffers > static_cast<size_t>(CRYPTO_IOVEC_MAX)) {
     return absl::InternalError("Too many iovecs, exceeding CRYPTO_IOVEC_MAX");
   }
 #endif
@@ -70,8 +72,10 @@ std::vector<absl::CordBuffer> AllocateCordBuffers(size_t total_size) {
   std::vector<absl::CordBuffer> buffers;
   const size_t max_payload =
       absl::CordBuffer::MaximumPayload(absl::CordBuffer::kCustomLimit);
-  if (max_payload > 0) {
-    buffers.reserve((total_size + max_payload - 1) / max_payload);
+  if (max_payload > 0 && total_size > 0) {
+    const size_t num_buffers =
+        total_size / max_payload + (total_size % max_payload != 0 ? 1 : 0);
+    buffers.reserve(num_buffers);
   }
   for (size_t remaining = total_size; remaining > 0;) {
     absl::CordBuffer buf = absl::CordBuffer::CreateWithCustomLimit(
@@ -107,7 +111,7 @@ std::vector<CRYPTO_IVEC> BuildAadVecs(const absl::Cord& aad) {
 std::vector<CRYPTO_IOVEC> BuildIoVecs(
     const absl::Cord& input, absl::Span<absl::CordBuffer> output_buffers) {
   std::vector<CRYPTO_IOVEC> iovecs;
-  if (output_buffers.empty()) {
+  if (input.empty() || output_buffers.empty()) {
     return iovecs;
   }
 
@@ -174,15 +178,16 @@ class CordAesGcmSivBoringSsl : public CordAead {
       return status;
     }
 
-    uint8_t tag[kTagSizeInBytes];
+    std::array<uint8_t, kTagSizeInBytes> tag = {};
     size_t tag_len = 0;
 
     if (!internal::CallWithCoreDumpProtection([&]() {
           return EVP_AEAD_CTX_sealv(
-              ctx_.get(), iovecs.data(), iovecs.size(), tag, &tag_len,
-              sizeof(tag), reinterpret_cast<const uint8_t*>(nonce.data()),
+              ctx_.get(), iovecs.data(), iovecs.size(), tag.data(), &tag_len,
+              tag.size(), reinterpret_cast<const uint8_t*>(nonce.data()),
               nonce.size(), aadvecs.data(), aadvecs.size());
-        })) {
+        }) ||
+        tag_len != tag.size()) {
       return absl::InternalError(
           absl::StrCat("Encryption failed: ", internal::GetSslErrors()));
     }
@@ -196,7 +201,7 @@ class CordAesGcmSivBoringSsl : public CordAead {
       ciphertext.Append(std::move(buf));
     }
     ciphertext.Append(
-        absl::string_view(reinterpret_cast<const char*>(tag), tag_len));
+        absl::string_view(reinterpret_cast<const char*>(tag.data()), tag_len));
     return ciphertext;
   }
 
@@ -214,16 +219,16 @@ class CordAesGcmSivBoringSsl : public CordAead {
       ciphertext.RemovePrefix(output_prefix_.size());
     }
 
-    uint8_t nonce[kIvSizeInBytes];
+    std::array<uint8_t, kIvSizeInBytes> nonce = {};
     CordReader(ciphertext)
-        .ReadN(kIvSizeInBytes, reinterpret_cast<char*>(nonce));
-    ciphertext.RemovePrefix(kIvSizeInBytes);
+        .ReadN(nonce.size(), reinterpret_cast<char*>(nonce.data()));
+    ciphertext.RemovePrefix(nonce.size());
 
     absl::Cord tag_cord = ciphertext.Subcord(
         ciphertext.size() - kTagSizeInBytes, kTagSizeInBytes);
-    uint8_t tag[kTagSizeInBytes];
-    CordReader(tag_cord).ReadN(kTagSizeInBytes, reinterpret_cast<char*>(tag));
-    ciphertext.RemoveSuffix(kTagSizeInBytes);
+    std::array<uint8_t, kTagSizeInBytes> tag = {};
+    CordReader(tag_cord).ReadN(tag.size(), reinterpret_cast<char*>(tag.data()));
+    ciphertext.RemoveSuffix(tag.size());
 
     std::vector<absl::CordBuffer> buffers =
         AllocateCordBuffers(ciphertext.size());
@@ -240,9 +245,15 @@ class CordAesGcmSivBoringSsl : public CordAead {
 
     if (!internal::CallWithCoreDumpProtection([&]() {
           return EVP_AEAD_CTX_openv_detached(
-              ctx_.get(), iovecs.data(), iovecs.size(), nonce, sizeof(nonce),
-              tag, sizeof(tag), aadvecs.data(), aadvecs.size());
+              ctx_.get(), iovecs.data(), iovecs.size(), nonce.data(),
+              nonce.size(), tag.data(), tag.size(), aadvecs.data(),
+              aadvecs.size());
         })) {
+      for (auto& buf : buffers) {
+        if (buf.length() > 0) {
+          OPENSSL_cleanse(buf.data(), buf.length());
+        }
+      }
       return absl::InvalidArgumentError("Decryption failed");
     }
 
@@ -264,7 +275,7 @@ class CordAesGcmSivBoringSsl : public CordAead {
 // Returns a pointer to an AES-GCM-SIV EVP_AEAD for `key_size_in_bytes` or an
 // error if `key_size_in_bytes` is invalid.
 absl::StatusOr<const EVP_AEAD*> GetAesGcmSivAeadForKeySize(
-    int key_size_in_bytes) {
+    size_t key_size_in_bytes) {
   switch (key_size_in_bytes) {
     case 16:
       return EVP_aead_aes_128_gcm_siv();

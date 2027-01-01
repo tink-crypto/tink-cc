@@ -15,7 +15,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 #include "tink/aead/internal/aead_util.h"
 
-#include <cstdint>
+#include <cstddef>
 #include <string>
 
 #include "absl/container/flat_hash_set.h"
@@ -41,7 +41,7 @@ bool IsSupportedKmsEnvelopeAeadDekKeyType(absl::string_view key_type) {
 }
 
 absl::StatusOr<const EVP_CIPHER *> GetAesGcmCipherForKeySize(
-    uint32_t key_size_in_bytes) {
+    size_t key_size_in_bytes) {
   switch (key_size_in_bytes) {
     case 16:
       return EVP_aes_128_gcm();
@@ -49,7 +49,7 @@ absl::StatusOr<const EVP_CIPHER *> GetAesGcmCipherForKeySize(
       return EVP_aes_256_gcm();
     default:
       return ToStatusF(absl::StatusCode::kInvalidArgument,
-                       "Invalid key size %d", key_size_in_bytes);
+                       "Invalid key size %zu", key_size_in_bytes);
   }
 }
 

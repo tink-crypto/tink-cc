@@ -15,6 +15,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 #include "tink/aead/internal/aead_from_zero_copy.h"
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -101,6 +102,98 @@ TEST(AeadFromZeroCopyTest, EncryptFailsIfZeroCopyDecryptFails) {
   AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
   EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
               StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(AeadFromZeroCopyTest, NullZeroCopyAeadFails) {
+  AeadFromZeroCopy aead(nullptr);
+  EXPECT_THAT(aead.Encrypt(kPlaintext, kAssociatedData).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(AeadFromZeroCopyTest, EncryptFailsIfMaxEncryptionSizeIsNegative) {
+  auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+  EXPECT_CALL(*mock_zero_copy_aead, MaxEncryptionSize(kPlaintext.size()))
+      .WillOnce(Return(-1));
+  AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+  EXPECT_THAT(aead.Encrypt(kPlaintext, kAssociatedData).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(AeadFromZeroCopyTest, DecryptFailsIfMaxDecryptionSizeIsNegative) {
+  auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+  EXPECT_CALL(*mock_zero_copy_aead, MaxDecryptionSize(kCiphertext.size()))
+      .WillOnce(Return(-1));
+  AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+  EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(AeadFromZeroCopyTest, EncryptFailsIfWrittenBytesInvalid) {
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(kCiphertext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Encrypt(kPlaintext, kAssociatedData, _))
+        .WillOnce(Return(-1));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Encrypt(kPlaintext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(kCiphertext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Encrypt(kPlaintext, kAssociatedData, _))
+        .WillOnce(Return(static_cast<int64_t>(kCiphertext.size()) + 1));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Encrypt(kPlaintext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxEncryptionSize(kPlaintext.size()))
+        .WillOnce(Return(kCiphertext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Encrypt(kPlaintext, kAssociatedData, _))
+        .WillOnce(Return(int64_t{1} << 32));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Encrypt(kPlaintext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+}
+
+TEST(AeadFromZeroCopyTest, DecryptFailsIfBytesWrittenInvalid) {
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxDecryptionSize(kCiphertext.size()))
+        .WillOnce(Return(kPlaintext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Decrypt(kCiphertext, kAssociatedData, _))
+        .WillOnce(Return(-1));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxDecryptionSize(kCiphertext.size()))
+        .WillOnce(Return(kPlaintext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Decrypt(kCiphertext, kAssociatedData, _))
+        .WillOnce(Return(static_cast<int64_t>(kPlaintext.size()) + 1));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+  {
+    auto mock_zero_copy_aead = std::make_unique<MockZeroCopyAead>();
+    EXPECT_CALL(*mock_zero_copy_aead, MaxDecryptionSize(kCiphertext.size()))
+        .WillOnce(Return(kPlaintext.size()));
+    EXPECT_CALL(*mock_zero_copy_aead, Decrypt(kCiphertext, kAssociatedData, _))
+        .WillOnce(Return(int64_t{1} << 32));
+    AeadFromZeroCopy aead(std::move(mock_zero_copy_aead));
+    EXPECT_THAT(aead.Decrypt(kCiphertext, kAssociatedData).status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
 }
 
 }  // namespace

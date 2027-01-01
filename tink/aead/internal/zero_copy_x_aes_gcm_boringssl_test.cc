@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -156,7 +157,22 @@ TEST(XAesGcmBoringSslZeroCopyAead, MaxDecryptionSizeIsZeroOrPossitive) {
   absl::StatusOr<std::unique_ptr<ZeroCopyAead>> zero_copy_aead =
       NewZeroCopyXAesGcmBoringSsl(*key);
   ASSERT_THAT(zero_copy_aead, IsOk());
+  constexpr int64_t kOverhead = kDefaultSaltSize + 12 + 16;
   EXPECT_THAT((*zero_copy_aead)->MaxDecryptionSize(1), Eq(0));
+  EXPECT_THAT(
+      (*zero_copy_aead)->MaxDecryptionSize(std::numeric_limits<int64_t>::min()),
+      Eq(0));
+  EXPECT_THAT((*zero_copy_aead)->MaxDecryptionSize(-1), Eq(0));
+  EXPECT_THAT((*zero_copy_aead)->MaxDecryptionSize(kOverhead), Eq(0));
+  EXPECT_THAT((*zero_copy_aead)->MaxDecryptionSize(kOverhead + 1), Eq(1));
+
+  EXPECT_THAT(
+      (*zero_copy_aead)->MaxEncryptionSize(std::numeric_limits<int64_t>::min()),
+      Eq(kOverhead));
+  EXPECT_THAT((*zero_copy_aead)->MaxEncryptionSize(-1), Eq(kOverhead));
+  EXPECT_THAT(
+      (*zero_copy_aead)->MaxEncryptionSize(std::numeric_limits<int64_t>::max()),
+      Eq(std::numeric_limits<int64_t>::max()));
 }
 
 TEST(XAesGcmBoringSslZeroCopyAead, DecryptWithInsufficientBufferSizeFails) {

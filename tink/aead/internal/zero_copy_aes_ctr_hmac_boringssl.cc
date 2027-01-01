@@ -16,9 +16,10 @@
 
 #include "tink/aead/internal/zero_copy_aes_ctr_hmac_boringssl.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
@@ -62,11 +63,13 @@ constexpr int kMinIvSizeInBytes = 12;
 constexpr size_t kMinHmacKeySizeInBytes = 16;
 constexpr int kMinTagSizeInBytes = 10;
 
-void StoreBigEndian64(uint8_t out[8], uint64_t value) {
-  for (int i = 7; i >= 0; --i) {
-    out[i] = static_cast<uint8_t>(value & 0xff);
+std::array<uint8_t, 8> StoreBigEndian64(uint64_t value) {
+  std::array<uint8_t, 8> out = {};
+  for (size_t i = out.size(); i > 0; --i) {
+    out[i - 1] = static_cast<uint8_t>(value & 0xff);
     value >>= 8;
   }
+  return out;
 }
 
 absl::StatusOr<const EVP_MD*> EvpMdFromHashType(
@@ -125,8 +128,15 @@ class ZeroCopyAesCtrHmacBoringSsl final : public ZeroCopyAead {
 
 int64_t ZeroCopyAesCtrHmacBoringSsl::MaxEncryptionSize(
     int64_t plaintext_size) const {
-  return static_cast<int64_t>(output_prefix_.size()) + iv_size_ +
-         plaintext_size + tag_size_;
+  const int64_t overhead =
+      static_cast<int64_t>(output_prefix_.size()) + iv_size_ + tag_size_;
+  if (plaintext_size < 0) {
+    return overhead;
+  }
+  if (plaintext_size > std::numeric_limits<int64_t>::max() - overhead) {
+    return std::numeric_limits<int64_t>::max();
+  }
+  return plaintext_size + overhead;
 }
 
 int64_t ZeroCopyAesCtrHmacBoringSsl::MaxDecryptionSize(
@@ -169,29 +179,31 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Encrypt(
   }
 
   if (!output_prefix_.empty()) {
-    std::memcpy(buffer.data(), output_prefix_.data(), output_prefix_.size());
+    std::copy(output_prefix_.begin(), output_prefix_.end(), buffer.begin());
   }
 
-  ABSL_RETURN_IF_ERROR(subtle::Random::GetRandomBytes(
-      buffer.subspan(output_prefix_.size(), iv_size_)));
+  absl::Span<char> buffer_after_prefix = buffer.subspan(output_prefix_.size());
+  absl::Span<char> iv_span = buffer_after_prefix.subspan(0, iv_size_);
+  ABSL_RETURN_IF_ERROR(subtle::Random::GetRandomBytes(iv_span));
 
-  uint8_t iv_block[internal::AesBlockSize()] = {0};
-  std::memcpy(iv_block, buffer.data() + output_prefix_.size(), iv_size_);
+  std::array<uint8_t, internal::AesBlockSize()> iv_block = {};
+  std::copy(iv_span.begin(), iv_span.end(), iv_block.begin());
 
   plaintext = internal::EnsureStringNonNull(plaintext);
   associated_data = internal::EnsureStringNonNull(associated_data);
 
-  uint8_t aad_bits_be[8];
-  StoreBigEndian64(aad_bits_be, aad_size_bits);
+  const std::array<uint8_t, 8> aad_bits_be = StoreBigEndian64(aad_size_bits);
 
-  uint8_t* raw_ct_ptr = reinterpret_cast<uint8_t*>(
-      buffer.data() + output_prefix_.size() + iv_size_);
-  const uint8_t* payload_ptr =
-      reinterpret_cast<const uint8_t*>(buffer.data() + output_prefix_.size());
-  const size_t payload_size = iv_size_ + plaintext.size();
+  const size_t payload_size = static_cast<size_t>(iv_size_) + plaintext.size();
+  absl::Span<char> payload_span = buffer_after_prefix.subspan(0, payload_size);
+  absl::Span<char> ct_and_tag_span = buffer_after_prefix.subspan(
+      iv_size_, plaintext.size() + static_cast<size_t>(tag_size_));
+  absl::Span<char> raw_ct_span = ct_and_tag_span.subspan(0, plaintext.size());
+  absl::Span<char> tag_span =
+      ct_and_tag_span.subspan(plaintext.size(), tag_size_);
 
-  internal::ScopedAssumeRegionCoreDumpSafe scope_out(
-      raw_ct_ptr, plaintext.size() + tag_size_);
+  internal::ScopedAssumeRegionCoreDumpSafe scope_out(ct_and_tag_span.data(),
+                                                     ct_and_tag_span.size());
 
   absl::Status status =
       internal::CallWithCoreDumpProtection([&]() -> absl::Status {
@@ -202,17 +214,18 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Encrypt(
                                 "EVP_CIPHER_CTX_copy failed");
           }
           if (EVP_CipherInit_ex(aes_ctx.get(), /*cipher=*/nullptr,
-                                /*impl=*/nullptr, /*key=*/nullptr, iv_block,
+                                /*impl=*/nullptr, /*key=*/nullptr,
+                                iv_block.data(),
                                 /*enc=*/-1) != 1) {
             return absl::Status(absl::StatusCode::kInternal,
                                 "EVP_CipherInit_ex failed");
           }
           int out_len = 0;
           if (EVP_CipherUpdate(
-                  aes_ctx.get(), raw_ct_ptr, &out_len,
-                  reinterpret_cast<const uint8_t*>(plaintext.data()),
+                  aes_ctx.get(), reinterpret_cast<uint8_t*>(raw_ct_span.data()),
+                  &out_len, reinterpret_cast<const uint8_t*>(plaintext.data()),
                   static_cast<int>(plaintext.size())) != 1 ||
-              static_cast<size_t>(out_len) != plaintext.size()) {
+              out_len < 0 || static_cast<size_t>(out_len) != plaintext.size()) {
             return absl::Status(absl::StatusCode::kInternal,
                                 "EVP_CipherUpdate failed");
           }
@@ -227,27 +240,32 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Encrypt(
                 hmac_ctx.get(),
                 reinterpret_cast<const uint8_t*>(associated_data.data()),
                 associated_data.size()) != 1 ||
-            HMAC_Update(hmac_ctx.get(), payload_ptr, payload_size) != 1 ||
-            HMAC_Update(hmac_ctx.get(), aad_bits_be, sizeof(aad_bits_be)) !=
-                1) {
+            HMAC_Update(hmac_ctx.get(),
+                        reinterpret_cast<const uint8_t*>(payload_span.data()),
+                        payload_span.size()) != 1 ||
+            HMAC_Update(hmac_ctx.get(), aad_bits_be.data(),
+                        aad_bits_be.size()) != 1) {
           return absl::Status(absl::StatusCode::kInternal,
                               "HMAC_Update failed");
         }
-        uint8_t tag_buf[EVP_MAX_MD_SIZE];
+        std::array<uint8_t, EVP_MAX_MD_SIZE> tag_buf = {};
         unsigned int tag_len = 0;
-        if (HMAC_Final(hmac_ctx.get(), tag_buf, &tag_len) != 1) {
-          OPENSSL_cleanse(tag_buf, sizeof(tag_buf));
+        if (HMAC_Final(hmac_ctx.get(), tag_buf.data(), &tag_len) != 1 ||
+            tag_len < static_cast<unsigned int>(tag_size_)) {
+          OPENSSL_cleanse(tag_buf.data(), tag_buf.size());
           return absl::Status(absl::StatusCode::kInternal, "HMAC_Final failed");
         }
-        std::memcpy(raw_ct_ptr + plaintext.size(), tag_buf, tag_size_);
-        OPENSSL_cleanse(tag_buf, sizeof(tag_buf));
+        absl::Span<const uint8_t> computed_tag =
+            absl::MakeConstSpan(tag_buf).subspan(0, tag_size_);
+        std::copy(computed_tag.begin(), computed_tag.end(), tag_span.begin());
+        OPENSSL_cleanse(tag_buf.data(), tag_buf.size());
         return absl::OkStatus();
       });
   ABSL_RETURN_IF_ERROR(status);
 
   // Declassify the ciphertext: it can depend on the key, but that's
   // intentional.
-  internal::DfsanClearLabel(raw_ct_ptr, plaintext.size() + tag_size_);
+  internal::DfsanClearLabel(ct_and_tag_span.data(), ct_and_tag_span.size());
   return max_encryption_size;
 }
 
@@ -305,18 +323,20 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
       ciphertext.substr(ciphertext.size() - tag_size_, tag_size_);
   associated_data = internal::EnsureStringNonNull(associated_data);
 
-  uint8_t aad_bits_be[8];
-  StoreBigEndian64(aad_bits_be, aad_size_bits);
+  const std::array<uint8_t, 8> aad_bits_be = StoreBigEndian64(aad_size_bits);
 
-  uint8_t iv_block[internal::AesBlockSize()] = {0};
-  std::memcpy(iv_block, payload.data(), iv_size_);
+  std::array<uint8_t, internal::AesBlockSize()> iv_block = {};
+  absl::string_view iv_view = payload.substr(0, iv_size_);
+  std::copy(iv_view.begin(), iv_view.end(), iv_block.begin());
   absl::string_view raw_ciphertext =
       internal::EnsureStringNonNull(payload.substr(iv_size_));
 
-  ScopedAssumeRegionCoreDumpSafe scope_pt(buffer.data(), raw_ciphertext.size());
+  char dummy = 0;
+  char* scoped_pt_ptr = buffer.empty() ? &dummy : buffer.data();
+  ScopedAssumeRegionCoreDumpSafe scope_pt(scoped_pt_ptr, raw_ciphertext.size());
   absl::Status decrypt_status =
       internal::CallWithCoreDumpProtection([&]() -> absl::Status {
-        uint8_t tag_buf[EVP_MAX_MD_SIZE];
+        std::array<uint8_t, EVP_MAX_MD_SIZE> tag_buf = {};
         bssl::ScopedHMAC_CTX hmac_ctx;
         if (HMAC_CTX_copy_ex(hmac_ctx.get(), base_hmac_ctx_.get()) != 1) {
           return absl::Status(absl::StatusCode::kInternal,
@@ -329,20 +349,21 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
             HMAC_Update(hmac_ctx.get(),
                         reinterpret_cast<const uint8_t*>(payload.data()),
                         payload.size()) != 1 ||
-            HMAC_Update(hmac_ctx.get(), aad_bits_be, sizeof(aad_bits_be)) !=
-                1) {
+            HMAC_Update(hmac_ctx.get(), aad_bits_be.data(),
+                        aad_bits_be.size()) != 1) {
           return absl::Status(absl::StatusCode::kInternal,
                               "HMAC_Update failed");
         }
         unsigned int tag_len = 0;
-        if (HMAC_Final(hmac_ctx.get(), tag_buf, &tag_len) != 1) {
-          OPENSSL_cleanse(tag_buf, sizeof(tag_buf));
+        if (HMAC_Final(hmac_ctx.get(), tag_buf.data(), &tag_len) != 1 ||
+            tag_len < static_cast<unsigned int>(tag_size_)) {
+          OPENSSL_cleanse(tag_buf.data(), tag_buf.size());
           return absl::Status(absl::StatusCode::kInternal, "HMAC_Final failed");
         }
-        bool mac_ok =
-            internal::SafeCryptoMemEquals(tag_buf, tag.data(), tag_size_);
+        bool mac_ok = internal::SafeCryptoMemEquals(tag_buf.data(), tag.data(),
+                                                    tag_size_);
         internal::CutAllFlows(mac_ok);
-        OPENSSL_cleanse(tag_buf, sizeof(tag_buf));
+        OPENSSL_cleanse(tag_buf.data(), tag_buf.size());
         if (!mac_ok) {
           return absl::Status(absl::StatusCode::kInvalidArgument,
                               "Verification failed");
@@ -355,7 +376,8 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
                                 "EVP_CIPHER_CTX_copy failed");
           }
           if (EVP_CipherInit_ex(aes_ctx.get(), /*cipher=*/nullptr,
-                                /*impl=*/nullptr, /*key=*/nullptr, iv_block,
+                                /*impl=*/nullptr, /*key=*/nullptr,
+                                iv_block.data(),
                                 /*enc=*/-1) != 1) {
             return absl::Status(absl::StatusCode::kInternal,
                                 "EVP_CipherInit_ex failed");
@@ -366,6 +388,7 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
                   &out_len,
                   reinterpret_cast<const uint8_t*>(raw_ciphertext.data()),
                   static_cast<int>(raw_ciphertext.size())) != 1 ||
+              out_len < 0 ||
               static_cast<size_t>(out_len) != raw_ciphertext.size()) {
             return absl::Status(absl::StatusCode::kInternal,
                                 "EVP_CipherUpdate failed");
@@ -380,7 +403,7 @@ absl::StatusOr<int64_t> ZeroCopyAesCtrHmacBoringSsl::Decrypt(
     return decrypt_status;
   }
 
-  internal::DfsanClearLabel(buffer.data(), raw_ciphertext.size());
+  internal::DfsanClearLabel(scoped_pt_ptr, raw_ciphertext.size());
   return raw_ciphertext.size();
 }
 

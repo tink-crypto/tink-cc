@@ -116,6 +116,37 @@ TEST(CordUtilsDeathTest, CordWriterWriteDiesIfAdvancingMoreThanCurrentBuffer) {
   EXPECT_DEATH(writer.Advance(buffer.size() + 1), "");
 }
 
+TEST(CordUtilsDeathTest,
+     CordWriterAdvanceDiesIfExceedingCurrentBufferWithLargeMaxSize) {
+  constexpr size_t kMaxSize = 1 << 20;
+  CordWriter writer(kMaxSize);
+  absl::Span<char> buffer = writer.NextWriteBuffer();
+  ASSERT_LT(buffer.size(), kMaxSize);
+  EXPECT_DEATH(writer.Advance(buffer.size() + 1), "");
+}
+
+TEST(CordUtilsDeathTest, CordWriterAdvanceDiesBeforeNextWriteBuffer) {
+  CordWriter writer(1 << 20);
+  EXPECT_DEATH(writer.Advance(1), "");
+}
+
+TEST(CordUtilsDeathTest, CordWriterAdvanceDiesOnWrappedNegativeSize) {
+  CordWriter writer(100);
+  ASSERT_THAT(writer.NextWriteBuffer(), SizeIs(100));
+  writer.Advance(10);
+  EXPECT_DEATH(writer.Advance(static_cast<size_t>(-1)), "");
+}
+
+TEST(CordUtilsTest, CordWriterAdvanceZeroIsNoOp) {
+  CordWriter writer(10);
+  writer.Advance(0);
+  absl::Span<char> buffer = writer.NextWriteBuffer();
+  ASSERT_THAT(buffer, SizeIs(10));
+  writer.Advance(0);
+  writer.Write("0123456789");
+  EXPECT_EQ(std::move(writer).data(), "0123456789");
+}
+
 TEST(CordUtilsTest, CordReaderReadAllWithPeekAndSkip) {
   absl::Cord fragmented_cord = absl::MakeFragmentedCord(absl::StrSplit(
       subtle::Random::GetRandomBytes(1 << 20), absl::ByLength(1 << 10)));
@@ -179,6 +210,23 @@ TEST(CordUtilsDeathTest, CordReaderReadNDiesIfReadingMoreThanAvailable) {
   // to avoid a `-Wnonnull` warning.
   char *null_dest = nullptr;
   EXPECT_DEATH(reader.ReadN(kData.size() + 1, null_dest), "");
+}
+
+TEST(CordUtilsDeathTest, CordReaderReadNDiesOnNullDestWithNonZeroSize) {
+  absl::Cord fragmented_cord =
+      absl::MakeFragmentedCord(absl::StrSplit(kData, absl::ByLength(3)));
+  CordReader reader(fragmented_cord);
+  char* null_dest = nullptr;
+  EXPECT_DEATH(reader.ReadN(1, null_dest), "");
+}
+
+TEST(CordUtilsTest, CordReaderReadNZeroBytesIsNoOp) {
+  absl::Cord fragmented_cord =
+      absl::MakeFragmentedCord(absl::StrSplit(kData, absl::ByLength(3)));
+  CordReader reader(fragmented_cord);
+  char* null_dest = nullptr;
+  reader.ReadN(0, null_dest);
+  EXPECT_EQ(reader.Available(), kData.size());
 }
 
 }  // namespace

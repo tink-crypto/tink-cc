@@ -143,6 +143,12 @@ TEST_F(ZeroCopyAesCtrHmacBoringSslTest,
   EXPECT_EQ(cipher_->MaxDecryptionSize(kIvSizeInBytes + kTagSizeInBytes), 0);
   EXPECT_EQ(cipher_->MaxDecryptionSize(kIvSizeInBytes + kTagSizeInBytes + 1),
             1);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(std::numeric_limits<int64_t>::min()),
+            kIvSizeInBytes + kTagSizeInBytes);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(-1), kIvSizeInBytes + kTagSizeInBytes);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(0), kIvSizeInBytes + kTagSizeInBytes);
+  EXPECT_EQ(cipher_->MaxEncryptionSize(std::numeric_limits<int64_t>::max()),
+            std::numeric_limits<int64_t>::max());
 }
 
 TEST_F(ZeroCopyAesCtrHmacBoringSslTest,

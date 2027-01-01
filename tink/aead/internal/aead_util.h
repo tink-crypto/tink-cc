@@ -16,7 +16,7 @@
 #ifndef TINK_AEAD_INTERNAL_AEAD_UTIL_H_
 #define TINK_AEAD_INTERNAL_AEAD_UTIL_H_
 
-#include <cstdint>
+#include <cstddef>
 #include <string>
 
 #include "absl/container/flat_hash_set.h"
@@ -33,7 +33,7 @@ bool IsSupportedKmsEnvelopeAeadDekKeyType(absl::string_view key_type);
 
 // Returns a pointer to an AES-GCM EVP_CIPHER for the given key size.
 absl::StatusOr<const EVP_CIPHER *> GetAesGcmCipherForKeySize(
-    uint32_t key_size_in_bytes);
+    size_t key_size_in_bytes);
 
 }  // namespace internal
 }  // namespace tink

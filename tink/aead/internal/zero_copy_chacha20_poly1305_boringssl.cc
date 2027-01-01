@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -58,13 +59,27 @@ class ZeroCopyChaCha20Poly1305BoringSsl : public ZeroCopyAead {
 
   int64_t MaxEncryptionSize(int64_t plaintext_size) const override {
     // No need to call `aead_->CiphertextSize()` here as the overhead is known.
-    return output_prefix_.size() + plaintext_size + kOverheadInBytes;
+    const int64_t overhead =
+        static_cast<int64_t>(output_prefix_.size()) + kOverheadInBytes;
+    if (plaintext_size < 0) {
+      return overhead;
+    }
+    if (plaintext_size > std::numeric_limits<int64_t>::max() - overhead) {
+      return std::numeric_limits<int64_t>::max();
+    }
+    return plaintext_size + overhead;
   }
 
   absl::StatusOr<int64_t> Encrypt(absl::string_view plaintext,
                                   absl::string_view associated_data,
                                   absl::Span<char> buffer) const override {
-    const int64_t max_encryption_size = MaxEncryptionSize(plaintext.size());
+    const size_t overhead = output_prefix_.size() + kOverheadInBytes;
+    if (plaintext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max()) - overhead) {
+      return absl::InvalidArgumentError("Plaintext too large");
+    }
+    const int64_t max_encryption_size =
+        MaxEncryptionSize(static_cast<int64_t>(plaintext.size()));
     ABSL_CHECK_GE(max_encryption_size, 0);
     if (buffer.size() < static_cast<size_t>(max_encryption_size)) {
       return absl::InvalidArgumentError(
@@ -96,17 +111,26 @@ class ZeroCopyChaCha20Poly1305BoringSsl : public ZeroCopyAead {
                        absl::string_view(nonce_buffer.data(),
                                          nonce_buffer.size()),
                        encrypted_buffer));
-    return output_prefix_.size() + kNonceSizeInBytes + written_bytes;
+    const int64_t prefix_and_nonce =
+        static_cast<int64_t>(output_prefix_.size() + kNonceSizeInBytes);
+    if (written_bytes < 0 ||
+        static_cast<uint64_t>(written_bytes) >
+            static_cast<uint64_t>(encrypted_buffer.size()) ||
+        written_bytes >
+            std::numeric_limits<int64_t>::max() - prefix_and_nonce) {
+      return absl::InternalError("Encryption produced invalid output length");
+    }
+    return prefix_and_nonce + written_bytes;
   }
 
   int64_t MaxDecryptionSize(int64_t ciphertext_size) const override {
     // No need to call `aead_->PlaintextSize()` here as the overhead is known.
-    const int64_t size =
-        ciphertext_size - output_prefix_.size() - kOverheadInBytes;
-    if (size <= 0) {
+    const int64_t overhead =
+        static_cast<int64_t>(output_prefix_.size()) + kOverheadInBytes;
+    if (ciphertext_size <= overhead) {
       return 0;
     }
-    return size;
+    return ciphertext_size - overhead;
   }
 
   absl::StatusOr<int64_t> Decrypt(absl::string_view ciphertext,
@@ -118,8 +142,13 @@ class ZeroCopyChaCha20Poly1305BoringSsl : public ZeroCopyAead {
           absl::StrCat("Ciphertext too short; expected at least ",
                        min_ciphertext_size, " got ", ciphertext.size()));
     }
+    if (ciphertext.size() >
+        static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+      return absl::InvalidArgumentError("Ciphertext too large");
+    }
 
-    const int64_t max_decryption_size = MaxDecryptionSize(ciphertext.size());
+    const int64_t max_decryption_size =
+        MaxDecryptionSize(static_cast<int64_t>(ciphertext.size()));
     ABSL_CHECK_GE(max_decryption_size, 0);
     if (buffer.size() < static_cast<size_t>(max_decryption_size)) {
       return absl::InvalidArgumentError(

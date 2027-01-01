@@ -16,6 +16,7 @@
 
 #include "tink/aead/internal/cord_x_aes_gcm_boringssl.h"
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -107,13 +108,18 @@ class CordXAesGcmBoringSsl : public CordAead {
       }
       ciphertext.RemovePrefix(output_prefix_.size());
     }
-    char salt[BaseXAesGcm::kMaxSaltSize];
-    CordReader(ciphertext).ReadN(base_x_aes_gcm_.salt_size(), salt);
-    ciphertext.RemovePrefix(base_x_aes_gcm_.salt_size());
+    const int salt_size = base_x_aes_gcm_.salt_size();
+    if (salt_size < 0 ||
+        static_cast<size_t>(salt_size) > BaseXAesGcm::kMaxSaltSize) {
+      return absl::InternalError("Invalid salt size");
+    }
+    std::array<char, BaseXAesGcm::kMaxSaltSize> salt = {};
+    CordReader(ciphertext).ReadN(static_cast<size_t>(salt_size), salt.data());
+    ciphertext.RemovePrefix(static_cast<size_t>(salt_size));
 
     ABSL_ASSIGN_OR_RETURN(SecretData derived_key,
                           base_x_aes_gcm_.DerivePerMessageKey(absl::string_view(
-                              salt, base_x_aes_gcm_.salt_size())));
+                              salt.data(), static_cast<size_t>(salt_size))));
     ABSL_ASSIGN_OR_RETURN(std::unique_ptr<CordAead> aead,
                           NewDerivedCordAesGcm(std::move(derived_key)));
     return aead->Decrypt(std::move(ciphertext), associated_data);

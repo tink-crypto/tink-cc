@@ -16,9 +16,10 @@
 
 #include "tink/aead/internal/base_x_aes_gcm.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <utility>
 
@@ -27,6 +28,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "openssl/cipher.h"
 #include "openssl/cmac.h"
 #include "openssl/evp.h"
@@ -68,16 +70,19 @@ absl::StatusOr<SslUniquePtr<CMAC_CTX>> CloneCmacContext(
   return std::move(copy_ctx);
 }
 
-absl::Status SingleShotCmac(CMAC_CTX& cmac_ctx, uint8_t* data, size_t size,
-                            uint8_t* output) {
-  if (CMAC_Update(&cmac_ctx, data, size) != 1) {
+absl::Status SingleShotCmac(CMAC_CTX& cmac_ctx, absl::Span<const uint8_t> data,
+                            absl::Span<uint8_t> output) {
+  if (output.size() < static_cast<size_t>(kAesBlockSize)) {
+    return absl::InternalError("CMAC output buffer too small");
+  }
+  if (CMAC_Update(&cmac_ctx, data.data(), data.size()) != 1) {
     return absl::InternalError("failed CMAC_Update");
   }
   size_t out_len = 0;
-  if (CMAC_Final(&cmac_ctx, output, &out_len) != 1) {
+  if (CMAC_Final(&cmac_ctx, output.data(), &out_len) != 1) {
     return absl::InternalError("failed CMAC_Final");
   }
-  if (out_len != kAesBlockSize) {
+  if (out_len != static_cast<size_t>(kAesBlockSize)) {
     return absl::InternalError("CMAC_Final returned unexpected output length");
   }
   return absl::OkStatus();
@@ -87,40 +92,46 @@ absl::Status SingleShotCmac(CMAC_CTX& cmac_ctx, uint8_t* data, size_t size,
 // the underlying PRF.
 absl::StatusOr<SecretData> DerivePerMessageKeyImpl(const CMAC_CTX& cmac_ctx,
                                                    absl::string_view salt) {
-  uint8_t derivation_block_1[kAesBlockSize] = {
+  std::array<uint8_t, kAesBlockSize> derivation_block_1 = {
       0, 1, 'X', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   };
-  uint8_t derivation_block_2[kAesBlockSize] = {
+  std::array<uint8_t, kAesBlockSize> derivation_block_2 = {
       0, 2, 'X', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   };
-  if (salt.size() > kMaxSaltSize) {
+  if (salt.size() > static_cast<size_t>(kMaxSaltSize)) {
     return absl::InvalidArgumentError(
         absl::StrFormat("salt size must be at most %d bytes", kMaxSaltSize));
   }
-  if (salt.size() < kMinSaltSize) {
+  if (salt.size() < static_cast<size_t>(kMinSaltSize)) {
     return absl::InvalidArgumentError(
         absl::StrFormat("salt size must be at least %d bytes", kMinSaltSize));
   }
 
-  std::memcpy(derivation_block_1 + kSaltOffset, salt.data(), salt.size());
-  std::memcpy(derivation_block_2 + kSaltOffset, salt.data(), salt.size());
+  std::copy(salt.begin(), salt.end(),
+            absl::MakeSpan(derivation_block_1).subspan(kSaltOffset).begin());
+  std::copy(salt.begin(), salt.end(),
+            absl::MakeSpan(derivation_block_2).subspan(kSaltOffset).begin());
 
   SecretBuffer derived_key(kAesKeySize);
+  absl::Span<uint8_t> derived_key_span =
+      absl::MakeSpan(derived_key.data(), derived_key.size());
   absl::StatusOr<SslUniquePtr<CMAC_CTX>> local_cmac_ctx =
       CloneCmacContext(cmac_ctx);
   if (!local_cmac_ctx.ok()) {
     return local_cmac_ctx.status();
   }
-  absl::Status status = SingleShotCmac(**local_cmac_ctx, derivation_block_1,
-                                       kAesBlockSize, derived_key.data());
+  absl::Status status =
+      SingleShotCmac(**local_cmac_ctx, derivation_block_1,
+                     derived_key_span.subspan(0, kAesBlockSize));
   if (!status.ok()) {
     return status;
   }
   if (CMAC_Reset((*local_cmac_ctx).get()) != 1) {
     return absl::InternalError("failed CMAC_Reset");
   }
-  status = SingleShotCmac(**local_cmac_ctx, derivation_block_2, kAesBlockSize,
-                          derived_key.data() + kAesBlockSize);
+  status =
+      SingleShotCmac(**local_cmac_ctx, derivation_block_2,
+                     derived_key_span.subspan(kAesBlockSize, kAesBlockSize));
   if (!status.ok()) {
     return status;
   }
@@ -129,7 +140,11 @@ absl::StatusOr<SecretData> DerivePerMessageKeyImpl(const CMAC_CTX& cmac_ctx,
 
 absl::Status InitializeCmacContext(SslUniquePtr<CMAC_CTX>& cmac_ctx,
                                    const SecretData& key_value) {
-  if (CMAC_Init(cmac_ctx.get(), key_value.data(), kAesKeySize,
+  if (key_value.size() != static_cast<size_t>(kAesKeySize)) {
+    return absl::InvalidArgumentError(
+        absl::StrFormat("key size must be %d bytes", kAesKeySize));
+  }
+  if (CMAC_Init(cmac_ctx.get(), key_value.data(), key_value.size(),
                 EVP_aes_256_cbc(),
                 /*engine=*/nullptr) != 1) {
     return absl::InternalError("failed CMAC_Init");

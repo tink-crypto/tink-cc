@@ -17,12 +17,16 @@
 #include "tink/util/file_output_stream.h"
 
 #include <fcntl.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <thread>  // NOLINT(build/c++11)
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -248,6 +252,71 @@ TEST_F(FileOutputStreamTest, CloseClosesFdAfterFlushError) {
 
   EXPECT_EQ(fcntl(fd, F_GETFD), -1);
   EXPECT_EQ(errno, EBADF);
+}
+
+TEST_F(FileOutputStreamTest, NextFailsIfDataIsNull) {
+  std::string filename =
+      absl::StrCat(internal::GetTestFileNamePrefix(), "_null_data.bin");
+  ASSERT_THAT(internal::CreateTestFile(filename, ""), IsOk());
+  absl::StatusOr<int> output_fd = OpenTestFileToWrite(filename);
+  ASSERT_THAT(output_fd, IsOk());
+
+  util::FileOutputStream output_stream(*output_fd, /*buffer_size=*/16);
+  EXPECT_THAT(output_stream.Next(nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  // Stream remains usable after rejecting a null data pointer.
+  EXPECT_THAT(WriteToStream(&output_stream, "hello world"), IsOk());
+  EXPECT_EQ(internal::ReadTestFile(filename), "hello world");
+}
+
+TEST_F(FileOutputStreamTest, PartialWriteShiftsRemainingBufferCorrectly) {
+  int pipe_fds[2] = {-1, -1};
+  ASSERT_EQ(pipe(pipe_fds), 0);
+  int flags = fcntl(pipe_fds[1], F_GETFL, 0);
+  ASSERT_NE(flags, -1);
+  ASSERT_EQ(fcntl(pipe_fds[1], F_SETFL, flags | O_NONBLOCK), 0);
+
+  // Use a buffer larger than a typical 64 KiB pipe buffer so a single
+  // non-blocking write() only writes a prefix and exercises the buffer shift.
+  constexpr int kBufferSize = 256 * 1024;
+  std::string payload = subtle::Random::GetRandomBytes(kBufferSize + 1024);
+
+  util::FileOutputStream output_stream(pipe_fds[1], kBufferSize);
+  void* buffer = nullptr;
+  ASSERT_THAT(output_stream.Next(&buffer), IsOk());
+  std::memcpy(buffer, payload.data(), kBufferSize);
+
+  // Next() triggers a non-blocking write of kBufferSize bytes into the pipe,
+  // producing a partial write that shifts the unwritten suffix in buffer_.
+  absl::StatusOr<int> next_result = output_stream.Next(&buffer);
+  ASSERT_THAT(next_result, IsOk());
+  int first_written = *next_result;
+  ASSERT_GT(first_written, 0);
+  int tail_to_write = std::min(first_written, 1024);
+  std::memcpy(buffer, payload.data() + kBufferSize, tail_to_write);
+  if (first_written > tail_to_write) {
+    output_stream.BackUp(first_written - tail_to_write);
+  }
+
+  // Restore blocking mode on the write end and drain the read end concurrently
+  // while Close() flushes the shifted remainder.
+  ASSERT_EQ(fcntl(pipe_fds[1], F_SETFL, flags), 0);
+  std::string read_back;
+  std::thread reader([&]() {
+    char chunk[4096];
+    while (true) {
+      ssize_t n = read(pipe_fds[0], chunk, sizeof(chunk));
+      if (n < 0 && errno == EINTR) continue;
+      if (n <= 0) break;
+      read_back.append(chunk, static_cast<size_t>(n));
+    }
+    close(pipe_fds[0]);
+  });
+
+  absl::Status close_status = output_stream.Close();
+  reader.join();
+  ASSERT_THAT(close_status, IsOk());
+  EXPECT_EQ(read_back, payload.substr(0, kBufferSize + tail_to_write));
 }
 
 }  // namespace

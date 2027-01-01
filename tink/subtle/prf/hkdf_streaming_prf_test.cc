@@ -601,6 +601,77 @@ TEST(HkdfStreamingPrf, TestFipsOnly) {
   EXPECT_THAT(HkdfStreamingPrf::New(hash, std::move(ikm), salt).status(),
               StatusIs(absl::StatusCode::kInternal));
 }
+
+TEST(HkdfStreamingPrf, NextFailsIfDataIsNull) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  auto streaming_prf =
+      HkdfStreamingPrf::New(SHA256, SecretData("key0123456"), "salt");
+  ASSERT_THAT(streaming_prf, IsOk());
+  std::unique_ptr<InputStream> stream = (*streaming_prf)->ComputePrf("input");
+  EXPECT_THAT(stream->Next(nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  // Stream remains usable after rejecting a null data pointer.
+  auto bytes = ReadBytesFromStream(16, stream.get());
+  ASSERT_THAT(bytes, IsOk());
+  EXPECT_THAT(*bytes, SizeIs(16));
+}
+
+TEST(HkdfStreamingPrf, BackUpBeforeNextAndPastLastChunkAndAfterEof) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  auto streaming_prf =
+      HkdfStreamingPrf::New(SHA256, SecretData("key0123456"), "salt");
+  ASSERT_THAT(streaming_prf, IsOk());
+  std::unique_ptr<InputStream> stream = (*streaming_prf)->ComputePrf("input");
+
+  // BackUp before Next() must be ignored.
+  stream->BackUp(10);
+  EXPECT_EQ(stream->Position(), 0);
+
+  // Read first 32-byte block, back up 10, read those 10 bytes, then try to
+  // back up 20 (> last chunk size of 10): must clamp to 10.
+  const void* data = nullptr;
+  ASSERT_THAT(stream->Next(&data), IsOk());
+  EXPECT_EQ(stream->Position(), 32);
+  stream->BackUp(10);
+  EXPECT_EQ(stream->Position(), 22);
+  absl::StatusOr<int> second_chunk = stream->Next(&data);
+  ASSERT_THAT(second_chunk, IsOk());
+  EXPECT_EQ(*second_chunk, 10);
+  EXPECT_EQ(stream->Position(), 32);
+  stream->BackUp(20);
+  EXPECT_EQ(stream->Position(), 22);
+
+  // Exhaust stream to EOF and confirm BackUp after EOF is ignored.
+  ASSERT_THAT(stream->Next(&data), IsOk());
+  constexpr int kMaxBytes = 255 * 32;
+  auto rest = ReadBytesFromStream(kMaxBytes - 32, stream.get());
+  ASSERT_THAT(rest, IsOk());
+  EXPECT_THAT(stream->Next(&data).status(),
+              StatusIs(absl::StatusCode::kOutOfRange));
+  EXPECT_EQ(stream->Position(), kMaxBytes);
+  stream->BackUp(10);
+  EXPECT_EQ(stream->Position(), kMaxBytes);
+  EXPECT_THAT(stream->Next(&data).status(),
+              StatusIs(absl::StatusCode::kOutOfRange));
+}
+
+TEST(HkdfStreamingPrf, DefaultConstructedEmptySaltViewSucceeds) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  auto streaming_prf = HkdfStreamingPrf::New(SHA256, SecretData("key0123456"),
+                                             absl::string_view());
+  ASSERT_THAT(streaming_prf, IsOk());
+  std::unique_ptr<InputStream> stream = (*streaming_prf)->ComputePrf("input");
+  auto bytes = ReadBytesFromStream(32, stream.get());
+  ASSERT_THAT(bytes, IsOk());
+  EXPECT_THAT(*bytes, SizeIs(32));
+}
+
 }  // namespace
 }  // namespace subtle
 }  // namespace tink

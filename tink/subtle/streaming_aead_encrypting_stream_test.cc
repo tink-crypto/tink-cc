@@ -17,10 +17,13 @@
 #include "tink/subtle/streaming_aead_encrypting_stream.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -562,6 +565,150 @@ TEST_F(StreamingAeadEncryptingStreamTest, BackupAndPosition) {
   // Try closing the stream again.
   close_status = enc_stream->Close();
   EXPECT_THAT(close_status, StatusIs(absl::StatusCode::kFailedPrecondition));
+}
+
+class CustomParamsSegmentEncrypter : public StreamSegmentEncrypter {
+ public:
+  CustomParamsSegmentEncrypter(int pt_segment_size, int ct_offset,
+                               size_t header_size)
+      : pt_segment_size_(pt_segment_size),
+        ct_offset_(ct_offset),
+        header_(header_size, 0x42) {}
+
+  absl::Status EncryptSegment(
+      const std::vector<uint8_t>& plaintext, bool /*is_last_segment*/,
+      std::vector<uint8_t>* ciphertext_buffer) override {
+    *ciphertext_buffer = plaintext;
+    return absl::OkStatus();
+  }
+  const std::vector<uint8_t>& get_header() const override { return header_; }
+  int64_t get_segment_number() const override { return 0; }
+  int get_plaintext_segment_size() const override { return pt_segment_size_; }
+  int get_ciphertext_segment_size() const override { return pt_segment_size_; }
+  int get_ciphertext_offset() const override { return ct_offset_; }
+
+ protected:
+  void IncSegmentNumber() override {}
+
+ private:
+  int pt_segment_size_;
+  int ct_offset_;
+  std::vector<uint8_t> header_;
+};
+
+class MalformedOutputStream : public OutputStream {
+ public:
+  MalformedOutputStream(int return_size, void* return_ptr)
+      : return_size_(return_size), return_ptr_(return_ptr) {}
+
+  absl::StatusOr<int> Next(void** data) override {
+    *data = return_ptr_;
+    return return_size_;
+  }
+  void BackUp(int /*count*/) override {}
+  absl::Status Close() override { return absl::OkStatus(); }
+  int64_t Position() const override { return 0; }
+
+ private:
+  int return_size_;
+  void* return_ptr_;
+};
+
+class ZeroThenValidOutputStream : public OutputStream {
+ public:
+  absl::StatusOr<int> Next(void** data) override {
+    if (zero_calls_ < 2) {
+      ++zero_calls_;
+      *data = nullptr;
+      return 0;
+    }
+    buf_.resize(buf_.size() + 64);
+    *data = buf_.data() + pos_;
+    pos_ += 64;
+    return 64;
+  }
+  void BackUp(int count) override {
+    if (count > 0 && count <= pos_) {
+      pos_ -= count;
+    }
+  }
+  absl::Status Close() override {
+    buf_.resize(pos_);
+    return absl::OkStatus();
+  }
+  int64_t Position() const override { return pos_; }
+
+ private:
+  int zero_calls_ = 0;
+  int pos_ = 0;
+  std::vector<uint8_t> buf_;
+};
+
+TEST_F(StreamingAeadEncryptingStreamTest, NextFailsIfDataIsNull) {
+  ValidationRefs refs;
+  auto enc_stream = GetEncryptingStream(
+      /*pt_segment_size=*/128, /*header_size=*/16, /*ct_offset=*/0, &refs);
+  EXPECT_THAT(enc_stream->Next(nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  // Stream remains usable after rejecting a null data pointer.
+  EXPECT_THAT(test::WriteToStream(enc_stream.get(), "hello"), IsOk());
+}
+
+TEST_F(StreamingAeadEncryptingStreamTest,
+       NewRejectsInvalidSegmentSizeAndNegativeOffset) {
+  for (auto [pt_size, offset, hdr_size] :
+       std::vector<std::tuple<int, int, size_t>>{
+           {0, 0, 8},
+           {-16, 0, 8},
+           {64, -32, 8},
+           {64, std::numeric_limits<int>::min(), 8},
+           {64, 60, 8},
+           {64, 0, 64},
+       }) {
+    auto ct_dest = std::make_unique<OstreamOutputStream>(
+        std::make_unique<std::stringstream>());
+    auto seg_enc = std::make_unique<CustomParamsSegmentEncrypter>(
+        pt_size, offset, hdr_size);
+    EXPECT_THAT(StreamingAeadEncryptingStream::New(std::move(seg_enc),
+                                                   std::move(ct_dest))
+                    .status(),
+                StatusIs(absl::StatusCode::kInternal));
+  }
+}
+
+TEST_F(StreamingAeadEncryptingStreamTest,
+       NextFailsCleanlyOnNegativeDestinationBufferSize) {
+  uint8_t scratch[16];
+  auto dest = std::make_unique<MalformedOutputStream>(-8, scratch);
+  auto seg_enc = std::make_unique<DummyStreamSegmentEncrypter>(128, 16, 0);
+  auto enc_stream =
+      StreamingAeadEncryptingStream::New(std::move(seg_enc), std::move(dest));
+  ASSERT_THAT(enc_stream, IsOk());
+  void* buffer = nullptr;
+  EXPECT_THAT((*enc_stream)->Next(&buffer).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST_F(StreamingAeadEncryptingStreamTest,
+       NextFailsCleanlyOnNullDestinationBuffer) {
+  auto dest = std::make_unique<MalformedOutputStream>(16, nullptr);
+  auto seg_enc = std::make_unique<DummyStreamSegmentEncrypter>(128, 16, 0);
+  auto enc_stream =
+      StreamingAeadEncryptingStream::New(std::move(seg_enc), std::move(dest));
+  ASSERT_THAT(enc_stream, IsOk());
+  void* buffer = nullptr;
+  EXPECT_THAT((*enc_stream)->Next(&buffer).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST_F(StreamingAeadEncryptingStreamTest,
+       ZeroSizedDestinationChunksAreHandledSafely) {
+  auto dest = std::make_unique<ZeroThenValidOutputStream>();
+  auto seg_enc = std::make_unique<DummyStreamSegmentEncrypter>(128, 16, 0);
+  auto enc_stream =
+      StreamingAeadEncryptingStream::New(std::move(seg_enc), std::move(dest));
+  ASSERT_THAT(enc_stream, IsOk());
+  EXPECT_THAT(test::WriteToStream(enc_stream->get(), "plaintext data"), IsOk());
 }
 
 }  // namespace

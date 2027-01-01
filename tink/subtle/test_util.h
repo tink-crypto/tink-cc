@@ -107,7 +107,9 @@ class DummyStreamSegmentEncrypter : public StreamSegmentEncrypter {
       const std::vector<uint8_t>& plaintext, bool is_last_segment,
       std::vector<uint8_t>* ciphertext_buffer) override {
     ciphertext_buffer->resize(plaintext.size() + kSegmentTagSize);
-    memcpy(ciphertext_buffer->data(), plaintext.data(), plaintext.size());
+    if (!plaintext.empty()) {
+      memcpy(ciphertext_buffer->data(), plaintext.data(), plaintext.size());
+    }
     memcpy(ciphertext_buffer->data() + plaintext.size(),
            &segment_number_, sizeof(segment_number_));
     // The last byte of the a ciphertext segment.
@@ -207,7 +209,9 @@ class DummyStreamSegmentDecrypter : public StreamSegmentDecrypter {
                           "wrong segment number");
     }
     plaintext_buffer->resize(pt_size);
-    memcpy(plaintext_buffer->data(), ciphertext.data(), pt_size);
+    if (pt_size > 0) {
+      memcpy(plaintext_buffer->data(), ciphertext.data(), pt_size);
+    }
     generated_output_size_ += pt_size;
     return absl::OkStatus();
   }

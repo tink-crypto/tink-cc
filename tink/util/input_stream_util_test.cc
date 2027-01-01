@@ -16,6 +16,8 @@
 
 #include "tink/util/input_stream_util.h"
 
+#include <cstdint>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -25,6 +27,8 @@
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
+#include "absl/status/statusor.h"
+#include "tink/input_stream.h"
 #include "tink/secret_data.h"
 #include "tink/util/istream_input_stream.h"
 #include "tink/util/status.h"
@@ -217,6 +221,88 @@ TEST(ReadSecretBytesTest, EmptyInput) {
   EXPECT_THAT(text, Eq(""));
   text_or = ReadSecretBytesFromStream(1, &input_stream);
   EXPECT_THAT(text_or.status(), StatusIs(absl::StatusCode::kOutOfRange));
+}
+
+class MalformedInputStream : public InputStream {
+ public:
+  MalformedInputStream(int return_size, const void* return_ptr)
+      : return_size_(return_size), return_ptr_(return_ptr) {}
+
+  absl::StatusOr<int> Next(const void** data) override {
+    *data = return_ptr_;
+    return return_size_;
+  }
+  void BackUp(int /*count*/) override {}
+  int64_t Position() const override { return 0; }
+
+ private:
+  int return_size_;
+  const void* return_ptr_;
+};
+
+class ZeroChunkThenDataInputStream : public InputStream {
+ public:
+  explicit ZeroChunkThenDataInputStream(std::string data)
+      : data_(std::move(data)) {}
+
+  absl::StatusOr<int> Next(const void** data) override {
+    if (calls_ < 2) {
+      ++calls_;
+      *data = nullptr;
+      return 0;
+    }
+    if (returned_data_) {
+      return absl::OutOfRangeError("EOF");
+    }
+    returned_data_ = true;
+    *data = data_.data();
+    return static_cast<int>(data_.size());
+  }
+  void BackUp(int /*count*/) override {}
+  int64_t Position() const override { return 0; }
+
+ private:
+  std::string data_;
+  int calls_ = 0;
+  bool returned_data_ = false;
+};
+
+TEST(ReadBytesTest, NullInputStreamFails) {
+  EXPECT_THAT(ReadBytesFromStream(10, nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(ReadBytesFromStream(0, nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(ReadSecretBytesFromStream(10, nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(ReadBytesTest, NegativeChunkSizeFromStreamFailsCleanly) {
+  static constexpr char kBuf[] = "abcd";
+  MalformedInputStream neg_stream(/*return_size=*/-5, kBuf);
+  EXPECT_THAT(ReadBytesFromStream(4, &neg_stream).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(ReadSecretBytesFromStream(4, &neg_stream).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(ReadBytesTest, NullBufferWithPositiveSizeFailsCleanly) {
+  MalformedInputStream null_buf_stream(/*return_size=*/4, nullptr);
+  EXPECT_THAT(ReadBytesFromStream(4, &null_buf_stream).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_THAT(ReadSecretBytesFromStream(4, &null_buf_stream).status(),
+              StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(ReadBytesTest, ZeroSizedChunksAreSkippedSafely) {
+  ZeroChunkThenDataInputStream stream("hello");
+  auto text_or = ReadBytesFromStream(5, &stream);
+  ASSERT_THAT(text_or, IsOk());
+  EXPECT_THAT(*text_or, Eq("hello"));
+
+  ZeroChunkThenDataInputStream secret_stream("secret");
+  auto secret_or = ReadSecretBytesFromStream(6, &secret_stream);
+  ASSERT_THAT(secret_or, IsOk());
+  EXPECT_THAT(secret_or->AsStringView(), Eq("secret"));
 }
 
 }  // namespace

@@ -17,10 +17,10 @@
 #ifndef TINK_UTIL_ISTREAM_INPUT_STREAM_H_
 #define TINK_UTIL_ISTREAM_INPUT_STREAM_H_
 
-#include <stdint.h>
-
+#include <cstdint>
 #include <istream>
 #include <memory>
+#include <vector>
 
 #include "tink/input_stream.h"
 #include "tink/util/status.h"
@@ -50,7 +50,7 @@ class IstreamInputStream : public crypto::tink::InputStream {
  private:
   absl::Status status_;
   std::unique_ptr<std::istream> input_;
-  std::unique_ptr<uint8_t[]> buffer_;
+  std::vector<uint8_t> buffer_;
   const int buffer_size_;
   int64_t position_;     // current position in the istream (from the beginning)
 

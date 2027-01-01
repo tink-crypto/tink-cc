@@ -268,6 +268,24 @@ TEST(DecryptingInputStreamTest, EntryWithoutPrimitive) {
   }
 }
 
+TEST(DecryptingInputStreamTest, NullCiphertextSource) {
+  auto saead_set = GetTestStreamingAeadSet({{1234543, "streaming_aead0"}});
+  auto dec_stream_result =
+      DecryptingInputStream::New(saead_set, nullptr, "some aad");
+  EXPECT_THAT(dec_stream_result.status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(DecryptingInputStreamTest, NextFailsIfDataIsNull) {
+  auto saead_set = GetTestStreamingAeadSet({{1234543, "streaming_aead0"}});
+  auto ct = GetCiphertextSource(&(saead_set->get_primary()->get_primitive()),
+                                "plaintext", "some aad");
+  auto dec_stream =
+      DecryptingInputStream::New(saead_set, std::move(ct), "some aad");
+  ASSERT_THAT(dec_stream, IsOk());
+  EXPECT_THAT((*dec_stream)->Next(nullptr).status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
 
 }  // namespace
 }  // namespace streamingaead

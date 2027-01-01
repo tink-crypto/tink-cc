@@ -518,6 +518,8 @@ tink_cc_library(
   DEPS
     tink::subtle::stream_segment_encrypter
     absl::absl_check
+    absl::algorithm_container
+    absl::span
     absl::status
     absl::statusor
     tink::core::output_stream

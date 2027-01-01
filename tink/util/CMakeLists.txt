@@ -89,6 +89,7 @@ tink_cc_library(
     tink::util::errors
     tink::util::status
     tink::util::statusor
+    absl::span
     absl::status
     tink::core::input_stream
   TAGS
@@ -104,7 +105,7 @@ tink_cc_library(
     tink::util::errors
     tink::util::status
     tink::util::statusor
-    absl::memory
+    absl::span
     absl::status
     tink::core::output_stream
   TAGS
@@ -121,7 +122,6 @@ tink_cc_library(
     tink::util::errors
     tink::util::status
     tink::util::statusor
-    absl::memory
     absl::status
     absl::statusor
     tink::core::random_access_stream
@@ -135,10 +135,9 @@ tink_cc_library(
     istream_input_stream.cc
     istream_input_stream.h
   DEPS
-    tink::util::errors
     tink::util::status
     tink::util::statusor
-    absl::memory
+    absl::span
     absl::status
     tink::core::input_stream
 )
@@ -152,7 +151,7 @@ tink_cc_library(
     tink::util::errors
     tink::util::status
     tink::util::statusor
-    absl::memory
+    absl::span
     absl::status
     tink::core::output_stream
 )
@@ -246,8 +245,8 @@ tink_cc_library(
     tink::util::secret_data
     tink::util::statusor
     absl::algorithm_container
+    absl::status
     absl::statusor
-    absl::strings
     absl::span
     tink::core::input_stream
     tink::internal::safe_stringops
@@ -437,6 +436,8 @@ tink_cc_test(
     absl::memory
     absl::status
     absl::status_matchers
+    absl::statusor
+    tink::core::input_stream
     tink::core::secret_data
 )
 

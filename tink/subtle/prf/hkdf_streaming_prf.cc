@@ -30,6 +30,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "openssl/evp.h"
 #include "openssl/hmac.h"
 #include "tink/input_stream.h"
@@ -39,6 +40,7 @@
 #include "tink/internal/md_util.h"
 #include "tink/internal/secret_buffer.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/util.h"
 #include "tink/subtle/common_enums.h"
 #include "tink/subtle/prf/streaming_prf.h"
 #include "tink/subtle/subtle_util.h"
@@ -62,6 +64,10 @@ class HkdfInputStream : public InputStream {
   }
 
   absl::StatusOr<int> Next(const void** data) override {
+    if (data == nullptr) {
+      return absl::Status(absl::StatusCode::kInvalidArgument,
+                          "Data pointer must not be nullptr");
+    }
     if (!stream_status_.ok()) {
       return stream_status_;
     }
@@ -81,12 +87,16 @@ class HkdfInputStream : public InputStream {
   }
 
   void BackUp(int count) override {
-    position_in_ti_ -= std::min(std::max(0, count), position_in_ti_);
+    if (!stream_status_.ok() || !has_returned_data_ || count <= 0) {
+      return;
+    }
+    int max_backup = position_in_ti_ - last_next_start_;
+    position_in_ti_ -= std::min(count, max_backup);
   }
 
   int64_t Position() const override {
     if (i_ == 0) return 0;
-    return (i_ - 1) * ti_.size() + position_in_ti_;
+    return (i_ - 1) * static_cast<int64_t>(ti_.size()) + position_in_ti_;
   }
 
  private:
@@ -104,6 +114,7 @@ class HkdfInputStream : public InputStream {
                           "Invalid digest size (0)");
     }
     ti_.resize(digest_size);
+    salt = internal::EnsureStringNonNull(salt);
 
     // BoringSSL's `HKDF_extract` function is implemented as an HMAC [1]. We
     // replace calls to `HKDF_extract` with a direct call to `HMAC` to make this
@@ -137,13 +148,15 @@ class HkdfInputStream : public InputStream {
 
   int returnDataFromPosition(const void** data) {
     // There's still data in ti to return.
-    *data = ti_.data() + position_in_ti_;
-    int result = ti_.size() - position_in_ti_;
-    position_in_ti_ = ti_.size();
+    last_next_start_ = position_in_ti_;
+    has_returned_data_ = true;
+    *data = absl::MakeConstSpan(ti_).subspan(position_in_ti_).data();
+    int result = static_cast<int>(ti_.size()) - position_in_ti_;
+    position_in_ti_ = static_cast<int>(ti_.size());
     return result;
   }
 
-  // Sets T(i+i) = HMAC-Hash(PRK, T(i) | info | i + 1) as in RFC 5869,
+  // Sets T(i+1) = HMAC-Hash(PRK, T(i) | info | i + 1) as in RFC 5869,
   // Section 2.3
   // Unfortunately, boringSSL does not provide a function which updates T(i)
   // for a single round; hence we implement this ourselves.
@@ -156,7 +169,7 @@ class HkdfInputStream : public InputStream {
                           "HMAC_Update failed on ti_");
     }
     if (!HMAC_Update(hmac_ctx_.get(),
-                     reinterpret_cast<const uint8_t*>(&input_[0]),
+                     reinterpret_cast<const uint8_t*>(input_.data()),
                      input_.size())) {
       return absl::Status(absl::StatusCode::kInternal,
                           "HMAC_Update failed on input_");
@@ -171,6 +184,7 @@ class HkdfInputStream : public InputStream {
     }
     i_++;
     position_in_ti_ = 0;
+    last_next_start_ = 0;
     // Clear the label on ti_ -- this is the output and can now be given out.
     internal::DfsanClearLabel(ti_.data(), ti_.size());
     return absl::OkStatus();
@@ -184,13 +198,16 @@ class HkdfInputStream : public InputStream {
 
   // Current value T(i).
   internal::SecretBuffer ti_;
-  // By RFC 5869: 0 <= i_ <= 255*HashLen
+  // By RFC 5869: 0 <= i_ <= 255
   int i_ = 0;
 
   std::string input_;
 
   // The current position of ti which we returned.
   int position_in_ti_ = 0;
+  // Start offset in ti_ of the most recent chunk returned by Next().
+  int last_next_start_ = 0;
+  bool has_returned_data_ = false;
 };
 
 }  // namespace

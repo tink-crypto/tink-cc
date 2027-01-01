@@ -31,6 +31,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "openssl/err.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
@@ -357,6 +358,33 @@ TEST(EcdsaVerifyBoringSslTest, ConcurrentVerify) {
   std::thread t2(verify_all);
   t1.join();
   t2.join();
+}
+
+TEST(EcdsaVerifyBoringSslTest, VerifyDrainsSslErrorQueueAndHandlesNullInputs) {
+  if (IsFipsModeEnabled() && !IsFipsEnabledInSsl()) {
+    GTEST_SKIP() << "Test assumes BoringCrypto when FIPS is enabled.";
+  }
+  const SignatureTestVector& test_vector = GetEcdsaTestVector(
+      EcdsaParameters::CurveType::kNistP256, EcdsaParameters::HashType::kSha256,
+      EcdsaParameters::SignatureEncoding::kDer,
+      EcdsaParameters::Variant::kNoPrefix);
+  const auto* private_key = DynamicCast<const EcdsaPrivateKey*>(
+      test_vector.signature_private_key.get());
+  ASSERT_THAT(private_key, NotNull());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewEcdsaVerifyBoringSsl(private_key->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+
+  ERR_clear_error();
+  EXPECT_THAT(
+      (*verifier)->Verify("not-a-valid-der-signature", test_vector.message),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  ERR_clear_error();
+  EXPECT_THAT((*verifier)->Verify(absl::string_view(), absl::string_view()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_EQ(ERR_peek_error(), 0u);
 }
 
 }  // namespace

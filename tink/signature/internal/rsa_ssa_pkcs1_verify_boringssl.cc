@@ -19,12 +19,12 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "absl/algorithm/container.h"
 #include "absl/numeric/bits.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -32,8 +32,10 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
+#include "absl/types/span.h"
 #include "openssl/evp.h"
 #include "openssl/rsa.h"
+#include "tink/internal/err_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/md_util.h"
 #include "tink/internal/rsa_util.h"
@@ -66,9 +68,20 @@ size_t ModulusBitLength(absl::string_view n) {
 absl::Status RsaSsaPkcs1Verify(RSA* rsa, const EVP_MD* sig_hash,
                                absl::string_view signature,
                                absl::string_view data, bool append_null_byte) {
-  // BoringSSL expects a non-null pointer for data,
+  // BoringSSL expects a non-null pointer for data and signature,
   // regardless of whether the size is 0.
+  signature = EnsureStringNonNull(signature);
   data = EnsureStringNonNull(data);
+
+  const int modulus_size = RSA_size(rsa);
+  if (modulus_size <= 0) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Invalid RSA modulus size.");
+  }
+  if (signature.size() != static_cast<size_t>(modulus_size)) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Signature is not valid.");
+  }
 
   ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash));
   ABSL_RETURN_IF_ERROR(hasher.Update(data));
@@ -83,6 +96,7 @@ absl::Status RsaSsaPkcs1Verify(RSA* rsa, const EVP_MD* sig_hash,
                  /*sig=*/reinterpret_cast<const uint8_t*>(signature.data()),
                  /*sig_len=*/signature.length(),
                  /*rsa=*/rsa) != 1) {
+    GetSslErrors();
     // Signature is invalid.
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Signature is not valid.");
@@ -114,10 +128,12 @@ class CompactPublicKey {
       return absl::Status(absl::StatusCode::kInvalidArgument,
                           "RSA public key parameter too large.");
     }
-    auto data = std::make_unique<char[]>(n.size() + e.size());
-    std::memcpy(data.get(), n.data(), n.size());
+    const size_t total_size = n.size() + e.size();
+    auto data = std::make_unique<char[]>(total_size);
+    absl::Span<char> data_span = absl::MakeSpan(data.get(), total_size);
+    absl::c_copy(n, data_span.subspan(0, n.size()).begin());
     if (!e.empty()) {
-      std::memcpy(data.get() + n.size(), e.data(), e.size());
+      absl::c_copy(e, data_span.subspan(n.size(), e.size()).begin());
     }
     return CompactPublicKey(std::move(data), static_cast<uint16_t>(n.size()),
                             static_cast<uint16_t>(e.size()), hash_type);
@@ -126,10 +142,12 @@ class CompactPublicKey {
   subtle::HashType hash_type() const { return hash_type_; }
 
   RsaPublicKey ToRsaPublicKey() const {
-    const absl::string_view e =
-        e_size_ == 0 ? GetRsaDefaultPublicExponent().GetValue()
-                     : absl::string_view(data_.get() + n_size_, e_size_);
-    return RsaPublicKey{std::string(data_.get(), n_size_), std::string(e)};
+    const absl::string_view packed(data_.get(),
+                                   static_cast<size_t>(n_size_) + e_size_);
+    const absl::string_view e = e_size_ == 0
+                                    ? GetRsaDefaultPublicExponent().GetValue()
+                                    : packed.substr(n_size_, e_size_);
+    return RsaPublicKey{std::string(packed.substr(0, n_size_)), std::string(e)};
   }
 
  private:

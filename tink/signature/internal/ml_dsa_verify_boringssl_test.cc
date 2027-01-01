@@ -1414,6 +1414,31 @@ TEST_F(MlDsaVerifyBoringSslTest, TestVectorSignVerifyWithContext87) {
   EXPECT_THAT((*verifier)->Verify(signature_bytes, message_bytes), IsOk());
 }
 
+TEST_P(MlDsaVerifyBoringSslTest, SignAndVerifyNullStringViewInputs) {
+  MlDsaParameters::Instance instance = GetParam();
+  absl::StatusOr<MlDsaParameters> key_parameters =
+      MlDsaParameters::Create(instance, MlDsaParameters::Variant::kTink);
+  ASSERT_THAT(key_parameters, IsOk());
+
+  absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> private_key =
+      CreateMlDsaKey(*key_parameters, /*id_requirement=*/0x01020304);
+  ASSERT_THAT(private_key, IsOk());
+
+  absl::StatusOr<std::unique_ptr<PublicKeySign>> signer =
+      NewMlDsaSignBoringSsl(**private_key);
+  ASSERT_THAT(signer, IsOk());
+  absl::StatusOr<std::unique_ptr<PublicKeyVerify>> verifier =
+      NewMlDsaVerifyBoringSsl((*private_key)->GetPublicKey());
+  ASSERT_THAT(verifier, IsOk());
+
+  absl::StatusOr<std::string> sig = (*signer)->Sign(absl::string_view());
+  ASSERT_THAT(sig, IsOk());
+  EXPECT_THAT((*verifier)->Verify(*sig, absl::string_view()), IsOk());
+  EXPECT_THAT((*verifier)->Verify(*sig, ""), IsOk());
+  EXPECT_THAT((*verifier)->Verify(absl::string_view(), absl::string_view()),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

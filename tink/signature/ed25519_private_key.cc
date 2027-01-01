@@ -48,7 +48,9 @@ absl::StatusOr<Ed25519PrivateKey> Ed25519PrivateKey::Create(
           private_key_bytes.Get(InsecureSecretKeyAccess::Get()));
   ABSL_RETURN_IF_ERROR(key_pair.status());
   absl::string_view expected_public_key = public_key.GetPublicKeyBytes(token);
-  if (CRYPTO_memcmp(expected_public_key.data(), (*key_pair)->public_key.data(),
+  if (expected_public_key.size() != 32 ||
+      (*key_pair)->public_key.size() != 32 ||
+      CRYPTO_memcmp(expected_public_key.data(), (*key_pair)->public_key.data(),
                     32) != 0) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Invalid public key for private key bytes.");

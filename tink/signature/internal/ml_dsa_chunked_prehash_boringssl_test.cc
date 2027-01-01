@@ -268,6 +268,39 @@ TEST_P(MlDsaChunkedPrehashTest, PrehashMatchesExpectedInByteSizedChunks) {
   EXPECT_EQ((*prehash).substr(5), test_case.mu);
 }
 
+TEST(MlDsaChunkedPrehashNonParamTest, UpdateWithNullStringViewMatchesEmpty) {
+  if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP()
+        << "Test is skipped if kOnlyUseFips but BoringCrypto is unavailable.";
+  }
+  absl::StatusOr<MlDsaParameters> params =
+      MlDsaParameters::Create(MlDsaParameters::Instance::kMlDsa44,
+                              MlDsaParameters::Variant::kNoPrefixWithPrehashId);
+  ASSERT_THAT(params, IsOk());
+  absl::StatusOr<std::unique_ptr<MlDsaPrivateKey>> key =
+      CreateMlDsaKey(*params, /*id_requirement=*/0x01020304);
+  ASSERT_THAT(key, IsOk());
+  absl::StatusOr<std::unique_ptr<ChunkedPrehash>> prehasher =
+      NewMlDsaChunkedPrehashBoringSsl((*key)->GetPublicKey());
+  ASSERT_THAT(prehasher, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> c1 =
+      (*prehasher)->CreateComputation();
+  ASSERT_THAT(c1, IsOk());
+  ASSERT_THAT((*c1)->Update(absl::string_view()), IsOk());
+  absl::StatusOr<std::string> h1 = (*c1)->GetPrehash();
+  ASSERT_THAT(h1, IsOk());
+
+  absl::StatusOr<std::unique_ptr<ChunkedPrehashComputation>> c2 =
+      (*prehasher)->CreateComputation();
+  ASSERT_THAT(c2, IsOk());
+  ASSERT_THAT((*c2)->Update(""), IsOk());
+  absl::StatusOr<std::string> h2 = (*c2)->GetPrehash();
+  ASSERT_THAT(h2, IsOk());
+
+  EXPECT_EQ(*h1, *h2);
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

@@ -39,6 +39,7 @@
 #include "tink/internal/md_util.h"
 #include "tink/internal/rsa_util.h"
 #include "tink/internal/ssl_unique_ptr.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/signature/rsa_ssa_pkcs1_parameters.h"
@@ -79,22 +80,29 @@ class RsaSsaPkcs1SignBoringSslImpl : public PublicKeySign {
 
 absl::StatusOr<std::string> RsaSsaPkcs1SignBoringSslImpl::SignWithoutPrefix(
     absl::string_view data) const {
+  data = EnsureStringNonNull(data);
   ABSL_ASSIGN_OR_RETURN(Hasher hasher, Hasher::Create(*sig_hash_));
   ABSL_RETURN_IF_ERROR(hasher.Update(data));
   ABSL_RETURN_IF_ERROR(hasher.Update(message_suffix_));
   ABSL_ASSIGN_OR_RETURN(absl::string_view digest, hasher.Finalize());
 
+  const int rsa_size = RSA_size(private_key_.get());
+  if (rsa_size <= 0) {
+    return absl::Status(absl::StatusCode::kInternal,
+                        "Invalid RSA modulus size.");
+  }
   std::string signature;
-  size_t signature_buffer_size = RSA_size(private_key_.get());
+  const size_t signature_buffer_size = static_cast<size_t>(rsa_size);
   subtle::ResizeStringUninitialized(&signature, signature_buffer_size);
 
   absl::Status s = CallWithCoreDumpProtection([&]() {
     unsigned int signature_length = 0;
-    ScopedAssumeRegionCoreDumpSafe scope(&signature[0], signature_buffer_size);
+    ScopedAssumeRegionCoreDumpSafe scope(signature.data(),
+                                         signature_buffer_size);
     if (RSA_sign(/*hash_nid=*/EVP_MD_type(sig_hash_),
                  /*digest=*/reinterpret_cast<const uint8_t*>(digest.data()),
                  /*digest_len=*/digest.size(),
-                 /*out=*/reinterpret_cast<uint8_t*>(&signature[0]),
+                 /*out=*/reinterpret_cast<uint8_t*>(signature.data()),
                  /*out_len=*/&signature_length,
                  /*rsa=*/private_key_.get()) != 1) {
       // TODO(b/112581512): Decide if it's safe to propagate the BoringSSL
@@ -102,7 +110,12 @@ absl::StatusOr<std::string> RsaSsaPkcs1SignBoringSslImpl::SignWithoutPrefix(
       GetSslErrors();
       return absl::Status(absl::StatusCode::kInternal, "Signing failed.");
     }
-    DfsanClearLabel(&signature[0], signature_buffer_size);
+    DfsanClearLabel(&signature_length, sizeof(signature_length));
+    if (static_cast<size_t>(signature_length) != signature_buffer_size) {
+      return absl::Status(absl::StatusCode::kInternal,
+                          "Unexpected RSA signature length.");
+    }
+    DfsanClearLabel(signature.data(), signature_buffer_size);
     return absl::OkStatus();
   });
   if (!s.ok()) {

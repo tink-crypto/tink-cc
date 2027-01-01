@@ -24,12 +24,13 @@
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
 #include "openssl/base.h"
 #include "openssl/bytestring.h"
 #include "openssl/mldsa.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_verify.h"
 #include "tink/signature/ml_dsa_parameters.h"
@@ -88,7 +89,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa44VerifyBoringSsl::New(
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA44_public_key>();
-  if (!MLDSA44_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA44_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InternalError("Invalid ML-DSA public key");
   }
 
@@ -98,6 +100,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa44VerifyBoringSsl::New(
 
 absl::Status MlDsa44VerifyBoringSsl::Verify(absl::string_view signature,
                                             absl::string_view data) const {
+  signature = EnsureStringNonNull(signature);
+  data = EnsureStringNonNull(data);
   size_t output_prefix_size = public_key_.GetOutputPrefix().size();
 
   if (signature.size() != MLDSA44_SIGNATURE_BYTES + output_prefix_size) {
@@ -105,19 +109,17 @@ absl::Status MlDsa44VerifyBoringSsl::Verify(absl::string_view signature,
         "Verification failed: incorrect signature length for ML-DSA");
   }
 
-  if (!absl::StartsWith(signature, public_key_.GetOutputPrefix())) {
+  if (!absl::ConsumePrefix(&signature, public_key_.GetOutputPrefix())) {
     return absl::InvalidArgumentError(
         "Verification failed: invalid output prefix");
   }
 
-  if (1 != MLDSA44_verify(boringssl_public_key_.get(),
-                          reinterpret_cast<const uint8_t*>(signature.data() +
-                                                           output_prefix_size),
-                          MLDSA44_SIGNATURE_BYTES,
-                          reinterpret_cast<const uint8_t*>(data.data()),
-                          data.size(),
-                          reinterpret_cast<const uint8_t*>(context_.data()),
-                          context_.size())) {
+  if (1 != MLDSA44_verify(
+               boringssl_public_key_.get(),
+               reinterpret_cast<const uint8_t*>(signature.data()),
+               signature.size(), reinterpret_cast<const uint8_t*>(data.data()),
+               data.size(), reinterpret_cast<const uint8_t*>(context_.data()),
+               context_.size())) {
     return absl::InvalidArgumentError("Signature is not valid");
   }
 
@@ -172,7 +174,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa65VerifyBoringSsl::New(
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA65_public_key>();
-  if (!MLDSA65_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA65_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InternalError("Invalid ML-DSA public key");
   }
 
@@ -182,6 +185,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa65VerifyBoringSsl::New(
 
 absl::Status MlDsa65VerifyBoringSsl::Verify(absl::string_view signature,
                                             absl::string_view data) const {
+  signature = EnsureStringNonNull(signature);
+  data = EnsureStringNonNull(data);
   size_t output_prefix_size = public_key_.GetOutputPrefix().size();
 
   if (signature.size() != MLDSA65_SIGNATURE_BYTES + output_prefix_size) {
@@ -189,19 +194,17 @@ absl::Status MlDsa65VerifyBoringSsl::Verify(absl::string_view signature,
         "Verification failed: incorrect signature length for ML-DSA");
   }
 
-  if (!absl::StartsWith(signature, public_key_.GetOutputPrefix())) {
+  if (!absl::ConsumePrefix(&signature, public_key_.GetOutputPrefix())) {
     return absl::InvalidArgumentError(
         "Verification failed: invalid output prefix");
   }
 
-  if (1 != MLDSA65_verify(boringssl_public_key_.get(),
-                          reinterpret_cast<const uint8_t*>(signature.data() +
-                                                           output_prefix_size),
-                          MLDSA65_SIGNATURE_BYTES,
-                          reinterpret_cast<const uint8_t*>(data.data()),
-                          data.size(),
-                          reinterpret_cast<const uint8_t*>(context_.data()),
-                          context_.size())) {
+  if (1 != MLDSA65_verify(
+               boringssl_public_key_.get(),
+               reinterpret_cast<const uint8_t*>(signature.data()),
+               signature.size(), reinterpret_cast<const uint8_t*>(data.data()),
+               data.size(), reinterpret_cast<const uint8_t*>(context_.data()),
+               context_.size())) {
     return absl::InvalidArgumentError("Signature is not valid");
   }
 
@@ -256,7 +259,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa87VerifyBoringSsl::New(
   CBS_init(&cbs, reinterpret_cast<const uint8_t*>(public_key_bytes.data()),
            public_key_bytes.size());
   auto boringssl_public_key = std::make_unique<MLDSA87_public_key>();
-  if (!MLDSA87_parse_public_key(boringssl_public_key.get(), &cbs)) {
+  if (!MLDSA87_parse_public_key(boringssl_public_key.get(), &cbs) ||
+      CBS_len(&cbs) != 0) {
     return absl::InternalError("Invalid ML-DSA public key");
   }
 
@@ -266,6 +270,8 @@ absl::StatusOr<std::unique_ptr<PublicKeyVerify>> MlDsa87VerifyBoringSsl::New(
 
 absl::Status MlDsa87VerifyBoringSsl::Verify(absl::string_view signature,
                                             absl::string_view data) const {
+  signature = EnsureStringNonNull(signature);
+  data = EnsureStringNonNull(data);
   size_t output_prefix_size = public_key_.GetOutputPrefix().size();
 
   if (signature.size() != MLDSA87_SIGNATURE_BYTES + output_prefix_size) {
@@ -273,19 +279,17 @@ absl::Status MlDsa87VerifyBoringSsl::Verify(absl::string_view signature,
         "Verification failed: incorrect signature length for ML-DSA");
   }
 
-  if (!absl::StartsWith(signature, public_key_.GetOutputPrefix())) {
+  if (!absl::ConsumePrefix(&signature, public_key_.GetOutputPrefix())) {
     return absl::InvalidArgumentError(
         "Verification failed: invalid output prefix");
   }
 
-  if (1 != MLDSA87_verify(boringssl_public_key_.get(),
-                          reinterpret_cast<const uint8_t*>(signature.data() +
-                                                           output_prefix_size),
-                          MLDSA87_SIGNATURE_BYTES,
-                          reinterpret_cast<const uint8_t*>(data.data()),
-                          data.size(),
-                          reinterpret_cast<const uint8_t*>(context_.data()),
-                          context_.size())) {
+  if (1 != MLDSA87_verify(
+               boringssl_public_key_.get(),
+               reinterpret_cast<const uint8_t*>(signature.data()),
+               signature.size(), reinterpret_cast<const uint8_t*>(data.data()),
+               data.size(), reinterpret_cast<const uint8_t*>(context_.data()),
+               context_.size())) {
     return absl::InvalidArgumentError("Signature is not valid");
   }
 

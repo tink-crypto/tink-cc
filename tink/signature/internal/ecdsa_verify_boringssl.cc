@@ -19,17 +19,19 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "absl/algorithm/container.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
+#include "absl/types/span.h"
 #include "openssl/ecdsa.h"
 #include "openssl/evp.h"
 #include "openssl/opensslv.h"  // To get OPENSSL_IS_BORINGSSL if needed
@@ -104,12 +106,14 @@ class CompactEcCoordinates {
       return absl::InvalidArgumentError("EC public point coordinate too large");
     }
     auto coords = std::make_unique<char[]>(2 * coord_size);
+    absl::Span<char> coords_span = absl::MakeSpan(coords.get(), 2 * coord_size);
     if (!x.empty()) {
-      std::memcpy(coords.get() + (coord_size - x.size()), x.data(), x.size());
+      absl::c_copy(
+          x, coords_span.subspan(coord_size - x.size(), x.size()).begin());
     }
     if (!y.empty()) {
-      std::memcpy(coords.get() + (2 * coord_size - y.size()), y.data(),
-                  y.size());
+      absl::c_copy(
+          y, coords_span.subspan(2 * coord_size - y.size(), y.size()).begin());
     }
     return CompactEcCoordinates(std::move(coords),
                                 static_cast<uint8_t>(field_size));
@@ -120,7 +124,9 @@ class CompactEcCoordinates {
   }
 
   absl::string_view y() const {
-    return absl::string_view(coords_.get() + field_size_, field_size_);
+    return absl::string_view(coords_.get(),
+                             2 * static_cast<size_t>(field_size_))
+        .substr(field_size_, field_size_);
   }
 
  private:
@@ -171,9 +177,16 @@ class EcdsaVerifyCore {
     std::string converted_der_sig;
     if (encoding_ == EcdsaSignatureEncoding::IEEE_P1363) {
       const EC_GROUP* group = EC_KEY_get0_group(key);
+      if (group == nullptr) {
+        return absl::InternalError("EC_KEY has no group.");
+      }
       ABSL_ASSIGN_OR_RETURN(converted_der_sig,
                             EcSignatureIeeeToDer(group, signature));
       der_sig = converted_der_sig;
+    }
+
+    if (der_sig.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+      return absl::InvalidArgumentError("Signature is not valid.");
     }
 
     if (1 != ECDSA_verify(
@@ -181,6 +194,7 @@ class EcdsaVerifyCore {
                  reinterpret_cast<const uint8_t*>(digest.data()), digest.size(),
                  reinterpret_cast<const uint8_t*>(der_sig.data()),
                  der_sig.size(), key)) {
+      GetSslErrors();
       return absl::InvalidArgumentError("Signature is not valid.");
     }
     return absl::OkStatus();

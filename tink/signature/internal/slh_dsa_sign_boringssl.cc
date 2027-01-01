@@ -25,11 +25,13 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "openssl/slhdsa.h"
 #include "tink/insecure_secret_key_access.h"
 #include "tink/internal/call_with_core_dump_protection.h"
 #include "tink/internal/dfsan_forwarders.h"
 #include "tink/internal/fips_utils.h"
+#include "tink/internal/util.h"
 #include "tink/partial_key_access.h"
 #include "tink/public_key_sign.h"
 #include "tink/signature/internal/slh_dsa_parameter_set.h"
@@ -90,6 +92,7 @@ class SlhDsaSignBoringSsl : public PublicKeySign {
 
 absl::StatusOr<std::string> SlhDsaSignBoringSsl::Sign(
     absl::string_view data) const {
+  data = EnsureStringNonNull(data);
   absl::StatusOr<SlhDsaParameterSet> parameter_set =
       GetSlhDsaParameterSet(private_key_.GetPublicKey().GetParameters());
   if (!parameter_set.ok()) {
@@ -107,23 +110,32 @@ absl::StatusOr<std::string> SlhDsaSignBoringSsl::Sign(
   }
 
   // The signature will be prepended with the output prefix for TINK keys.
+  const size_t output_prefix_size = private_key_.GetOutputPrefix().size();
   std::string signature(private_key_.GetOutputPrefix());
-  size_t signature_buffer_size =
-      *signature_size + private_key_.GetOutputPrefix().size();
+  const size_t signature_buffer_size = *signature_size + output_prefix_size;
   subtle::ResizeStringUninitialized(&signature, signature_buffer_size);
+  absl::Span<char> raw_signature =
+      absl::MakeSpan(signature).subspan(output_prefix_size);
 
-  internal::CallWithCoreDumpProtection([&, sign_func_val = *sign_func]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&signature[0],
-                                                   signature_buffer_size);
-    sign_func_val(reinterpret_cast<uint8_t*>(
-                      &signature[0] + private_key_.GetOutputPrefix().size()),
-                  private_key_.GetPrivateKeyBytes(GetPartialKeyAccess())
-                      .Get(InsecureSecretKeyAccess::Get())
-                      .data(),
-                  reinterpret_cast<const uint8_t*>(data.data()), data.size(),
-                  /* context = */ nullptr, /* context_len = */ 0);
-    internal::DfsanClearLabel(&signature[0], signature_buffer_size);
-  });
+  absl::Status status =
+      internal::CallWithCoreDumpProtection([&, sign_func_val = *sign_func]() {
+        internal::ScopedAssumeRegionCoreDumpSafe scope(signature.data(),
+                                                       signature_buffer_size);
+        if (sign_func_val(
+                reinterpret_cast<uint8_t*>(raw_signature.data()),
+                private_key_.GetPrivateKeyBytes(GetPartialKeyAccess())
+                    .Get(InsecureSecretKeyAccess::Get())
+                    .data(),
+                reinterpret_cast<const uint8_t*>(data.data()), data.size(),
+                /* context = */ nullptr, /* context_len = */ 0) != 1) {
+          return absl::InternalError("Failed to generate SLH-DSA signature.");
+        }
+        internal::DfsanClearLabel(signature.data(), signature_buffer_size);
+        return absl::OkStatus();
+      });
+  if (!status.ok()) {
+    return status;
+  }
 
   return signature;
 }

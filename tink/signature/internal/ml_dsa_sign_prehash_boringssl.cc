@@ -24,8 +24,9 @@
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
-#include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
+#include "absl/strings/strip.h"
+#include "absl/types/span.h"
 #include "openssl/crypto.h"
 #include "openssl/mldsa.h"
 #include "tink/insecure_secret_key_access.h"
@@ -107,30 +108,30 @@ absl::StatusOr<std::string> MlDsa44SignPrehashBoringSsl::Sign(
     return absl::InvalidArgumentError(
         "SignPrehash failed: incorrect prehash length");
   }
-  if (!absl::StartsWith(prehash, prehash_prefix_)) {
+  if (!absl::ConsumePrefix(&prehash, prehash_prefix_)) {
     return absl::InvalidArgumentError(
         "SignPrehash failed: invalid prehash prefix");
   }
 
-  absl::string_view mu = prehash.substr(prehash_prefix_.size(), MLDSA_MU_BYTES);
-
+  const size_t output_prefix_size = private_key_.GetOutputPrefix().size();
   std::string signature(private_key_.GetOutputPrefix());
-  size_t signature_buffer_size =
-      MLDSA44_SIGNATURE_BYTES + private_key_.GetOutputPrefix().size();
+  const size_t signature_buffer_size =
+      MLDSA44_SIGNATURE_BYTES + output_prefix_size;
   subtle::ResizeStringUninitialized(&signature, signature_buffer_size);
+  absl::Span<char> raw_signature =
+      absl::MakeSpan(signature).subspan(output_prefix_size);
 
   absl::Status status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&signature[0],
+    internal::ScopedAssumeRegionCoreDumpSafe scope(signature.data(),
                                                    signature_buffer_size);
     if (!MLDSA44_sign_message_representative(
-            reinterpret_cast<uint8_t*>(&signature[0] +
-                                       private_key_.GetOutputPrefix().size()),
+            reinterpret_cast<uint8_t*>(raw_signature.data()),
             boringssl_private_key_.get(),
-            reinterpret_cast<const uint8_t*>(mu.data()))) {
+            reinterpret_cast<const uint8_t*>(prehash.data()))) {
       return absl::InternalError(
           "Failed to generate ML-DSA signature from message representative.");
     }
-    internal::DfsanClearLabel(&signature[0], signature_buffer_size);
+    internal::DfsanClearLabel(signature.data(), signature_buffer_size);
     return absl::OkStatus();
   });
   if (!status.ok()) {
@@ -201,30 +202,30 @@ absl::StatusOr<std::string> MlDsa65SignPrehashBoringSsl::Sign(
     return absl::InvalidArgumentError(
         "SignPrehash failed: incorrect prehash length");
   }
-  if (!absl::StartsWith(prehash, prehash_prefix_)) {
+  if (!absl::ConsumePrefix(&prehash, prehash_prefix_)) {
     return absl::InvalidArgumentError(
         "SignPrehash failed: invalid prehash prefix");
   }
 
-  absl::string_view mu = prehash.substr(prehash_prefix_.size(), MLDSA_MU_BYTES);
-
+  const size_t output_prefix_size = private_key_.GetOutputPrefix().size();
   std::string signature(private_key_.GetOutputPrefix());
-  size_t signature_buffer_size =
-      MLDSA65_SIGNATURE_BYTES + private_key_.GetOutputPrefix().size();
+  const size_t signature_buffer_size =
+      MLDSA65_SIGNATURE_BYTES + output_prefix_size;
   subtle::ResizeStringUninitialized(&signature, signature_buffer_size);
+  absl::Span<char> raw_signature =
+      absl::MakeSpan(signature).subspan(output_prefix_size);
 
   absl::Status status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&signature[0],
+    internal::ScopedAssumeRegionCoreDumpSafe scope(signature.data(),
                                                    signature_buffer_size);
     if (!MLDSA65_sign_message_representative(
-            reinterpret_cast<uint8_t*>(&signature[0] +
-                                       private_key_.GetOutputPrefix().size()),
+            reinterpret_cast<uint8_t*>(raw_signature.data()),
             boringssl_private_key_.get(),
-            reinterpret_cast<const uint8_t*>(mu.data()))) {
+            reinterpret_cast<const uint8_t*>(prehash.data()))) {
       return absl::InternalError(
           "Failed to generate ML-DSA signature from message representative.");
     }
-    internal::DfsanClearLabel(&signature[0], signature_buffer_size);
+    internal::DfsanClearLabel(signature.data(), signature_buffer_size);
     return absl::OkStatus();
   });
   if (!status.ok()) {
@@ -295,30 +296,30 @@ absl::StatusOr<std::string> MlDsa87SignPrehashBoringSsl::Sign(
     return absl::InvalidArgumentError(
         "SignPrehash failed: incorrect prehash length");
   }
-  if (!absl::StartsWith(prehash, prehash_prefix_)) {
+  if (!absl::ConsumePrefix(&prehash, prehash_prefix_)) {
     return absl::InvalidArgumentError(
         "SignPrehash failed: invalid prehash prefix");
   }
 
-  absl::string_view mu = prehash.substr(prehash_prefix_.size(), MLDSA_MU_BYTES);
-
+  const size_t output_prefix_size = private_key_.GetOutputPrefix().size();
   std::string signature(private_key_.GetOutputPrefix());
-  size_t signature_buffer_size =
-      MLDSA87_SIGNATURE_BYTES + private_key_.GetOutputPrefix().size();
+  const size_t signature_buffer_size =
+      MLDSA87_SIGNATURE_BYTES + output_prefix_size;
   subtle::ResizeStringUninitialized(&signature, signature_buffer_size);
+  absl::Span<char> raw_signature =
+      absl::MakeSpan(signature).subspan(output_prefix_size);
 
   absl::Status status = internal::CallWithCoreDumpProtection([&]() {
-    internal::ScopedAssumeRegionCoreDumpSafe scope(&signature[0],
+    internal::ScopedAssumeRegionCoreDumpSafe scope(signature.data(),
                                                    signature_buffer_size);
     if (!MLDSA87_sign_message_representative(
-            reinterpret_cast<uint8_t*>(&signature[0] +
-                                       private_key_.GetOutputPrefix().size()),
+            reinterpret_cast<uint8_t*>(raw_signature.data()),
             boringssl_private_key_.get(),
-            reinterpret_cast<const uint8_t*>(mu.data()))) {
+            reinterpret_cast<const uint8_t*>(prehash.data()))) {
       return absl::InternalError(
           "Failed to generate ML-DSA signature from message representative.");
     }
-    internal::DfsanClearLabel(&signature[0], signature_buffer_size);
+    internal::DfsanClearLabel(signature.data(), signature_buffer_size);
     return absl::OkStatus();
   });
   if (!status.ok()) {

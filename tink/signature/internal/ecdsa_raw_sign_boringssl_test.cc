@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -26,10 +27,14 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/status_matchers.h"
 #include "absl/strings/string_view.h"
+#include "openssl/ec.h"
+#include "openssl/err.h"
 #include "openssl/evp.h"
+#include "openssl/nid.h"
 #include "tink/internal/ec_util.h"
 #include "tink/internal/fips_utils.h"
 #include "tink/internal/md_util.h"
+#include "tink/internal/ssl_unique_ptr.h"
 #include "tink/internal/testing/ec_test_vectors.h"
 #include "tink/rtti.h"
 #include "tink/signature/ecdsa_parameters.h"
@@ -332,6 +337,40 @@ TEST(EcdsaRawSignBoringSslTest, FipsFailWithoutBoringCrypto) {
       EcdsaRawSignBoringSsl::New(p521_key, subtle::EcdsaSignatureEncoding::DER)
           .status(),
       StatusIs(absl::StatusCode::kInternal));
+}
+
+TEST(EcdsaRawSignBoringSslTest,
+     SignDigestFailsCleanlyOnUninitializedOrKeylessEcKey) {
+  if (internal::IsFipsModeEnabled() && !internal::IsFipsEnabledInSsl()) {
+    GTEST_SKIP()
+        << "Test is skipped if kOnlyUseFips but BoringCrypto is unavailable.";
+  }
+  const std::string digest(32, '\x42');
+
+  // EC_KEY without a group (ECDSA_size returns 0).
+  internal::SslUniquePtr<EC_KEY> empty_key(EC_KEY_new());
+  ASSERT_NE(empty_key, nullptr);
+  absl::StatusOr<std::unique_ptr<EcdsaRawSignBoringSsl>> empty_signer =
+      EcdsaRawSignBoringSsl::New(std::move(empty_key),
+                                 subtle::EcdsaSignatureEncoding::DER);
+  ASSERT_THAT(empty_signer, IsOk());
+  ERR_clear_error();
+  EXPECT_THAT((*empty_signer)->SignDigest(digest).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_EQ(ERR_peek_error(), 0u);
+
+  // EC_KEY with a group but no private scalar.
+  internal::SslUniquePtr<EC_KEY> keyless(
+      EC_KEY_new_by_curve_name(NID_X9_62_prime256v1));
+  ASSERT_NE(keyless, nullptr);
+  absl::StatusOr<std::unique_ptr<EcdsaRawSignBoringSsl>> keyless_signer =
+      EcdsaRawSignBoringSsl::New(std::move(keyless),
+                                 subtle::EcdsaSignatureEncoding::DER);
+  ASSERT_THAT(keyless_signer, IsOk());
+  ERR_clear_error();
+  EXPECT_THAT((*keyless_signer)->SignDigest(digest).status(),
+              StatusIs(absl::StatusCode::kInternal));
+  EXPECT_EQ(ERR_peek_error(), 0u);
 }
 
 }  // namespace

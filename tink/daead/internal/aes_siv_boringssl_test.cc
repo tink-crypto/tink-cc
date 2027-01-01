@@ -604,6 +604,34 @@ TEST(AesSivBoringSslTest, MaxAssociatedDatasLimit) {
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(AesSivBoringSslTest, BlockBoundaryAndEmptyInputsWithAssociatedDatas) {
+  if (IsFipsModeEnabled()) {
+    GTEST_SKIP() << "Not supported in FIPS-only mode";
+  }
+  const AesSivTestVector& test_vector =
+      GetAesSivTestVector(64, AesSivParameters::Variant::kTink);
+  absl::StatusOr<std::unique_ptr<DeterministicAeads>> daead =
+      NewAesSivBoringSsl(test_vector.key);
+  ASSERT_THAT(daead, IsOk());
+
+  // Exercise empty/null-pointer views and exact/non-exact AES block boundaries
+  // (0, 1, 15, 16, 17, 31, 32, 33, 48, 49) across Cmac, CmacLong, and S2v.
+  absl::string_view empty_null;
+  const std::vector<absl::string_view> aads = {
+      empty_null, "", "a", "0123456789abcdef", "0123456789abcdef0"};
+  for (size_t msg_len : {0u, 1u, 15u, 16u, 17u, 31u, 32u, 33u, 48u, 49u}) {
+    std::string msg(msg_len, static_cast<char>('a' + (msg_len % 26)));
+    absl::string_view msg_view = msg_len == 0 ? empty_null : msg;
+    absl::StatusOr<std::string> ct =
+        (*daead)->EncryptDeterministicallyWithAssociatedDatas(msg_view, aads);
+    ASSERT_THAT(ct, IsOk()) << "msg_len=" << msg_len;
+    EXPECT_THAT(
+        (*daead)->DecryptDeterministicallyWithAssociatedDatas(*ct, aads),
+        IsOkAndHolds(msg))
+        << "msg_len=" << msg_len;
+  }
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

@@ -16,6 +16,7 @@
 #ifndef TINK_DAEAD_AES_SIV_KEY_MANAGER_H_
 #define TINK_DAEAD_AES_SIV_KEY_MANAGER_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -74,11 +75,15 @@ class AesSivKeyManager
 
   absl::Status ValidateKeyFormat(
       const google::crypto::tink::AesSivKeyFormat& key_format) const override {
+    absl::Status status = ValidateVersion(key_format.version(), get_version());
+    if (!status.ok()) return status;
     return ValidateKeySize(key_format.key_size());
   }
 
   absl::StatusOr<google::crypto::tink::AesSivKey> CreateKey(
       const google::crypto::tink::AesSivKeyFormat& key_format) const override {
+    absl::Status status = ValidateKeyFormat(key_format);
+    if (!status.ok()) return status;
     google::crypto::tink::AesSivKey key;
     key.set_version(get_version());
     key.set_key_value(subtle::Random::GetRandomBytes(key_format.key_size()));
@@ -88,7 +93,7 @@ class AesSivKeyManager
   absl::StatusOr<google::crypto::tink::AesSivKey> DeriveKey(
       const google::crypto::tink::AesSivKeyFormat& key_format,
       InputStream* input_stream) const override {
-    absl::Status status = ValidateVersion(key_format.version(), get_version());
+    absl::Status status = ValidateKeyFormat(key_format);
     if (!status.ok()) return status;
 
     absl::StatusOr<SecretData> randomness =
@@ -109,7 +114,7 @@ class AesSivKeyManager
   }
 
  private:
-  absl::Status ValidateKeySize(uint32_t key_size) const {
+  absl::Status ValidateKeySize(size_t key_size) const {
     if (key_size != kKeySizeInBytes) {
       return absl::Status(
           absl::StatusCode::kInvalidArgument,

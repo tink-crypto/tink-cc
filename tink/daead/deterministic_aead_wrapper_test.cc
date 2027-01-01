@@ -690,6 +690,38 @@ TEST_P(DeterministicAeadSetWrapperWithMonitoringTest,
       StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
+TEST(DeterministicAeadWrapperNullNormalizationTest,
+     DecryptWithDefaultConstructedEmptyCiphertextNormalizesPointer) {
+  auto mock_daead = std::make_unique<StrictMock<MockDeterministicAead>>();
+  EXPECT_CALL(*mock_daead, DecryptDeterministically(_, _))
+      .WillOnce(
+          [](absl::string_view ciphertext,
+             absl::string_view associated_data) -> absl::StatusOr<std::string> {
+            EXPECT_THAT(ciphertext.data(), NotNull());
+            EXPECT_THAT(associated_data.data(), NotNull());
+            return absl::InvalidArgumentError("short ciphertext");
+          });
+
+  KeysetInfo::KeyInfo raw_key_info = PopulateKeyInfo(
+      /*key_id=*/42, OutputPrefixType::RAW, KeyStatusType::ENABLED);
+  PrimitiveSet<DeterministicAead>::Builder daead_set_builder;
+  daead_set_builder.AddPrimaryPrimitive(std::move(mock_daead), raw_key_info);
+  absl::StatusOr<PrimitiveSet<DeterministicAead>> daead_primitive_set =
+      std::move(daead_set_builder).Build();
+  ASSERT_THAT(daead_primitive_set, IsOk());
+
+  absl::StatusOr<std::unique_ptr<DeterministicAead>> daead =
+      DeterministicAeadWrapper().Wrap(
+          std::make_unique<PrimitiveSet<DeterministicAead>>(
+              *std::move(daead_primitive_set)));
+  ASSERT_THAT(daead, IsOkAndHolds(NotNull()));
+
+  absl::string_view empty_null;
+  EXPECT_THAT(
+      (*daead)->DecryptDeterministically(empty_null, empty_null).status(),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
 }  // namespace
 }  // namespace tink
 }  // namespace crypto

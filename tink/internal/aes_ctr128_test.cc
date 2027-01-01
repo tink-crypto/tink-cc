@@ -149,6 +149,29 @@ TEST_F(AesCtrTest, AesCtrDecryptInPlace) {
   EXPECT_EQ(inout, test_vector_.plaintext);
 }
 
+TEST_F(AesCtrTest, AesCtrNullIvFails) {
+  std::string out(test_vector_.plaintext.size(), '\0');
+  EXPECT_THAT(AesCtr128Crypt(test_vector_.plaintext, /*iv=*/nullptr,
+                             aes_key_.get(), absl::MakeSpan(out)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(AesCtrTest, AesCtrNullKeyFails) {
+  std::string out(test_vector_.plaintext.size(), '\0');
+  EXPECT_THAT(AesCtr128Crypt(test_vector_.plaintext,
+                             reinterpret_cast<uint8_t*>(&test_vector_.iv[0]),
+                             /*key=*/nullptr, absl::MakeSpan(out)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST_F(AesCtrTest, AesCtrEmptyInputSucceeds) {
+  absl::string_view empty_null_view;
+  EXPECT_THAT(AesCtr128Crypt(empty_null_view,
+                             reinterpret_cast<uint8_t*>(&test_vector_.iv[0]),
+                             aes_key_.get(), absl::Span<char>()),
+              IsOk());
+}
+
 }  // namespace
 }  // namespace internal
 }  // namespace tink

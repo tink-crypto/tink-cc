@@ -141,8 +141,9 @@ DeterministicAeadSetWrapper::EncryptDeterministically(
 absl::StatusOr<std::string>
 DeterministicAeadSetWrapper::DecryptDeterministically(
     absl::string_view ciphertext, absl::string_view associated_data) const {
-  // BoringSSL expects a non-null pointer for plaintext and associated_data,
+  // BoringSSL expects a non-null pointer for ciphertext and associated_data,
   // regardless of whether the size is 0.
+  ciphertext = internal::EnsureStringNonNull(ciphertext);
   associated_data = internal::EnsureStringNonNull(associated_data);
 
   if (ciphertext.length() > CryptoFormat::kNonRawPrefixSize) {

@@ -17,8 +17,10 @@
 #include "tink/daead/internal/aes_siv_boringssl.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -32,6 +34,7 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "openssl/aes.h"
+#include "openssl/mem.h"
 #include "tink/daead/aes_siv_key.h"
 #include "tink/daead/subtle/deterministic_aeads.h"
 #include "tink/insecure_secret_key_access.h"
@@ -58,6 +61,20 @@ constexpr size_t kBlockSize = internal::AesBlockSize();
 // components may be passed.
 constexpr size_t kMaxNumAssociatedDatas = 126;
 
+using AesBlock = std::array<uint8_t, kBlockSize>;
+
+class ScopedBlockCleanse {
+ public:
+  explicit ScopedBlockCleanse(AesBlock& block) : block_(block) {}
+  ~ScopedBlockCleanse() { OPENSSL_cleanse(block_.data(), block_.size()); }
+
+  ScopedBlockCleanse(const ScopedBlockCleanse&) = delete;
+  ScopedBlockCleanse& operator=(const ScopedBlockCleanse&) = delete;
+
+ private:
+  AesBlock& block_;
+};
+
 absl::Span<const uint8_t> AsUint8Span(absl::string_view s) {
   return absl::MakeSpan(reinterpret_cast<const uint8_t*>(s.data()), s.size());
 }
@@ -66,13 +83,12 @@ absl::StatusOr<util::SecretUniquePtr<AES_KEY>> InitializeAesKey(
     absl::Span<const uint8_t> key) {
   util::SecretUniquePtr<AES_KEY> aes_key = util::MakeSecretUniquePtr<AES_KEY>();
   if (CallWithCoreDumpProtection([&]() {
-        return AES_set_encrypt_key(reinterpret_cast<const uint8_t*>(key.data()),
-                                   8 * key.size(), aes_key.get());
+        return AES_set_encrypt_key(key.data(), 8 * key.size(), aes_key.get());
       }) != 0) {
     return absl::Status(absl::StatusCode::kInternal,
                         "could not initialize aes key");
   }
-  return std::move(aes_key);
+  return aes_key;
 }
 
 class AesSivBoringSslImpl : public subtle::DeterministicAeads {
@@ -89,17 +105,17 @@ class AesSivBoringSslImpl : public subtle::DeterministicAeads {
   SecretData ComputeCmacK1() const;
   SecretData ComputeCmacK2() const;
 
-  void EncryptBlock(const uint8_t in[kBlockSize],
-                    uint8_t out[kBlockSize]) const;
-  void Cmac(absl::Span<const uint8_t> data, uint8_t mac[kBlockSize]) const;
-  void CmacLong(absl::Span<const uint8_t> data, const uint8_t last[kBlockSize],
-                uint8_t mac[kBlockSize]) const;
-  static void MultiplyByX(uint8_t block[kBlockSize]);
-  static void XorBlock(const uint8_t x[kBlockSize], const uint8_t y[kBlockSize],
-                       uint8_t res[kBlockSize]);
+  void EncryptBlock(absl::Span<const uint8_t> in,
+                    absl::Span<uint8_t> out) const;
+  void Cmac(absl::Span<const uint8_t> data, absl::Span<uint8_t> mac) const;
+  void CmacLong(absl::Span<const uint8_t> data, absl::Span<const uint8_t> last,
+                absl::Span<uint8_t> mac) const;
+  static void MultiplyByX(absl::Span<uint8_t> block);
+  static void XorBlock(absl::Span<const uint8_t> x, absl::Span<const uint8_t> y,
+                       absl::Span<uint8_t> res);
   void S2v(absl::Span<const absl::string_view> associated_datas,
-           absl::string_view msg, uint8_t* siv) const;
-  absl::Status AesCtrCrypt(absl::string_view in, const uint8_t siv[kBlockSize],
+           absl::string_view msg, absl::Span<uint8_t> siv) const;
+  absl::Status AesCtrCrypt(absl::string_view in, absl::Span<const uint8_t> siv,
                            const AES_KEY* key, absl::Span<char> out) const;
 
   absl::StatusOr<std::string> EncryptDeterministically(
@@ -136,76 +152,79 @@ class AesSivBoringSslImpl : public subtle::DeterministicAeads {
 SecretData AesSivBoringSslImpl::ComputeCmacK1() const {
   internal::SecretBuffer cmac_k1(kBlockSize, 0);
   CallWithCoreDumpProtection([&]() {
-    EncryptBlock(cmac_k1.data(), cmac_k1.data());
-    MultiplyByX(cmac_k1.data());
+    absl::Span<uint8_t> cmac_k1_span = absl::MakeSpan(cmac_k1);
+    EncryptBlock(cmac_k1_span, cmac_k1_span);
+    MultiplyByX(cmac_k1_span);
   });
   return SecretData(std::move(cmac_k1));
 }
 
 SecretData AesSivBoringSslImpl::ComputeCmacK2() const {
   internal::SecretBuffer cmac_k2 = cmac_k1_.AsSecretBuffer();
-  CallWithCoreDumpProtection([&]() { MultiplyByX(cmac_k2.data()); });
+  CallWithCoreDumpProtection([&]() { MultiplyByX(absl::MakeSpan(cmac_k2)); });
   return SecretData(std::move(cmac_k2));
 }
 
-void AesSivBoringSslImpl::EncryptBlock(const uint8_t in[kBlockSize],
-                                       uint8_t out[kBlockSize]) const {
-  AES_encrypt(in, out, k1_.get());
+void AesSivBoringSslImpl::EncryptBlock(absl::Span<const uint8_t> in,
+                                       absl::Span<uint8_t> out) const {
+  AES_encrypt(in.data(), out.data(), k1_.get());
 }
 
 // static
-void AesSivBoringSslImpl::MultiplyByX(uint8_t block[kBlockSize]) {
-  // Carry over 0x87 if msb is 1 0x00 if msb is 0.
-  uint8_t carry = 0x87 & -(block[0] >> 7);
+void AesSivBoringSslImpl::MultiplyByX(absl::Span<uint8_t> block) {
+  // Carry over 0x87 if msb is 1, 0x00 if msb is 0.
+  const uint8_t carry =
+      static_cast<uint8_t>(0x87u & (0u - static_cast<unsigned>(block[0] >> 7)));
   for (size_t i = 0; i < kBlockSize - 1; ++i) {
-    block[i] = (block[i] << 1) | (block[i + 1] >> 7);
+    block[i] = static_cast<uint8_t>((block[i] << 1) | (block[i + 1] >> 7));
   }
-  block[kBlockSize - 1] = (block[kBlockSize - 1] << 1) ^ carry;
+  block[kBlockSize - 1] =
+      static_cast<uint8_t>((block[kBlockSize - 1] << 1) ^ carry);
 }
 
 // static
-void AesSivBoringSslImpl::XorBlock(const uint8_t x[kBlockSize],
-                                   const uint8_t y[kBlockSize],
-                                   uint8_t res[kBlockSize]) {
+void AesSivBoringSslImpl::XorBlock(absl::Span<const uint8_t> x,
+                                   absl::Span<const uint8_t> y,
+                                   absl::Span<uint8_t> res) {
   for (size_t i = 0; i < kBlockSize; ++i) {
     res[i] = x[i] ^ y[i];
   }
 }
 
 void AesSivBoringSslImpl::Cmac(absl::Span<const uint8_t> data,
-                               uint8_t mac[kBlockSize]) const {
-  const size_t blocks =
-      std::max(size_t{1}, (data.size() + kBlockSize - 1) / kBlockSize);
+                               absl::Span<uint8_t> mac) const {
+  const size_t blocks = data.empty() ? 1 : (data.size() - 1) / kBlockSize + 1;
   const size_t last_block_idx = kBlockSize * (blocks - 1);
   const size_t last_block_size = data.size() - last_block_idx;
-  uint8_t block[kBlockSize];
-  absl::c_fill(block, 0);
+  AesBlock block{};
+  ScopedBlockCleanse cleanse_block(block);
   for (size_t idx = 0; idx < last_block_idx; idx += kBlockSize) {
-    XorBlock(block, &data[idx], block);
-    EncryptBlock(block, block);
+    XorBlock(block, data.subspan(idx, kBlockSize), absl::MakeSpan(block));
+    EncryptBlock(block, absl::MakeSpan(block));
   }
-  for (size_t j = 0; j < last_block_size; j++) {
+  for (size_t j = 0; j < last_block_size; ++j) {
     block[j] ^= data[last_block_idx + j];
   }
   if (last_block_size == kBlockSize) {
-    XorBlock(block, cmac_k1_.data(), block);
+    XorBlock(block, absl::MakeConstSpan(cmac_k1_), absl::MakeSpan(block));
   } else {
     block[last_block_size] ^= 0x80;
-    XorBlock(block, cmac_k2_.data(), block);
+    XorBlock(block, absl::MakeConstSpan(cmac_k2_), absl::MakeSpan(block));
   }
   EncryptBlock(block, mac);
 }
 
 // Computes Cmac(XorEnd(data, last))
 void AesSivBoringSslImpl::CmacLong(absl::Span<const uint8_t> data,
-                                   const uint8_t last[kBlockSize],
-                                   uint8_t mac[kBlockSize]) const {
-  uint8_t block[kBlockSize];
-  std::copy_n(data.begin(), kBlockSize, block);
+                                   absl::Span<const uint8_t> last,
+                                   absl::Span<uint8_t> mac) const {
+  AesBlock block{};
+  ScopedBlockCleanse cleanse_block(block);
+  absl::c_copy(data.subspan(0, kBlockSize), block.begin());
   size_t idx = kBlockSize;
   while (kBlockSize <= data.size() - idx) {
-    EncryptBlock(block, block);
-    XorBlock(block, &data[idx], block);
+    EncryptBlock(block, absl::MakeSpan(block));
+    XorBlock(block, data.subspan(idx, kBlockSize), absl::MakeSpan(block));
     idx += kBlockSize;
   }
   size_t remaining = data.size() - idx;
@@ -213,38 +232,39 @@ void AesSivBoringSslImpl::CmacLong(absl::Span<const uint8_t> data,
     block[remaining + j] ^= last[j];
   }
   if (remaining == 0) {
-    XorBlock(block, cmac_k1_.data(), block);
+    XorBlock(block, absl::MakeConstSpan(cmac_k1_), absl::MakeSpan(block));
   } else {
-    EncryptBlock(block, block);
+    EncryptBlock(block, absl::MakeSpan(block));
     for (size_t j = 0; j < remaining; ++j) {
       block[j] ^= last[kBlockSize - remaining + j];
       block[j] ^= data[idx + j];
     }
     block[remaining] ^= 0x80;
-    XorBlock(block, cmac_k2_.data(), block);
+    XorBlock(block, absl::MakeConstSpan(cmac_k2_), absl::MakeSpan(block));
   }
   EncryptBlock(block, mac);
 }
 
 void AesSivBoringSslImpl::S2v(
     absl::Span<const absl::string_view> associated_datas, absl::string_view msg,
-    uint8_t* siv) const {
+    absl::Span<uint8_t> siv) const {
   // This stuff could be precomputed.
-  uint8_t block[kBlockSize];
-  absl::c_fill(block, 0);
-  Cmac(block, block);
+  AesBlock block{};
+  ScopedBlockCleanse cleanse_block(block);
+  Cmac(block, absl::MakeSpan(block));
 
-  uint8_t aad_mac[kBlockSize];
+  AesBlock aad_mac{};
+  ScopedBlockCleanse cleanse_aad_mac(aad_mac);
   for (absl::string_view aad : associated_datas) {
-    MultiplyByX(block);
-    Cmac(AsUint8Span(aad), aad_mac);
-    XorBlock(block, aad_mac, block);
+    MultiplyByX(absl::MakeSpan(block));
+    Cmac(AsUint8Span(aad), absl::MakeSpan(aad_mac));
+    XorBlock(block, aad_mac, absl::MakeSpan(block));
   }
 
   if (msg.size() >= kBlockSize) {
     CmacLong(AsUint8Span(msg), block, siv);
   } else {
-    MultiplyByX(block);
+    MultiplyByX(absl::MakeSpan(block));
     for (size_t i = 0; i < msg.size(); ++i) {
       block[i] ^= static_cast<uint8_t>(msg[i]);
     }
@@ -254,14 +274,18 @@ void AesSivBoringSslImpl::S2v(
 }
 
 absl::Status AesSivBoringSslImpl::AesCtrCrypt(absl::string_view in,
-                                              const uint8_t siv[kBlockSize],
+                                              absl::Span<const uint8_t> siv,
                                               const AES_KEY* key,
                                               absl::Span<char> out) const {
-  uint8_t iv[kBlockSize];
-  std::copy_n(siv, kBlockSize, iv);
+  if (in.empty()) {
+    return absl::OkStatus();
+  }
+  AesBlock iv{};
+  ScopedBlockCleanse cleanse_iv(iv);
+  absl::c_copy(siv.subspan(0, kBlockSize), iv.begin());
   iv[8] &= 0x7f;
   iv[12] &= 0x7f;
-  return internal::AesCtr128Crypt(in, iv, key, out);
+  return internal::AesCtr128Crypt(in, iv.data(), key, out);
 }
 
 absl::StatusOr<std::string>
@@ -274,23 +298,29 @@ AesSivBoringSslImpl::EncryptDeterministicallyWithAssociatedDatas(
         absl::StrCat("too many associated datas: ", associated_datas.size(),
                      ", max allowed is ", kMaxNumAssociatedDatas));
   }
+  if (plaintext.size() >
+      std::numeric_limits<size_t>::max() - output_prefix_.size() - kBlockSize) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "plaintext too large");
+  }
   size_t ciphertext_size =
       output_prefix_.size() + plaintext.size() + kBlockSize;
   std::string ciphertext;
   subtle::ResizeStringUninitialized(&ciphertext, ciphertext_size);
   std::copy(output_prefix_.begin(), output_prefix_.end(), ciphertext.begin());
-  uint8_t* siv_ptr =
-      reinterpret_cast<uint8_t*>(&ciphertext[output_prefix_.size()]);
+  absl::Span<uint8_t> siv_span(
+      reinterpret_cast<uint8_t*>(&ciphertext[output_prefix_.size()]),
+      kBlockSize);
   // The ciphertext will be leaked in a std::string anyhow -- this is known to
   // the user, so we can assume it isn't sensitive.
   internal::ScopedAssumeRegionCoreDumpSafe ciphertextscope(&ciphertext[0],
                                                            ciphertext_size);
 
   CallWithCoreDumpProtection(
-      [&]() { S2v(associated_datas, plaintext, siv_ptr); });
+      [&]() { S2v(associated_datas, plaintext, siv_span); });
   absl::Status res = CallWithCoreDumpProtection([&]() {
     return AesCtrCrypt(
-        plaintext, siv_ptr, k2_.get(),
+        plaintext, siv_span, k2_.get(),
         absl::MakeSpan(ciphertext).subspan(output_prefix_.size() + kBlockSize));
   });
   if (!res.ok()) {
@@ -334,8 +364,10 @@ AesSivBoringSslImpl::DecryptDeterministicallyWithAssociatedDatas(
   // either not know a valid tag (which seems useless if he didn't see a valid
   // ciphertext) or without querying the actual ciphertext (which does not seem
   // useful). Hence, we declare this to be sufficiently safe at the moment.
-  internal::ScopedAssumeRegionCoreDumpSafe scope(&plaintext[0], plaintext_size);
-  const uint8_t* siv = reinterpret_cast<const uint8_t*>(&ciphertext[0]);
+  internal::ScopedAssumeRegionCoreDumpSafe scope(plaintext.data(),
+                                                 plaintext_size);
+  const absl::Span<const uint8_t> siv =
+      AsUint8Span(ciphertext.substr(0, kBlockSize));
   ABSL_RETURN_IF_ERROR(CallWithCoreDumpProtection([&]() {
     return AesCtrCrypt(ciphertext.substr(kBlockSize), siv, k2_.get(),
                        absl::MakeSpan(plaintext));
@@ -346,16 +378,18 @@ AesSivBoringSslImpl::DecryptDeterministicallyWithAssociatedDatas(
   // Note that we very much need to protect the calculation of the IV even when
   // the plaintext may be leaked.
   CallWithCoreDumpProtection(
-      [&]() { S2v(associated_datas, plaintext, s2v.data()); });
+      [&]() { S2v(associated_datas, plaintext, absl::MakeSpan(s2v)); });
 
-  if (!SafeCryptoMemEquals(siv, s2v.data(), kBlockSize)) {
+  if (!SafeCryptoMemEquals(siv.data(), s2v.data(), kBlockSize)) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "invalid ciphertext");
   }
   // Declassify the plaintext: this is now safe to give to the adversary
   // (since the API specifies that the plaintext is in a std::string which
   // can leak so the user is responsible for this).
-  crypto::tink::internal::DfsanClearLabel(&plaintext[0], plaintext_size);
+  if (plaintext_size > 0) {
+    crypto::tink::internal::DfsanClearLabel(plaintext.data(), plaintext_size);
+  }
   return plaintext;
 }
 
@@ -365,12 +399,15 @@ absl::StatusOr<std::unique_ptr<subtle::DeterministicAeads>> NewAesSivBoringSsl(
     const AesSivKey& key) {
   ABSL_RETURN_IF_ERROR(CheckFipsCompatibility<AesSivBoringSslImpl>());
 
-  if (key.GetParameters().KeySizeInBytes() != 32 &&
-      key.GetParameters().KeySizeInBytes() != 64) {
+  const int key_size = key.GetParameters().KeySizeInBytes();
+  if (key_size != 32 && key_size != 64) {
     return absl::Status(absl::StatusCode::kInvalidArgument, "invalid key size");
   }
   const SecretData& key_bytes = key.GetKeyBytes(GetPartialKeyAccess())
                                     .Get(InsecureSecretKeyAccess::Get());
+  if (key_bytes.size() != static_cast<size_t>(key_size)) {
+    return absl::Status(absl::StatusCode::kInvalidArgument, "invalid key size");
+  }
   ABSL_ASSIGN_OR_RETURN(util::SecretUniquePtr<AES_KEY> k1,
                         InitializeAesKey(absl::MakeSpan(key_bytes).subspan(
                             0, key_bytes.size() / 2)));

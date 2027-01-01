@@ -17,7 +17,9 @@
 #include "tink/daead/internal/aes_siv_proto_serialization_impl.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 #include "absl/base/attributes.h"
@@ -143,7 +145,14 @@ absl::StatusOr<AesSivParameters> ParseParameters(
       ToVariant(serialization.GetKeyTemplate().output_prefix_type());
   if (!variant.ok()) return variant.status();
 
-  return AesSivParameters::Create(proto_key_format.key_size(), *variant);
+  if (proto_key_format.key_size() >
+      static_cast<uint32_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Key size is too large.");
+  }
+
+  return AesSivParameters::Create(static_cast<int>(proto_key_format.key_size()),
+                                  *variant);
 }
 
 absl::StatusOr<ProtoParametersSerialization> SerializeParameters(
@@ -184,8 +193,14 @@ absl::StatusOr<AesSivKey> ParseKey(const ProtoKeySerialization& serialization,
       ToVariant(serialization.GetOutputPrefixTypeTP());
   if (!variant.ok()) return variant.status();
 
-  absl::StatusOr<AesSivParameters> parameters =
-      AesSivParameters::Create(proto_key.key_value().size(), *variant);
+  if (proto_key.key_value().size() >
+      static_cast<size_t>(std::numeric_limits<int>::max())) {
+    return absl::Status(absl::StatusCode::kInvalidArgument,
+                        "Key size is too large.");
+  }
+
+  absl::StatusOr<AesSivParameters> parameters = AesSivParameters::Create(
+      static_cast<int>(proto_key.key_value().size()), *variant);
   if (!parameters.ok()) return parameters.status();
 
   return AesSivKey::Create(

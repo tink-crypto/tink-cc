@@ -38,6 +38,7 @@ namespace subtle {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::absl_testing::StatusIs;
 
 // Checks whether Decrypt(Encrypt(message)) == message with the given
 // aead_or_daead.
@@ -72,6 +73,30 @@ TEST(AeadOrDaead, testWithDeterministicAeadPrimitive) {
 
   EXPECT_THAT(EncryptThenDecrypt(aead_or_daead, "test_plaintext", "aad"),
               IsOk());
+}
+
+TEST(AeadOrDaead, NullAeadPrimitiveEncryptFails) {
+  AeadOrDaead aead_or_daead(std::unique_ptr<Aead>(nullptr));
+  EXPECT_THAT(aead_or_daead.Encrypt("test_plaintext", "aad").status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AeadOrDaead, NullAeadPrimitiveDecryptFails) {
+  AeadOrDaead aead_or_daead(std::unique_ptr<Aead>(nullptr));
+  EXPECT_THAT(aead_or_daead.Decrypt("test_ciphertext", "aad").status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AeadOrDaead, NullDeterministicAeadPrimitiveEncryptFails) {
+  AeadOrDaead aead_or_daead(std::unique_ptr<DeterministicAead>(nullptr));
+  EXPECT_THAT(aead_or_daead.Encrypt("test_plaintext", "aad").status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(AeadOrDaead, NullDeterministicAeadPrimitiveDecryptFails) {
+  AeadOrDaead aead_or_daead(std::unique_ptr<DeterministicAead>(nullptr));
+  EXPECT_THAT(aead_or_daead.Decrypt("test_ciphertext", "aad").status(),
+              StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 }  // namespace

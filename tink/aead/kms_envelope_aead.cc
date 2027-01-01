@@ -49,10 +49,9 @@ const char* kEmptyAssociatedData = "";
 // (for compatibility with Java)
 std::string GetEnvelopeCiphertext(absl::string_view encrypted_dek,
                                   absl::string_view encrypted_plaintext) {
-  uint8_t enc_dek_size[kEncryptedDekPrefixSize];
-  internal::StoreBigEndian32(enc_dek_size, encrypted_dek.size());
-  return absl::StrCat(std::string(reinterpret_cast<const char*>(enc_dek_size),
-                                  kEncryptedDekPrefixSize),
+  const internal::BigEndian32 enc_dek_size =
+      internal::EncodeBigEndian32(static_cast<uint32_t>(encrypted_dek.size()));
+  return absl::StrCat(internal::BigEndian32AsStringView(enc_dek_size),
                       encrypted_dek, encrypted_plaintext);
 }
 
@@ -107,12 +106,13 @@ absl::StatusOr<std::string> KmsEnvelopeAead::Encrypt(
 absl::StatusOr<std::string> KmsEnvelopeAead::Decrypt(
     absl::string_view ciphertext, absl::string_view associated_data) const {
   // Parse the ciphertext.
-  if (ciphertext.size() < kEncryptedDekPrefixSize) {
+  const absl::optional<internal::BigEndian32> enc_dek_size_prefix =
+      internal::BigEndian32FromBytes(ciphertext);
+  if (!enc_dek_size_prefix.has_value()) {
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "ciphertext too short");
   }
-  uint32_t enc_dek_size = internal::LoadBigEndian32(
-      reinterpret_cast<const uint8_t*>(ciphertext.data()));
+  uint32_t enc_dek_size = internal::LoadBigEndian32(*enc_dek_size_prefix);
   if (enc_dek_size < 0 || enc_dek_size > kMaxEncryptedDekSize ||
       enc_dek_size > ciphertext.size() - kEncryptedDekPrefixSize) {
     return absl::Status(absl::StatusCode::kInvalidArgument,

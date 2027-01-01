@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <string>
 
+#include "absl/strings/str_cat.h"
 #include "absl/types/optional.h"
 #include "tink/internal/endian.h"
 
@@ -32,10 +33,9 @@ std::string GetPrehashPrefix(absl::optional<int32_t> id_requirement) {
   }
 
   int32_t key_id = id_requirement.value();
-  std::string prefix(kPrehashPrefixSize, '\0');
-  prefix[0] = kPrehashStartByte;
-  StoreBigEndian32(reinterpret_cast<uint8_t*>(&prefix[1]), key_id);
-  return prefix;
+  return absl::StrCat(std::string(1, kPrehashStartByte),
+                      BigEndian32AsStringView(
+                          EncodeBigEndian32(static_cast<uint32_t>(key_id))));
 }
 
 }  // namespace internal

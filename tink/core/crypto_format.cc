@@ -21,9 +21,10 @@
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
-#include "tink/internal/endian.h"
 #include "proto/tink.pb.h"
+#include "tink/internal/endian.h"
 
 using google::crypto::tink::OutputPrefixType;
 
@@ -47,21 +48,17 @@ absl::StatusOr<std::string> CryptoFormat::GetOutputPrefix(
   switch (key_info.output_prefix_type()) {
     case OutputPrefixType::TINK: {
       static_assert(kTinkPrefixSize == 1 + sizeof(uint32_t), "");
-      std::string prefix(kTinkPrefixSize, '\0');
-      prefix[0] = kTinkStartByte;
-      internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(&prefix[1]),
-                                 key_info.key_id());
-      return prefix;
+      return absl::StrCat(std::string(1, kTinkStartByte),
+                          internal::BigEndian32AsStringView(
+                              internal::EncodeBigEndian32(key_info.key_id())));
     }
     case OutputPrefixType::CRUNCHY:
       // FALLTHROUGH
     case OutputPrefixType::LEGACY: {
       static_assert(kLegacyPrefixSize == 1 + sizeof(uint32_t), "");
-      std::string prefix(kLegacyPrefixSize, '\0');
-      prefix[0] = kLegacyStartByte;
-      internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(&prefix[1]),
-                                 key_info.key_id());
-      return prefix;
+      return absl::StrCat(std::string(1, kLegacyStartByte),
+                          internal::BigEndian32AsStringView(
+                              internal::EncodeBigEndian32(key_info.key_id())));
     }
     case OutputPrefixType::RAW:
       return std::string(kRawPrefix);

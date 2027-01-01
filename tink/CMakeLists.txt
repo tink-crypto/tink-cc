@@ -337,6 +337,7 @@ tink_cc_library(
   DEPS
     absl::status
     absl::statusor
+    absl::strings
     absl::string_view
     tink::internal::endian
     tink::util::statusor

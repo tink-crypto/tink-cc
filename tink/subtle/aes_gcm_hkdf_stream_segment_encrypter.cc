@@ -87,10 +87,9 @@ std::string ConstructNonce(absl::string_view nonce_prefix,
   ResizeStringUninitialized(
       &iv, AesGcmHkdfStreamSegmentEncrypter::kNonceSizeInBytes);
   absl::c_copy(nonce_prefix, absl::MakeSpan(iv).begin());
-  internal::StoreBigEndian32(
-      reinterpret_cast<uint8_t*>(&iv[0]) +
-          AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes,
-      segment_number);
+  absl::c_copy(
+      internal::EncodeBigEndian32(segment_number),
+      iv.begin() + AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes);
   iv.back() = is_last_segment ? 1 : 0;
   return iv;
 }

@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "tink/internal/endian.h"
 
@@ -39,15 +40,9 @@ struct OutputPrefix {
 //
 // The result is encoded as a 5-byte string with `prefix_byte` as the first
 // byte, and the remaining bytes are the `id` encoded as a big endian.
-inline std::string ComputeOutputPrefix(uint8_t prefix_byte, int id) {
-  std::string output_prefix;
-  output_prefix.resize(kOutputPrefixSize);
-  output_prefix[0] = prefix_byte;
-  output_prefix[1] = (id >> 24) & 0xff;
-  output_prefix[2] = (id >> 16) & 0xff;
-  output_prefix[3] = (id >> 8) & 0xff;
-  output_prefix[4] = id & 0xff;
-  return output_prefix;
+inline std::string ComputeOutputPrefix(uint8_t prefix_byte, uint32_t id) {
+  return absl::StrCat(std::string(1, static_cast<char>(prefix_byte)),
+                      BigEndian32AsStringView(EncodeBigEndian32(id)));
 }
 
 // Parses a 5-byte output prefix into its leading prefix byte and big-endian
@@ -56,10 +51,12 @@ inline std::optional<OutputPrefix> ParseOutputPrefix(absl::string_view data) {
   if (data.size() < kOutputPrefixSize) {
     return std::nullopt;
   }
-  return OutputPrefix{
-      static_cast<uint8_t>(data[0]),
-      LoadBigEndian32(reinterpret_cast<const uint8_t*>(data.data() + 1)),
-  };
+  const std::optional<BigEndian32> key_id =
+      BigEndian32FromBytes(data.substr(1));
+  if (!key_id.has_value()) {
+    return std::nullopt;
+  }
+  return OutputPrefix{static_cast<uint8_t>(data[0]), LoadBigEndian32(*key_id)};
 }
 
 }  // namespace internal

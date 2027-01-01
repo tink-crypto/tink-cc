@@ -119,10 +119,10 @@ JwtMlDsaPublicKey::Builder::ComputeKid() {
             absl::StatusCode::kInvalidArgument,
             "Custom kid must not be set for KidStrategy::kBase64EncodedKeyId.");
       }
-      char buffer[4];
-      internal::StoreBigEndian32(reinterpret_cast<uint8_t*>(buffer),
-                                 *id_requirement_);
-      return absl::WebSafeBase64Escape(absl::string_view(buffer, 4));
+      const internal::BigEndian32 kid_bytes =
+          internal::EncodeBigEndian32(*id_requirement_);
+      return absl::WebSafeBase64Escape(
+          internal::BigEndian32AsStringView(kid_bytes));
     }
     case JwtMlDsaParameters::KidStrategy::kCustom: {
       if (!custom_kid_.has_value()) {

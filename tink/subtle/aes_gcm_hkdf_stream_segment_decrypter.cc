@@ -183,9 +183,9 @@ absl::Status AesGcmHkdfStreamSegmentDecrypter::DecryptSegment(
   // Construct IV.
   std::vector<uint8_t> iv(AesGcmHkdfStreamSegmentEncrypter::kNonceSizeInBytes);
   absl::c_copy(nonce_prefix_, iv.begin());
-  internal::StoreBigEndian32(
-      iv.data() + AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes,
-      static_cast<uint32_t>(segment_number));
+  absl::c_copy(
+      internal::EncodeBigEndian32(static_cast<uint32_t>(segment_number)),
+      iv.begin() + AesGcmHkdfStreamSegmentEncrypter::kNoncePrefixSizeInBytes);
   iv.back() = is_last_segment ? 1 : 0;
 
   absl::StatusOr<uint64_t> written_bytes = aead_->Decrypt(

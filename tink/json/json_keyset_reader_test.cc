@@ -487,7 +487,8 @@ TEST_F(JsonKeysetReaderTest, ReadKeysetsWithTailingCommaInArray) {
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
       (*reader)->Read();
-  EXPECT_THAT(keyset, IsOk());
+  // A trailing comma is not valid JSON; the strict parser rejects it.
+  EXPECT_THAT(keyset, Not(IsOk()));
 }
 
 TEST_F(JsonKeysetReaderTest, ReadKeysetsWithTailingCommaInObject) {
@@ -512,7 +513,8 @@ TEST_F(JsonKeysetReaderTest, ReadKeysetsWithTailingCommaInObject) {
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
       (*reader)->Read();
-  EXPECT_THAT(keyset, IsOk());
+  // A trailing comma is not valid JSON; the strict parser rejects it.
+  EXPECT_THAT(keyset, Not(IsOk()));
 }
 
 TEST_F(JsonKeysetReaderTest, ReadKeysetsWithInvalidOutputPrefixType) {
@@ -587,7 +589,9 @@ TEST_F(JsonKeysetReaderTest, ReadKeysetsWithKeyNotArray) {
   ASSERT_THAT(reader, IsOk());
   absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
       (*reader)->Read();
-  EXPECT_THAT(keyset, IsOk());
+  // A repeated field given as a single object instead of an array is not
+  // valid proto JSON; the strict parser rejects it.
+  EXPECT_THAT(keyset, Not(IsOk()));
 }
 
 TEST_F(JsonKeysetReaderTest, ReadKeysetsWithKeyEntryIsNotObject) {
@@ -623,6 +627,230 @@ TEST_F(JsonKeysetReaderTest, ReadKeysetsWithKeyDataIsNotObject) {
   absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
       (*reader)->Read();
   EXPECT_THAT(keyset, Not(IsOk()));
+}
+
+// Duplicate JSON fields are rejected, to agree with the strict parsers used by
+// the Go and Java ports.
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicatePrimaryKeyId) {
+  std::string keyset_with_duplicate_primary = R"(
+      {
+         "primaryKeyId":42,
+         "primaryKeyId":711,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_primary);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicateFieldGivenByProtoName) {
+  std::string keyset_with_duplicate_primary = R"(
+      {
+         "primaryKeyId":42,
+         "primary_key_id":711,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_primary);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicateKeyId) {
+  std::string keyset_with_duplicate_key_id = R"(
+      {
+         "primaryKeyId":42,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "keyId": 711,
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_key_id);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicateStatus) {
+  std::string keyset_with_duplicate_status = R"(
+      {
+         "primaryKeyId":42,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "status":"DISABLED",
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_status);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicateKeyData) {
+  std::string keyset_with_duplicate_key_data = R"(
+      {
+         "primaryKeyId":42,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"ASYMMETRIC_PUBLIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_key_data);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadKeysetsWithDuplicateKeyArray) {
+  std::string keyset_with_duplicate_keys = R"(
+      {
+         "primaryKeyId":42,
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 42,
+               "status":"ENABLED"
+            }
+         ],
+         "key":[
+            {
+               "keyData":{
+                  "typeUrl":"type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "keyMaterialType":"SYMMETRIC",
+                  "value": "GiBWyUfGgYk3RTRhj/LIUzSudIWlyjCftCOypTr0jCNSLg=="
+               },
+               "outputPrefixType":"TINK",
+               "keyId": 711,
+               "status":"ENABLED"
+            }
+         ]
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(keyset_with_duplicate_keys);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<google::crypto::tink::Keyset>> keyset =
+      (*reader)->Read();
+  EXPECT_THAT(keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument, keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest, ReadEncryptedKeysetsWithDuplicateEncryptedKeyset) {
+  std::string encrypted_keyset_with_duplicate = R"(
+      {
+         "encryptedKeyset": "c29tZSBjaXBoZXJ0ZXh0",
+         "encryptedKeyset": "b3RoZXIgY2lwaGVydGV4dA=="
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(encrypted_keyset_with_duplicate);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<EncryptedKeyset>> encrypted_keyset =
+      (*reader)->ReadEncrypted();
+  EXPECT_THAT(encrypted_keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument,
+            encrypted_keyset.status().code());
+}
+
+TEST_F(JsonKeysetReaderTest,
+       ReadEncryptedKeysetsWithDuplicateKeysetInfoPrimaryKeyId) {
+  std::string encrypted_keyset_with_duplicate = R"(
+      {
+         "encryptedKeyset": "c29tZSBjaXBoZXJ0ZXh0",
+         "keysetInfo": {
+            "primaryKeyId": 42,
+            "primaryKeyId": 711,
+            "keyInfo": [
+               {
+                  "typeUrl": "type.googleapis.com/google.crypto.tink.AesGcmKey",
+                  "outputPrefixType": "TINK",
+                  "status": "ENABLED",
+                  "keyId": 42
+               }
+            ]
+         }
+      })";
+  absl::StatusOr<std::unique_ptr<KeysetReader>> reader =
+      JsonKeysetReader::New(encrypted_keyset_with_duplicate);
+  ASSERT_THAT(reader, IsOk());
+  absl::StatusOr<std::unique_ptr<EncryptedKeyset>> encrypted_keyset =
+      (*reader)->ReadEncrypted();
+  EXPECT_THAT(encrypted_keyset, Not(IsOk()));
+  EXPECT_EQ(absl::StatusCode::kInvalidArgument,
+            encrypted_keyset.status().code());
 }
 
 

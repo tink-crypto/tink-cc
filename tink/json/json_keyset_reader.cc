@@ -77,6 +77,11 @@ absl::StatusOr<std::unique_ptr<Keyset>> JsonKeysetReader::Read() {
   }
 
   ParseOptions parse_options;
+  // Reject duplicate JSON fields and legacy non-spec syntax (for example
+  // trailing commas, single-quoted strings and unquoted field names) so that
+  // this parser agrees with the Go and Java ports, which use strict parsers
+  // and reject such inputs.
+  parse_options.allow_legacy_nonconformant_behavior = false;
   std::string binary_keyset;
   absl::Status status =
       JsonToBinaryString(internal::GetTinkTypeResolver(), kKeysetTypeUrl,
@@ -106,6 +111,7 @@ JsonKeysetReader::ReadEncrypted() {
   }
 
   ParseOptions parse_options;
+  parse_options.allow_legacy_nonconformant_behavior = false;
   std::string binary_encrypted_keyset;
   absl::Status status = JsonToBinaryString(
       internal::GetTinkTypeResolver(), kEncryptedKeysetTypeUrl,

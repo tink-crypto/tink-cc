@@ -26,8 +26,10 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "openssl/hpke.h"
 #include "tink/hybrid/internal/hpke_context_boringssl.h"
 #include "tink/hybrid/internal/hpke_util.h"
+#include "tink/hybrid/internal/hpke_util_boringssl.h"
 #include "tink/secret_data.h"
 
 namespace crypto {
@@ -43,6 +45,31 @@ constexpr int kX25519KemEncodingLengthInBytes = 32;
 constexpr int kXWingKemEncodingLengthInBytes = 1120;
 constexpr int kMlKem768EncodingLengthInBytes = 1088;
 constexpr int kMlKem1024EncodingLengthInBytes = 1568;
+
+namespace {
+
+// Checks that `encoded` has the length that BoringSSL expects for the KEM in
+// `params`: the encapsulated key length if `is_encapsulated_key` is true, the
+// public key length otherwise. The expected length is taken from BoringSSL
+// rather than from a table here, so the two cannot disagree.
+absl::Status CheckKemEncodedLength(const HpkeParams& params,
+                                   absl::string_view encoded,
+                                   bool is_encapsulated_key) {
+  absl::StatusOr<const EVP_HPKE_KEM*> kem = KemParam(params);
+  if (!kem.ok()) return kem.status();
+  const size_t expected = is_encapsulated_key
+                              ? EVP_HPKE_KEM_enc_len(*kem)
+                              : EVP_HPKE_KEM_public_key_len(*kem);
+  if (encoded.size() != expected) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        is_encapsulated_key ? "Invalid encapsulated key length: expected "
+                            : "Invalid recipient public key length: expected ",
+        expected, " bytes, got ", encoded.size(), " bytes"));
+  }
+  return absl::OkStatus();
+}
+
+}  // namespace
 
 std::string ConcatenatePayload(absl::string_view encapsulated_key,
                                absl::string_view ciphertext) {
@@ -92,6 +119,10 @@ absl::StatusOr<std::unique_ptr<HpkeContext>> HpkeContext::SetupSender(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Recipient public key is empty.");
   }
+  absl::Status length_status =
+      CheckKemEncodedLength(params, recipient_public_key,
+                            /*is_encapsulated_key=*/false);
+  if (!length_status.ok()) return length_status;
   absl::StatusOr<SenderHpkeContextBoringSsl> sender_context =
       HpkeContextBoringSsl::SetupSender(params, recipient_public_key, info);
   if (!sender_context.ok()) {
@@ -112,6 +143,9 @@ absl::StatusOr<std::unique_ptr<HpkeContext>> HpkeContext::SetupRecipient(
     return absl::Status(absl::StatusCode::kInvalidArgument,
                         "Encapsulated key is empty.");
   }
+  absl::Status length_status = CheckKemEncodedLength(
+      params, encapsulated_key, /*is_encapsulated_key=*/true);
+  if (!length_status.ok()) return length_status;
   absl::StatusOr<std::unique_ptr<HpkeContextBoringSsl>> context =
       HpkeContextBoringSsl::SetupRecipient(params, recipient_private_key,
                                            encapsulated_key, info);

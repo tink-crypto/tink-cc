@@ -222,6 +222,43 @@ TEST_P(HpkeContextTest, OpenModifiedAssociatedDataFails) {
   EXPECT_THAT(bad_plaintext.status(), StatusIs(absl::StatusCode::kUnknown));
 }
 
+TEST_P(HpkeContextTest, SetupRejectsWrongKemEncodingLength) {
+  HpkeParams hpke_params = GetParam();
+  absl::StatusOr<HpkeTestParams> params = CreateHpkeTestParams(hpke_params);
+  ASSERT_THAT(params, IsOk());
+
+  // Control: the lengths from the test vectors are accepted.
+  ASSERT_THAT(
+      HpkeContext::SetupSender(hpke_params, params->recipient_public_key,
+                               params->application_info),
+      IsOk());
+  ASSERT_THAT(HpkeContext::SetupRecipient(
+                  hpke_params, SecretData(params->recipient_private_key),
+                  params->encapsulated_key, params->application_info),
+              IsOk());
+
+  for (bool too_long : {false, true}) {
+    std::string public_key = params->recipient_public_key;
+    std::string encapsulated_key = params->encapsulated_key;
+    if (too_long) {
+      public_key.push_back('x');
+      encapsulated_key.push_back('x');
+    } else {
+      public_key.pop_back();
+      encapsulated_key.pop_back();
+    }
+    EXPECT_THAT(HpkeContext::SetupSender(hpke_params, public_key,
+                                         params->application_info),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("Invalid recipient public key length")));
+    EXPECT_THAT(HpkeContext::SetupRecipient(
+                    hpke_params, SecretData(params->recipient_private_key),
+                    encapsulated_key, params->application_info),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("Invalid encapsulated key length")));
+  }
+}
+
 class HpkeContextWithBadHpkeParamTest : public TestWithParam<HpkeParams> {};
 
 INSTANTIATE_TEST_SUITE_P(

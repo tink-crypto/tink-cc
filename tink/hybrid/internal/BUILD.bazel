@@ -14,11 +14,13 @@ cc_library(
     deps = [
         ":hpke_context_boringssl",
         ":hpke_util",
+        ":hpke_util_boringssl",
         "//tink:secret_data",
         "@abseil-cpp//absl/memory",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
+        "@boringssl//:crypto",
     ],
 )
 
